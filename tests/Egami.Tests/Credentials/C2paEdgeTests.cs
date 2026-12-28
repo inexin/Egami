@@ -125,17 +125,45 @@ public sealed class C2paEdgeTests
 
     [Theory]
     [InlineData(20, true)]
+    [InlineData(64, true)]
     [InlineData(65, false)]
     public void ASerialNumberHasABoundedLength(int bytes, bool read)
     {
         using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         X500DistinguishedName name = new("CN=Serial");
         CertificateRequest request = new(name, key, HashAlgorithmName.SHA256);
-        byte[] serial = [.. Enumerable.Repeat((byte)0x11, bytes)];
-        using X509Certificate2 certificate = request.Create(
-            name, X509SignatureGenerator.CreateForECDsa(key), TestPki.Now.AddDays(-1), TestPki.Now.AddDays(1), serial);
+        using X509Certificate2 certificate = request.CreateSelfSigned(TestPki.Now.AddDays(-1), TestPki.Now.AddDays(1));
 
-        Assert.Equal(read, Certificate.TryRead(certificate.RawData) is not null);
+        Assert.Equal(read, Certificate.TryRead(WithSerialNumber(certificate.RawData, bytes)) is not null);
+    }
+
+    // The certificate with a serial number of this many bytes, written by hand: CertificateRequest loads what it builds into
+    // the platform's certificate type, and Apple's refuses a serial number this long. The signature is not checked on reading.
+    private static byte[] WithSerialNumber(byte[] certificate, int bytes)
+    {
+        AsnReader whole = new AsnReader(certificate, AsnEncodingRules.DER).ReadSequence();
+        AsnReader signed = whole.ReadSequence();
+        AsnWriter writer = new(AsnEncodingRules.DER);
+        using (writer.PushSequence())
+        {
+            using (writer.PushSequence())
+            {
+                writer.WriteEncodedValue(signed.ReadEncodedValue().Span); // the version
+                signed.ReadEncodedValue(); // the serial number being replaced
+                writer.WriteInteger(Enumerable.Repeat((byte)0x11, bytes).ToArray());
+                while (signed.HasData)
+                {
+                    writer.WriteEncodedValue(signed.ReadEncodedValue().Span);
+                }
+            }
+
+            while (whole.HasData)
+            {
+                writer.WriteEncodedValue(whole.ReadEncodedValue().Span);
+            }
+        }
+
+        return writer.Encode();
     }
 
     // ---- signing over what is there --------------------------------------------------------------------------------------------

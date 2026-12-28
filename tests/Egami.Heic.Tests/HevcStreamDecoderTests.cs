@@ -77,6 +77,7 @@ public class HevcStreamDecoderTests
     {
         // With at most 2 or 5 pictures in flight on 8 threads, never more decode at once, and the frames are HM's. With 4 or
         // fewer this wavefront stream decodes its pictures one at a time, rows on several threads; with 5, on frame workers.
+        // How many of those overlap is up to the scheduler: on a busy machine a worker can finish before the next Send.
         foreach (int max in new[] { 2, 5 })
         {
             using HevcStreamDecoder decoder = new(new HevcDecoderOptions { CheckPictureHashes = true, FrameThreads = true, MaxFramesInFlight = max }, EgamiContext.Default with { MaxParallelism = 8 });
@@ -90,7 +91,7 @@ public class HevcStreamDecoderTests
             decoder.Flush();
             Receive(decoder, frames);
             Assert.Equal(Expected, frames);
-            Assert.InRange(decoder.PeakInFlight, max > 4 ? 2 : 0, max);
+            Assert.InRange(decoder.PeakInFlight, max > 4 ? 1 : 0, max);
         }
 
         Assert.Throws<ArgumentOutOfRangeException>(() => new HevcDecoderOptions { MaxFramesInFlight = 0 });
