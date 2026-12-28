@@ -218,6 +218,40 @@ public class HeifLimitTests
         Assert.Contains(message, e.Message);
     }
 
+    [Fact]
+    public void AGridCountsWhatItsCellsDecodeTo()
+    {
+        // One column of 128 x 128 cells shown 2 wide: the fifth passes four times MaxPixels, and none after it is decoded.
+        (byte[] data, byte[][] properties) = TestHeif.Coded(128, 128);
+        List<byte[]> all = [.. properties, TestHeif.Size(2, 1024)];
+        List<TestHeif.Item> items = [new(1, "av01", data, [1, 2, 3]), new(2, "av01", new byte[16], [1, 2, 3]), new(3, "grid", TestHeif.Grid(8, 1, 2, 1024), [5])];
+        byte[] file = TestHeif.Build(items, all, 3, [("dimg", 3, [1, 1, 1, 1, 1, 2, 2, 2])]);
+
+        LimitExceededException e = Assert.Throws<LimitExceededException>(() => Raster.Load(file, Limited(new SafetyLimits { MaxPixels = 128 * 128 })));
+        Assert.Equal(nameof(SafetyLimits.MaxPixels), e.LimitName);
+    }
+
+    [Fact]
+    public void AnOverlayCountsWhatALayersAlphaDecodesTo()
+    {
+        // Two 64 x 64 layers in turn share an alpha grid whose two 256 x 32 cells hold four times what it shows.
+        (byte[] data, byte[][] properties) = TestHeif.Coded(64, 64);
+        (byte[] cell, byte[][] cellProperties) = TestHeif.Coded(256, 32);
+        byte[] auxC = HeifWriter.AuxiliaryType(AvifProperties.AlphaUrn);
+        byte[] overlay = [0, 0, .. new byte[8], .. TestHeif.U16(64), .. TestHeif.U16(64), .. new byte[4 * 6]];
+        List<TestHeif.Item> items =
+        [
+            new(1, "av01", data, [1, 2, 3]), new(2, "av01", data, [1, 2, 3]), new(3, "iovl", overlay, [8]),
+            new(4, "grid", TestHeif.Grid(2, 1, 64, 64), [8, 9]), new(5, "av01", cell, [5, 6, 7]),
+        ];
+        byte[] file = TestHeif.Build(
+            items, [.. properties, .. cellProperties.Take(3), TestHeif.Size(64, 64), auxC], 3,
+            [("dimg", 3, [1, 2, 1, 2, 1, 2]), ("dimg", 4, [5, 5]), ("auxl", 4, [1]), ("auxl", 4, [2])]);
+
+        LimitExceededException e = Assert.Throws<LimitExceededException>(() => Raster.Load(file, Limited(new SafetyLimits { MaxPixels = 128 * 128 })));
+        Assert.Equal(nameof(SafetyLimits.MaxPixels), e.LimitName);
+    }
+
     private static byte[] Configuration() => TestHeif.Coded(64, 64).Properties[2];
 
     [Fact]

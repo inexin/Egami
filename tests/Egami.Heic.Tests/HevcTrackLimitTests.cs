@@ -58,6 +58,30 @@ public class HevcTrackLimitTests
     }
 
     [Fact]
+    public void AGridCountsTheCodedPicturesOfItsCells()
+    {
+        // 25 cells of 2 x 2, each cut from a picture many times that: what is shown is within the limit, what is decoded is not.
+        using Egami.Raster<Egami.Pixels.Gray8> source = Egami.Raster.Create<Egami.Pixels.Gray8>(2, 2);
+        using MemoryStream saved = new();
+        source.Save(saved, HeicFormat.Info, new HeicWriterOptions());
+        HeifFile heif = HeifFile.Parse(saved.ToArray(), "HEIC");
+        using MemoryStream stream = new();
+        using EgamiInput input = new(stream, EgamiContext.Default, TestContext.Current.CancellationToken);
+
+        HeifItem item = heif.PrimaryItem!;
+        HeifProperty configuration = heif.Property(item, HeicFile.HvcC)!;
+        byte[] data = heif.ItemData(item, input.Limits).ToArray();
+        byte[] hvcC = heif.Bytes.Span[configuration.Box.StartIndex..configuration.Box.EndIndex].ToArray();
+        byte[] file = TestHeif.Build(
+            [new(1, "hvc1", data, [1, 2]), new(2, "grid", TestHeif.Grid(25, 1, 2, 50), [3])],
+            [TestHeif.Size(2, 2), hvcC, TestHeif.Size(2, 50)], 2, [("dimg", 2, [.. Enumerable.Repeat(1, 25)])]);
+        EgamiContext context = new EgamiContext { Limits = SafetyLimits.Default with { MaxPixels = 100 } }.WithHeic();
+
+        LimitExceededException e = Assert.Throws<LimitExceededException>(() => Raster.Load(file, HeicFormat.Info, context));
+        Assert.Equal(nameof(SafetyLimits.MaxPixels), e.LimitName);
+    }
+
+    [Fact]
     public void ASampleAtTheEndOfTheOffsetRangeLiesPastTheFile()
     {
         HeifFile source = PanSequence();
