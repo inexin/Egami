@@ -33,6 +33,34 @@ public class PsdLimitTests
         Assert.Equal(nameof(SafetyLimits.MaxPixels), error.LimitName);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ExtraPlanesCountTowardTheLimit(bool realMask)
+    {
+        // Each layer alone, with its mask, stays within the limit; the real mask or the channels given again take it past.
+        Rec layer = realMask
+            ? new(100, 100, Channels: [(0, [0, 0]), (-3, [0, 0])], Mask: (1, 1, 0), Real: (100, 100))
+            : new(100, 100, Channels: [(0, [0, 0]), (0, [0, 0]), (0, [0, 0])]);
+        Rec[] layers = [.. Enumerable.Range(0, 150).Select(_ => layer)];
+        EgamiContext context = new() { Limits = SafetyLimits.Default with { MaxPixels = 10_000 } };
+        LimitExceededException error = Assert.Throws<LimitExceededException>(() => Read(File(layers), context).Dispose());
+        Assert.Equal(nameof(SafetyLimits.MaxPixels), error.LimitName);
+    }
+
+    [Trait("Category", "Timing")]
+    [Fact]
+    public void PatternTablesWithNoLayerToKeepThemCostLittle()
+    {
+        // 30,000 empty layers, none with a pattern or effects, and 200,000 pattern blocks of one byte.
+        byte[] block = [.. "8BIMPatt"u8, 0, 0, 0, 1, 0, 0];
+        byte[] blocks = [.. Enumerable.Range(0, 200_000).SelectMany(_ => block)];
+        byte[] file = File([.. Enumerable.Range(0, 30_000).Select(_ => new Rec())], global: blocks);
+        Stopwatch watch = Stopwatch.StartNew();
+        using PsdDocument document = Read(file);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"Reading took {watch.Elapsed}.");
+    }
+
     [Fact]
     public void ChannelDataIsNotHeldBeforeItArrives()
     {
@@ -291,9 +319,9 @@ public class PsdLimitTests
     internal sealed record Rec(
         int Width = 0, int Height = 0, (short Id, byte[] Data)[]? Channels = null, int Section = 0, bool Clipped = false, bool Hidden = false,
         (string Key, byte[] Data)[]? Blocks = null, (int Width, int Height, byte Color)? Mask = null, long? Length = null, long? Extra = null,
-        long? Ranges = null, byte[]? Tail = null, string Blend = "norm", byte Opacity = 255, uint[]? BlendIf = null);
+        long? Ranges = null, byte[]? Tail = null, string Blend = "norm", byte Opacity = 255, uint[]? BlendIf = null, (int Width, int Height)? Real = null);
 
-    internal static byte[] File(Rec[] layers, int width = 4, int height = 4, int depth = 8, int mode = 3, bool big = false, long? sections = null, byte[]? resources = null)
+    internal static byte[] File(Rec[] layers, int width = 4, int height = 4, int depth = 8, int mode = 3, bool big = false, long? sections = null, byte[]? resources = null, byte[]? global = null)
     {
         using MemoryStream info = new();
         void I16(int v) { Span<byte> b = stackalloc byte[2]; BinaryPrimitives.WriteInt16BigEndian(b, (short)v); info.Write(b); }
@@ -337,12 +365,21 @@ public class PsdLimitTests
             using MemoryStream extra = new();
             if (layer.Mask is (int maskWidth, int maskHeight, byte color))
             {
-                extra.Write(U32(20));
+                extra.Write(U32(layer.Real is null ? 20 : 36));
                 extra.Write(U32(0));
                 extra.Write(U32(0));
                 extra.Write(U32(maskHeight));
                 extra.Write(U32(maskWidth));
-                extra.Write([color, 0, 0, 0]);
+                if (layer.Real is (int realWidth, int realHeight))
+                {
+                    extra.Write([color, 0, 0, color, 0, 0, 0, 0, 0, 0, 0, 0]);
+                    extra.Write(U32(realHeight));
+                    extra.Write(U32(realWidth));
+                }
+                else
+                {
+                    extra.Write([color, 0, 0, 0]);
+                }
             }
             else
             {
@@ -403,12 +440,13 @@ public class PsdLimitTests
         file.Write(U32(0));
         file.Write(U32(resources?.Length ?? 0));
         file.Write(resources ?? []);
-        Length(file, sections ?? (big ? 8 : 4) + info.Length + 4);
+        Length(file, sections ?? (big ? 8 : 4) + info.Length + 4 + (global?.Length ?? 0));
         Length(file, sections is long all ? all - 100 : info.Length);
         info.WriteTo(file);
         if (sections is null)
         {
             file.Write(U32(0));
+            file.Write(global ?? []);
             U16(0);
             file.Write(new byte[colors * height * (depth == 1 ? (width + 7) / 8 : width * (depth / 8))]);
         }

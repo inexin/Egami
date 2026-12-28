@@ -14,6 +14,9 @@ namespace Egami.Formats.Heif;
 /// <param name="Strides">Each plane's row length in samples.</param>
 internal sealed record HeifPlanes(int Width, int Height, int BitDepth, int SubsamplingX, int SubsamplingY, bool Monochrome, ushort[][] Samples, int[] Strides)
 {
+    /// <summary>Gets the pixels of the coded picture, when the codec cuts the planes out of a larger one; else 0.</summary>
+    internal long CodedPixels { get; init; }
+
     /// <summary>Gets the chroma format.</summary>
     internal Pixels.ChromaFormat Chroma => Monochrome ? Pixels.ChromaFormat.Yuv400
         : SubsamplingX == 0 ? Pixels.ChromaFormat.Yuv444
@@ -43,7 +46,9 @@ internal sealed class HeifGrid(int rows, int columns, int width, int height)
     private List<(int Index, HeifPlanes Cell)>? _early;
     private HeifPlanes? _first;
     private HeifPlanes? _full;
-    private bool _differ;
+    private volatile bool _differ;
+    private volatile bool _larger;
+    private volatile string? _error;
 
     /// <summary>
     /// Copies cell <paramref name="index"/> (row by row) into the output. Cells may arrive from several threads; all but those
@@ -63,7 +68,8 @@ internal sealed class HeifGrid(int rows, int columns, int width, int height)
 
                 // The shape alone, so the grid does not keep the cell's planes.
                 _first = cell with { Samples = [], Strides = [] };
-                if (LayoutError() is null)
+                _error = LayoutError();
+                if (_error is null)
                 {
                     _full = Blank(cell);
                 }
@@ -82,16 +88,36 @@ internal sealed class HeifGrid(int rows, int columns, int width, int height)
         Place(index, cell);
     }
 
+    /// <summary>
+    /// Throws as soon as the cells added show that the layout cannot be, or that a cell is larger than the first. Other
+    /// differences cost no more than the grid itself and are reported by <see cref="Finish"/>.
+    /// </summary>
+    internal void Check(EgamiInput input)
+    {
+        if (_larger)
+        {
+            throw Differ(input);
+        }
+
+        if (_error is string error)
+        {
+            throw input.Corrupt(-1, error);
+        }
+    }
+
     /// <summary>Gets the assembled image, once every cell has been added.</summary>
     internal HeifPlanes Finish(EgamiInput input)
     {
         if (_differ)
         {
-            throw input.Corrupt(-1, "The grid's cells differ in size, depth or chroma format.");
+            throw Differ(input);
         }
 
-        return LayoutError() is string error ? throw input.Corrupt(-1, error) : _full!;
+        return _error is string error ? throw input.Corrupt(-1, error) : _full!;
     }
+
+    private static CorruptDataException Differ(EgamiInput input) =>
+        input.Corrupt(-1, "The grid's cells differ in size, depth or chroma format.");
 
     private string? LayoutError()
     {
@@ -136,6 +162,7 @@ internal sealed class HeifGrid(int rows, int columns, int width, int height)
             || cell.SubsamplingX != first.SubsamplingX || cell.SubsamplingY != first.SubsamplingY)
         {
             _differ = true;
+            _larger |= (long)cell.Width * cell.Height > (long)cw * ch;
             return;
         }
 

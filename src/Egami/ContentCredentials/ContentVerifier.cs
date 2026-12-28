@@ -34,10 +34,11 @@ internal static class ContentVerifier
         C2paAssertion? binding = bound?.Claim is C2paClaim claim
             ? ManifestValidator.Referenced(bound, claim.CreatedAssertions).FirstOrDefault(ContentBinding.IsHardBinding)
             : null;
-        // A binding counts only when it was not redacted and, under update manifests, signatures lead to it.
+        // A binding counts only when it matches its claim, was not redacted and, under update manifests, signatures lead to it.
         string? unusable = binding is null ? "There is no hard binding the signer created."
             : !signed ? "The hard binding is in a manifest that no signature vouches for."
             : redacted.Contains("self#jumbf=/c2pa/" + bound!.Label + "/c2pa.assertions/" + binding.Label) ? "The hard binding was redacted."
+            : !ContentBinding.IsHeld(bound, binding) ? "The hard binding does not match the hash the claim holds of it."
             : null;
         if (unusable is not null)
         {

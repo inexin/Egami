@@ -22,6 +22,19 @@ internal sealed class ContentBinding(
         assertion.Type is "c2pa.hash.data" or "c2pa.hash.boxes" or "c2pa.hash.collection.data" or "c2pa.hash.segment"
         || (assertion.Type == "c2pa.hash.bmff" && assertion.Version >= 2);
 
+    /// <summary>
+    /// Returns whether an assertion matches a hash the manifest's claim holds of it. Content is judged only by such assertions.
+    /// </summary>
+    internal static bool IsHeld(C2paManifest manifest, C2paAssertion assertion)
+    {
+        string url = "self#jumbf=/c2pa/" + manifest.Label + "/c2pa.assertions/" + assertion.Label;
+        C2paClaim claim = manifest.Claim!;
+        BoxHashes hashes = new();
+        return claim.CreatedAssertions.Any(r => ManifestValidator.Absolute(manifest, r.Url) == url
+            && ManifestValidator.Hash(r.Algorithm ?? claim.Algorithm) is HashAlgorithmName algorithm
+            && hashes.Matches(algorithm, assertion.BoxData, r.Hash));
+    }
+
     internal void Check(C2paAssertion binding)
     {
         BindingScope scope = Scope(binding);
@@ -53,6 +66,10 @@ internal sealed class ContentBinding(
             else if (parts.Length > 1)
             {
                 Scope(parts[1]).Add("assertion.multiAssetHash.malformed", "The manifest has more than one multi-asset hash.");
+            }
+            else if (!IsHeld(manifest, parts[0]))
+            {
+                Scope(parts[0]).Add("assertion.multiAssetHash.mismatch", "The multi-asset hash does not match the hash the claim holds of it.");
             }
             else
             {
@@ -262,6 +279,15 @@ internal sealed class ContentBinding(
             return;
         }
 
+        // Without a store of its own, the verified file has its sidecar beside it: it has to be one of the files listed.
+        byte[]? own = null;
+        if (found is null)
+        {
+            using IncrementalHash whole = IncrementalHash.CreateHash(algorithm);
+            own = asset.Append(whole, 0, asset.Length) ? whole.GetHashAndReset() : [];
+        }
+
+        bool listed = own is null;
         bool matched = true;
         foreach (JsonElement item in uris)
         {
@@ -295,9 +321,17 @@ internal sealed class ContentBinding(
                 scope.Add("assertion.collectionHash.mismatch", $"The file {uri} of the collection does not match its hash.");
                 matched = false;
             }
+            else
+            {
+                listed |= own is not null && expected.AsSpan().SequenceEqual(own);
+            }
         }
 
-        if (matched)
+        if (matched && !listed)
+        {
+            scope.Add("assertion.collectionHash.mismatch", "The file is not one the collection lists.");
+        }
+        else if (matched)
         {
             scope.Add("assertion.collectionHash.match", "Every file of the collection matches its hash.");
         }

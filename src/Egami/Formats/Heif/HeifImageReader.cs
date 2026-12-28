@@ -258,10 +258,21 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         }
 
         HeifGrid grid = new(layout.Rows, layout.Columns, layout.Width, layout.Height);
+
+        // What the cells decode to, coded pictures past what they show included, is held to four frames of MaxPixels.
+        long decoded = 0, budget = Math.Min(input.Limits.MaxPixels, long.MaxValue / 4) * 4;
         void DecodeCell(int t, int parallelism, ref object? scratch)
         {
             HeifPlanes planes = codec.DecodeCell(file, cells[t], input, parallelism, ref scratch);
+            long total = Interlocked.Add(ref decoded, Math.Max((long)planes.Width * planes.Height, planes.CodedPixels));
+            if (total > budget)
+            {
+                throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), budget, total);
+            }
+
             grid.Add(t, lumaOnly ? planes.LumaOnly() : planes);
+            // A grid that cannot be assembled stops here, not after every other cell has decoded.
+            grid.Check(input);
         }
 
         int threads = input.Context.MaxParallelism;
@@ -294,7 +305,8 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
             }
         }
 
-        return grid.Finish(input);
+        // The assembled planes carry what making them decoded, for a caller that holds its own work to a limit.
+        return grid.Finish(input) with { CodedPixels = decoded };
     }
 
     /// <summary>
@@ -877,6 +889,10 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
             {
                 decoded = Spend(decoded, (long)itemWidth * itemHeight);
                 layer = Cell(file, codec, item, input);
+                // A stream may hold a larger picture than its item states; what was decoded past that counts too.
+                long pixels = Math.Max((long)layer.Width * layer.Height, layer.CodedPixels);
+                long larger = Math.Max(0, pixels - ((long)itemWidth * itemHeight));
+                decoded = Spend(decoded, larger);
                 if (layer.BitDepth != file.BitDepth || layer.Monochrome != mono)
                 {
                     throw input.Corrupt(-1, "The overlay's layers differ in depth or in being monochrome.");
@@ -886,8 +902,11 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
                 bool premultiplied = false;
                 if (file.LayerAlphas.TryGetValue(item.Id, out (HeifItem Item, bool Premultiplied) found))
                 {
-                    decoded = Spend(decoded, (long)itemWidth * itemHeight);
+                    long stated = (long)itemWidth * itemHeight;
+                    decoded = Spend(decoded, stated);
                     cover = LayerAlpha(file, codec, found.Item, layer, input);
+                    // The alpha image's own pictures, which may be larger than the color's.
+                    decoded = Spend(decoded, Math.Max(0, Math.Max((long)cover.Width * cover.Height, cover.CodedPixels) - stated));
                     premultiplied = found.Premultiplied;
                 }
 

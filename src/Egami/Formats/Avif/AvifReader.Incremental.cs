@@ -105,6 +105,12 @@ internal sealed partial class AvifReader : IIncrementalFormatReader
                 return HeaderState.WaitsForEnd;
             }
 
+            // Extents that share bytes would count them as arrived more than once; such an item is read whole.
+            if (Overlap(item.Extents))
+            {
+                return HeaderState.WaitsForEnd;
+            }
+
             // Lengths and offsets as the file claims them, summed so nothing overflows.
             long total = 0;
             foreach (HeifExtent extent in item.Extents)
@@ -124,6 +130,7 @@ internal sealed partial class AvifReader : IIncrementalFormatReader
             }
 
             // The meta box and the first layer are all the still needs, so nothing is allocated for where the file says the rest lies.
+            input.CheckMemory(first);
             byte[] layer = new byte[first];
             int at = 0;
             foreach (HeifExtent extent in item.Extents)
@@ -150,6 +157,22 @@ internal sealed partial class AvifReader : IIncrementalFormatReader
         {
             return HeaderState.WaitsForEnd;
         }
+    }
+
+    private static bool Overlap(List<HeifExtent> extents)
+    {
+        long end = 0;
+        foreach (HeifExtent extent in extents.Count > 1 ? extents.OrderBy(e => e.Offset) : (IEnumerable<HeifExtent>)extents)
+        {
+            if (extent.Offset < end)
+            {
+                return true;
+            }
+
+            end = extent.Length > long.MaxValue - extent.Offset ? long.MaxValue : extent.Offset + extent.Length;
+        }
+
+        return false;
     }
 
     /// <summary>Gets how many of an item's bytes have arrived from its start without a gap, when the file's first <paramref name="received"/> have.</summary>

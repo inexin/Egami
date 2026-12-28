@@ -122,6 +122,28 @@ public class AvifLayerLimitTests
         Assert.True(allocated < 16L << 20, $"{allocated} bytes allocated");
     }
 
+    [Fact]
+    public void AnArrivingFileCountsNoByteTwice()
+    {
+        // A thousand extents over the same 10,000 bytes, and a first layer of 4 MB, which the file does not hold.
+        byte[] large = HeifWriter.Box("a1lx", [1, 0x00, 0x3D, 0x09, 0x00, 0, 0, 0, 0, 0, 0, 0, 0]);
+        (byte[] data, byte[][] properties) = TestHeif.Primary(File.ReadAllBytes(Path.Combine(Corpus, "duck-layered-3.avif")));
+        properties = [.. properties.Select(p => System.Text.Encoding.ASCII.GetString(p, 4, 4) == "a1lx" ? large : p)];
+        TestHeif.Item item = new(1, "av01", [.. data, .. new byte[10_000]], [.. Enumerable.Range(1, properties.Length)])
+        {
+            Extents = at => [.. Enumerable.Repeat((at, 10_000L), 1_000)],
+        };
+        byte[] file = TestHeif.Build([item], properties, 1);
+        using RasterDecoder decoder = RasterDecoder.OpenIncremental(context: EgamiContext.Default with { MaxParallelism = 1 });
+        long before = GC.GetAllocatedBytesForCurrentThread();
+
+        decoder.Append(file);
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.False(decoder.HeaderRead);
+        Assert.True(allocated < 2_000_000, $"{allocated} bytes allocated");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

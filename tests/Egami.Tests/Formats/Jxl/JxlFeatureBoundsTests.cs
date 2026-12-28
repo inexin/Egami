@@ -52,6 +52,33 @@ public class JxlFeatureBoundsTests
     }
 
     [Theory]
+    [InlineData(32_767)]
+    [InlineData(32_768)]
+    public void AHugeQuantAdjustmentDoesNotWrapTheAreaToNothing(int length)
+    {
+        int[] sigma = [.. Enumerable.Repeat(134_217_727, 32)];
+        JxlSplines splines = new([new JxlQuantSpline([(0, 0), (length, 0)], length, Coefficients(), sigma)], -(1 << 30));
+
+        Assert.False(JxlFeatures.SplineAreaFits(splines, 0, 1, 64 * 64));
+    }
+
+    [Fact]
+    public void ABrightSplineIsHeldToThePixelsItDraws()
+    {
+        // The estimate takes the logarithm of the color; each sample reaches as far as the color itself says. The planes are
+        // empty, as the refusal comes before any pixel is drawn.
+        int[] sigma = new int[32], color = new int[32];
+        sigma[0] = 1;
+        color[0] = 1 << 30;
+        JxlSplines splines = new([new JxlQuantSpline([(0, 512), (1023, 512)], 1023, [new int[32], color, new int[32]], sigma)], 0);
+        Assert.True(JxlFeatures.SplineAreaFits(splines, 0, 1, 1024 * 1024));
+
+        CorruptDataException e = Assert.Throws<CorruptDataException>(
+            () => JxlFeatures.RenderSplines(new JxlPlanes(1024, 1024, [[], [], []]), splines, 0, 1, new JxlParallel(1, TestContext.Current.CancellationToken)));
+        Assert.Contains("far more pixels", e.Message);
+    }
+
+    [Theory]
     [InlineData(1L << 25, 0L)]
     [InlineData(0L, 1L << 23)]
     public void ASplineFarFromTheOriginIsRefused(long x, long y)

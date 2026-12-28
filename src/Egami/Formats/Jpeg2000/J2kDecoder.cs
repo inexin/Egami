@@ -58,6 +58,7 @@ internal sealed class J2kDecoder
     private readonly int _parallelism;
     private readonly CancellationToken _cancellationToken;
     private long _structures;
+    private long _changes;
 
     internal J2kDecoder(J2kCodestream stream, int reduce, int keepLayers, int parallelism, CancellationToken cancellationToken)
     {
@@ -163,6 +164,11 @@ internal sealed class J2kDecoder
     private void CountStructures(int y0, int y1, J2kWindow? window)
     {
         long limit = (Samples() / 4) + (1 << 20);
+
+        // Each progression order change looks at every component and resolution it spans, in every tile that uses it. Real files
+        // have a few changes; those of the main header are counted once for all the tiles that share them.
+        long changesLimit = 32 * limit;
+        long shared = -1;
         for (int t = 0; t < _stream.TileCount; t++)
         {
             if (_stream.Tiles[t] is not { } tile || !Decodes(t, y0, y1, window))
@@ -175,11 +181,34 @@ internal sealed class J2kDecoder
                 _structures += _stream.Levels(tile, c) + 2;
             }
 
+            _changes += tile.ProgressionChanges.Count > 0
+                ? Spanned(tile.ProgressionChanges)
+                : shared >= 0 ? shared : shared = Spanned(_stream.ProgressionChanges);
+            if (_changes > changesLimit)
+            {
+                throw new InvalidDataException("The codestream has far more progression order changes than its samples need.");
+            }
+
             if (_structures > limit)
             {
                 throw new InvalidDataException("The codestream has far more tiles and components than its samples can fill.");
             }
         }
+    }
+
+    // The component and resolution pairs the changes walk over, one more for each change.
+    private long Spanned(List<J2kProgressionChange> changes)
+    {
+        const int maxResolutions = 33;
+        long spanned = 0;
+        foreach (J2kProgressionChange change in changes)
+        {
+            long components = Math.Max(0, Math.Min(change.ComponentEnd, _stream.Components.Length) - change.ComponentStart);
+            long resolutions = Math.Max(0, Math.Min(change.ResolutionEnd, maxResolutions) - change.ResolutionStart);
+            spanned += 1 + (components * resolutions);
+        }
+
+        return spanned;
     }
 
     private long Samples()

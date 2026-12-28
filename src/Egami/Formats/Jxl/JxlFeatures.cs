@@ -352,7 +352,8 @@ internal static class JxlFeatures
             UInt128 width = 0;
             foreach (int q in s.Sigma)
             {
-                ulong weight = 1 + DivCeil((uint)Math.Abs((long)q), splines.QuantAdjust);
+                // Held to 32 bits, far past the limit, so that no product below wraps.
+                ulong weight = Math.Min(uint.MaxValue, 1 + DivCeil((uint)Math.Abs((long)q), splines.QuantAdjust));
                 width += (UInt128)weight * weight * logColor;
             }
 
@@ -381,6 +382,10 @@ internal static class JxlFeatures
         // Every sample's place, size and color first, in drawing order; then bands of rows draw them all on several threads.
         // Each pixel gets its additions in the same order, so the output is the same at every thread count.
         List<SplineSample> drawn = [];
+        // The pixels the samples cover, counted before any is drawn: a sample's reach grows with its color, which the level 10
+        // estimate takes the logarithm of.
+        long area = 0;
+        long limit = Math.Min(1L << 42, (256L * frame.Width * frame.Height) + (1L << 28));
         foreach (JxlQuantSpline q in splines.Splines)
         {
             float[][] xyb = [new float[32], new float[32], new float[32]];
@@ -419,6 +424,12 @@ internal static class JxlFeatures
                 int y1 = Math.Min(frame.Height, (int)MathF.Floor(py + maxDistance + 1.5f));
                 if (x0 < x1 && y0 < y1)
                 {
+                    area += (long)(x1 - x0) * (y1 - y0);
+                    if (area > limit)
+                    {
+                        throw new CorruptDataException(JxlFormat.Info.Name, -1, "The frame's splines draw over far more pixels than it has.");
+                    }
+
                     drawn.Add(new SplineSample(px, py, sig, v0, v1, v2, x0, x1, y0, y1));
                 }
             }

@@ -38,7 +38,8 @@ public abstract partial class Raster
 
     /// <summary>
     /// Validates the Content Credentials of an image file, or of the <c>.c2pa</c> sidecar beside it when the file holds none.
-    /// The files of a collection hash are looked for beside it. See
+    /// The files of a collection hash are looked for beside it, and a file verified through its sidecar has to be one of
+    /// them. See
     /// <see cref="VerifyContentCredentials(Stream, ContentCredentialsOptions?, EgamiContext?)"/>.
     /// </summary>
     /// <param name="path">The file path.</param>
