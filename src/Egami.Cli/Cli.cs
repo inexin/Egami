@@ -50,9 +50,9 @@ internal static class Cli
             }
 
             // run parses its own arguments, since each step carries options of its own; its help comes from the parser.
-            if (args[0] == "run" && !args.Skip(1).Any(a => a is "-h" or "--help" or "-?"))
+            if (RunArguments(root, args) is { } run)
             {
-                return RunCommand.Execute(session, args[1..]);
+                return RunCommand.Execute(session, run);
             }
 
             ParseResult result = root.Parse(SvgOptions.Normalize(args), ResponseFiles.Configure(session, args));
@@ -94,6 +94,16 @@ internal static class Cli
             ValueParsers.Session = null;
             System.Globalization.CultureInfo.CurrentCulture = culture;
         }
+    }
+
+    // run's own arguments: everything but the word run, which shared options may come before. Null for another command,
+    // or for its help.
+    private static string[]? RunArguments(Command root, string[] args)
+    {
+        int at = args[0] == "run" ? 0
+            : args[0].StartsWith('-') && root.Parse(args).CommandResult.Command is { Name: "run" } ? Array.IndexOf(args, "run")
+            : -1;
+        return at < 0 || args.Skip(at + 1).Any(a => a is "-h" or "--help" or "-?") ? null : [.. args[..at], .. args[(at + 1)..]];
     }
 
     /// <summary>Builds the command tree; the root is named egami whatever the executable is called.</summary>

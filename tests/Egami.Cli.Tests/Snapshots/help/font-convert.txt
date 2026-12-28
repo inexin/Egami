@@ -9,7 +9,7 @@ Arguments:
 
 Options:
   -o, --output <path>                  Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output. The extension picks the format.
-  -f, --format <format>                The output format, when -o's extension does not say: woff2 (the default), woff, ttf, otf or ttc.
+  -f, --format <format>                The output format, whatever -o's extension: woff2 (the default), woff, ttf, otf or ttc. Needed when -o names a file that does not end in a font extension.
   --no-transform                       Store WOFF2's glyf, loca and hmtx as they are, without the transforms that make TrueType outlines smaller.
   --metadata <file>                    An XML file to store as the WOFF or WOFF2 extended metadata block, replacing the source's.
   --loadable                           Make the font loadable by Windows and other loaders: add a Windows Unicode character map, Windows names, OS/2 and post tables where the font lacks them (Macintosh fonts often do), and write TTF, WOFF or WOFF2 (TTF by default). Reads Macintosh .dfont files and suitcases too.

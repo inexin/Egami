@@ -152,7 +152,7 @@ internal static class FrameCommands
                 }
 
                 SaveSpec save = new(result.GetValue(output), result.GetValue(format), ImageOptions.SetValues(result.GetValue(set)), common);
-                (_, string path, FormatInfo outputFormat) = Runner.Resolve(session, new InputSource(files[0]), save, null, Raster.Probe(files[0].Path ?? throw new UsageException("join takes files, not standard input.")).Format);
+                (_, string path, FormatInfo outputFormat) = Runner.Resolve(session, new InputSource(files[0]), save, null, new InputSource(files[0]).Probe(session).Format);
                 WriterOptions options = Runner.Options(session, save, outputFormat);
                 Output.Write(session, path, stream => animation.Save(stream, outputFormat, options));
                 session.Info($"joined {stills.Count} frames into {path}");

@@ -183,4 +183,12 @@ public sealed class CredentialsCommandTests : IDisposable
         string hostile = "a\u001b[2J\r\nb\u202Ec\U000E0041d \u00e6\u2067";
         Assert.Equal("a\uFFFD[2J\uFFFD\uFFFDb\uFFFDc\uFFFDd \u00e6\u2067", CredentialsCommands.Safe(hostile));
     }
+
+    [Theory]
+    [InlineData("a\u200Bb", "a\uFFFDb")]
+    [InlineData("a\u2060b\u2064c", "a\uFFFDb\uFFFDc")]
+    [InlineData("a\u206Ab\u206Fc", "a\uFFFDb\uFFFDc")]
+    [InlineData("\uFEFFa", "\uFFFDa")]
+    [InlineData("a\u200Cb\u200Dc\u200Fd\u2067e\u2069", "a\u200Cb\u200Dc\u200Fd\u2067e\u2069")]
+    public void TextThatTakesNoSpaceIsShown(string text, string shown) => Assert.Equal(shown, CredentialsCommands.Safe(text));
 }

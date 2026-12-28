@@ -70,20 +70,25 @@ internal static class TexFontInfo
     {
         byte[] codes = [.. Enumerable.Range(0, 256).Where(c => metrics.HasCharacter((byte)c)).Select(c => (byte)c)];
         int ligatures = 0, kerns = 0;
-        byte[] pair = new byte[2];
+        // A pair is read from the first rule the left character's program has for the right one: shaping every pair would
+        // walk long programs and ligature chains over and over.
         foreach (byte left in codes)
         {
-            foreach (byte right in codes)
+            foreach ((int next, TexLigKernRule rule) in metrics.Rules(left))
             {
-                (pair[0], pair[1]) = (left, right);
-                TexShapedRun run = metrics.Shape(pair, TexBoundaries.None);
-                if (run.Characters.Length != 2 || run.Characters[0].Code != left || run.Characters[1].Code != right)
+                if (next > byte.MaxValue || !metrics.HasCharacter((byte)next))
                 {
-                    ligatures++;
+                    continue;
                 }
-                else if (run.Characters[0].Kern.Raw != 0)
+
+                if (rule.IsKern)
                 {
-                    kerns++;
+                    kerns += rule.Kern != 0 ? 1 : 0;
+                }
+                else if (!(rule.Op == 5 && rule.Character == left) && !(rule.Op == 6 && rule.Character == next))
+                {
+                    // Those two put in the character that is there already and move past it: the pair stays.
+                    ligatures++;
                 }
             }
         }

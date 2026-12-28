@@ -9,7 +9,7 @@ Arguments:
 
 Options:
   -o, --output <path>                  Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output. The extension picks the format.
-  -f, --format <format>                The output format, when -o's extension does not say: woff2 (the default), woff, ttf or otf.
+  -f, --format <format>                The output format, whatever -o's extension: woff2 (the default), woff, ttf or otf. Needed when -o names a file that does not end in a font extension.
   --text <text>                        Characters to keep. Repeat it, and combine it with --text-file and --unicodes; together they say what to keep.
   --text-file <file>                   Files or globs whose characters to keep, read as UTF-8 text (HTML and all: tags add only ASCII).
   --unicodes <ranges>                  Code points to keep in CSS unicode-range syntax, such as U+0020-007E,U+00E5,U+4??.

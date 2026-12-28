@@ -59,25 +59,46 @@ internal static class EverydayCommands
 
             try
             {
-                WriterOptions writer = Runner.Options(session, save, format);
-                using Stream source = input.Open(session);
-                using IndexedImage image = IndexedImage.Load(source, session.Context);
+                // --strip keeps the color profile, which the writer's own StripMetadata would drop.
+                bool strip = ValueParsers.IsOn(save.Common, "strip-metadata");
+                Dictionary<string, string> common = new(save.Common, StringComparer.Ordinal);
+                common.Remove("strip-metadata");
+                WriterOptions writer = Runner.Options(session, save with { Common = common }, format);
+                using IndexedImage image = LoadIndexed(session, input);
                 if (image.HasHiddenPixels)
                 {
                     // An icon's mask or a frame smaller than its canvas: indices and palette alone would show those pixels.
                     return null;
                 }
 
+                if ((format == BmpFormat.Info || format == TiffFormat.Info) && image.Palette.Colors.Any(c => c.A < 255))
+                {
+                    // Their palettes have no alpha; written as colors, the transparency stays.
+                    return null;
+                }
+
+                if (strip)
+                {
+                    Runner.StripAllButProfile(image.Metadata);
+                }
+
                 Output.Write(session, path, destination => image.Save(destination, format, writer));
                 session.Info($"{input.File.Display}: palette indices kept");
                 return [path];
             }
-            catch (Exception e) when (e is NotSupportedException or ArgumentException)
+            catch (Exception e) when (e is NotSupportedException or ArgumentException or InvalidOperationException)
             {
                 // The settings ask for colors (a 24-bit BMP, JPEG-compressed TIFF), or for a depth the indices do not fit.
                 return null;
             }
         };
+    }
+
+    // The source is closed on return, so the output may then replace it.
+    private static IndexedImage LoadIndexed(CliSession session, InputSource input)
+    {
+        using Stream source = input.Open(session);
+        return IndexedImage.Load(source, session.Context);
     }
 
     public static Command Resize(CliSession session)
@@ -229,7 +250,7 @@ internal static class EverydayCommands
         CliSession session, ParseResult result, ImageOptions options, Option<bool> reencode, JpegTransformOperation? operation)
     {
         SaveSpec save = options.Save(result);
-        bool arithmetic = save.Common.TryGetValue("arithmetic", out string? coding) && coding == "true";
+        bool arithmetic = ValueParsers.IsOn(save.Common, "arithmetic");
         if (operation is null || result.GetValue(reencode) || result.GetValue(options.AutoOrient) || result.GetValue(options.To) is not null
             || save.Settings.Count > 0 || save.Common.Keys.Any(k => k != "arithmetic"))
         {

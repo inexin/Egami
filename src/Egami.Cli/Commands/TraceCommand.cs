@@ -97,7 +97,9 @@ internal static class TraceCommand
             });
             return Batch.Run(session, inputs, batch, InputSource.Each(input =>
             {
-                using Raster image = input.Load(session, new Formats.ReaderOptions { Frames = ..1 });
+                // Vectors carry no orientation or profile, so the picture is traced as it is seen: upright, in sRGB.
+                using Raster image = input.Load(session, new Formats.ReaderOptions { Frames = ..1, ConvertColorTo = Colors.ColorProfile.Srgb });
+                image.Apply(ops => ops.AutoOrient());
                 TraceResult traced = image.Trace(trace, session.Context);
                 List<string> written = [];
                 string path = Target(session, template, input, "svg");
@@ -250,16 +252,10 @@ internal static class TraceCommand
             throw new UsageException($"{count} inputs cannot all be written to standard output; give {option} a folder or a template such as {example}.");
         }
 
-        if (!template.IsPerInput && !Folder(session, template))
+        if (!template.IsPerInput && !template.IsFolder(session))
         {
             throw new UsageException($"{count} inputs would all be written to '{template.Text}'; give {option} a folder or a template with {{name}}, such as {example}.");
         }
-    }
-
-    internal static bool Folder(CliSession session, OutputTemplate template)
-    {
-        string text = template.Text;
-        return text.EndsWith('/') || text.EndsWith('\\') || (!template.HasPlaceholders && Directory.Exists(session.ResolvePath(text)));
     }
 
     /// <summary>The path for one input: <c>-</c>, a file in a folder named after the input, or the template filled in.</summary>
@@ -270,8 +266,8 @@ internal static class TraceCommand
             return "-";
         }
 
-        string path = Folder(session, template)
-            ? System.IO.Path.Combine(session.ResolvePath(template.Text), $"{input.File.Name}.{extension}")
+        string path = template.IsFolder(session)
+            ? System.IO.Path.Combine(template.FolderFor(session, input.File, extension), $"{input.File.Name}.{extension}")
             : session.ResolvePath(template.Resolve(input.File, extension));
         if (!session.InPlace && input.File.Path is { } source && Batch.SamePath(path, source))
         {

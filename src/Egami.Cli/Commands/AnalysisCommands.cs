@@ -64,12 +64,39 @@ internal static class AnalysisCommands
                 return ExitCodes.Failed;
             }
 
+            if (a.FrameCount != b.FrameCount)
+            {
+                session.Error($"the images differ in frames: {a.FrameCount} and {b.FrameCount}.");
+                return ExitCodes.Failed;
+            }
+
+            // Every frame counts: the numbers are those of the frame that differs most.
             float fuzzValue = (float)result.GetValue(fuzz);
-            CompareResult compared = Raster.Compare(a, b, new Analysis.CompareOptions { Ssim = name is "ssim" or "dssim" || result.GetValue(json), Fuzz = fuzzValue });
-            double value = Value(compared, name);
+            bool ssim = name is "ssim" or "dssim" || result.GetValue(json);
+            CompareResult compared = null!;
+            double value = 0;
+            int worst = 0;
+            bool identical = true, differs = false;
+            for (int i = 0; i < a.FrameCount; i++)
+            {
+                CompareResult one = Raster.Compare(a, b, new Analysis.CompareOptions { Ssim = ssim, Fuzz = fuzzValue, Frame = i });
+                double number = Value(one, name);
+                identical &= one.IsIdentical;
+                differs |= one.DifferentPixels > 0;
+                if (i == 0 || (chosen.Higher ? number > value : number < value) || (number == value && one.DifferentPixels > compared.DifferentPixels))
+                {
+                    (compared, value, worst) = (one, number, i);
+                }
+            }
+
+            if (a.FrameCount > 1)
+            {
+                session.Info($"{a.FrameCount} frames compared; the numbers are those of frame {worst}.");
+            }
+
             if (result.GetValue(diff) is { } diffPath)
             {
-                using Raster picture = Raster.Difference(a, b, diffStyle, new DifferenceOptions { Fuzz = fuzzValue });
+                using Raster picture = Raster.Difference(a, b, diffStyle, new DifferenceOptions { Fuzz = fuzzValue, Frame = worst });
                 string path = session.ResolvePath(diffPath);
                 FormatInfo format = Runner.FindFormat(session, Path.GetExtension(path)) ?? throw new UsageException($"'{diffPath}' has no extension egami can write.");
                 Output.Write(session, path, output => picture.Save(output, format));
@@ -80,7 +107,7 @@ internal static class AnalysisCommands
                 JsonOut.Write(session.Console.Text, writer =>
                 {
                     writer.WriteStartObject();
-                    writer.WriteBoolean("identical", compared.IsIdentical);
+                    writer.WriteBoolean("identical", identical);
                     writer.WriteNumber("pixels", compared.PixelCount);
                     writer.WriteNumber("differentPixels", compared.DifferentPixels);
                     foreach ((string channel, ChannelDifference d) in (ReadOnlySpan<(string, ChannelDifference)>)
@@ -107,7 +134,7 @@ internal static class AnalysisCommands
 
             bool fails = result.GetValue(threshold) is { } limit
                 ? (chosen.Higher ? value > limit : value < limit)
-                : fuzzValue > 0 ? compared.DifferentPixels > 0 : !compared.IsIdentical;
+                : fuzzValue > 0 ? differs : !identical;
             return fails ? ExitCodes.Failed : ExitCodes.Success;
         });
         return command;
