@@ -119,7 +119,29 @@ public sealed record class DashPattern
             }
         }
 
+        // A contour of no length is not measured; it stays a dot where the pattern is on at its start.
+        if (measure.Dots is { } dots && IsOnAtStart(lengths, phase))
+        {
+            foreach (System.Numerics.Vector2 dot in dots)
+            {
+                builder.MoveTo(dot).LineTo(dot);
+            }
+        }
+
         return builder.ToPathUnchecked(path.FillRule);
+    }
+
+    /// <summary>Whether a contour's start, at <paramref name="phase"/> in the pattern, lies in a dash.</summary>
+    private static bool IsOnAtStart(double[] lengths, double phase)
+    {
+        int index = 0;
+        while (phase > 0 && phase >= lengths[index])
+        {
+            phase -= lengths[index];
+            index = (index + 1) % lengths.Length;
+        }
+
+        return index % 2 == 0;
     }
 
     /// <summary>

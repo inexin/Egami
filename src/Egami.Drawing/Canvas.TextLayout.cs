@@ -358,9 +358,15 @@ public abstract partial class Canvas
 
     private static Paint DecorationPaint(DecorationShape shape) => PaintOf(shape.Paint, shape.Color);
 
-    /// <summary>A CSS text shadow's paint: its color, blurred with a standard deviation of half the blur radius.</summary>
-    private static SolidPaint ShadowPaint(TextShadow shadow) =>
-        new SolidPaint(shadow.Color) { Blur = shadow.BlurRadius > 0 ? new MaskBlur(MathF.Min(shadow.BlurRadius / 2, MaskBlur.MaxSigma)) : null };
+    /// <summary>
+    /// A CSS text shadow's paint: its color, blurred with a standard deviation of half the blur radius. The radius is in canvas
+    /// units and a mask blur in device pixels, so the canvas's transform scales it.
+    /// </summary>
+    private SolidPaint ShadowPaint(TextShadow shadow)
+    {
+        float sigma = shadow.BlurRadius > 0 ? shadow.BlurRadius / 2 * MathF.Sqrt(MathF.Abs(Matrix.GetDeterminant())) : 0;
+        return new SolidPaint(shadow.Color) { Blur = sigma > 0 ? new MaskBlur(MathF.Min(sigma, MaskBlur.MaxSigma)) : null, Silhouette = true };
+    }
 
     private static Paint PaintOf(ITextPaint? paint, Rgba8 color) => paint switch
     {

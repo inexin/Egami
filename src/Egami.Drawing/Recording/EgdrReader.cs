@@ -4,6 +4,7 @@ using System.Numerics;
 using Egami.Colors;
 using Egami.Formats;
 using Egami.Formats.Png;
+using Egami.Formats.Tiff;
 using Egami.Operations;
 using Egami.Pixels;
 
@@ -98,7 +99,9 @@ internal sealed class EgdrReader
             if (type == Egdr.Image)
             {
                 // Only an image's first frame is ever drawn, so only it is decoded.
-                Raster image = Raster.Load(payload, PngFormat.Info, _context, FirstFrame);
+                // A PNG, or for CMYK a TIFF, told apart by PNG's first byte.
+                FormatInfo format = payload.Length > 0 && payload.Span[0] == 0x89 ? PngFormat.Info : TiffFormat.Info;
+                Raster image = Raster.Load(payload, format, _context, FirstFrame);
                 _images.Add(image);
                 Spend(length + (image.Width * (long)image.Height * 16));
             }

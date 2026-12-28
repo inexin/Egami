@@ -631,7 +631,8 @@ public abstract partial class Canvas : IDisposable
 
     /// <summary>
     /// Draws part of an image scaled to fill a local rectangle, under the current transform and clip. Samples near the source
-    /// rectangle's edges read only pixels inside it.
+    /// rectangle's edges read only pixels inside it, except with <see cref="ResampleFilter.GdiPlusHighQualityBilinear"/> and
+    /// <see cref="ResampleFilter.GdiPlusHighQualityBicubic"/>, which read beside it as GDI+ does.
     /// </summary>
     /// <param name="image">The image.</param>
     /// <param name="source">The part of the image to draw, in its pixels; clipped to the image.</param>
@@ -883,7 +884,8 @@ public abstract partial class Canvas : IDisposable
     /// <summary>The pen that draws a point as a dot: a butt cap gives a square, and a dot has the pen's own width.</summary>
     private static Stroke Dots(Stroke stroke)
     {
-        Stroke dot = stroke.Widths is null ? stroke : stroke with { Widths = null };
+        // A dot is not dashed: it is a point's own mark.
+        Stroke dot = stroke.Widths is null && stroke.Dash is null ? stroke : stroke with { Widths = null, Dash = null };
         return dot.Cap == LineCap.Butt ? dot with { Cap = LineCap.Square } : dot;
     }
 

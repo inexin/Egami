@@ -86,7 +86,7 @@ internal sealed class GradientRamp
     /// <summary>Gets the color averaged over t from 0 to 1, for a gradient with no extent that repeats.</summary>
     internal PremulRgbaF32 Mean { get; }
 
-    /// <summary>Gets the 1024 colors at t = i / 1023, made on first use.</summary>
+    /// <summary>Gets the 1024 colors at t = i / 1023 and then the color before the start, made on first use.</summary>
     internal PremulRgbaF32[] Table => _table ??= BuildTable();
 
     /// <summary>Returns the gradient's ramp, made once per instance.</summary>
@@ -96,7 +96,7 @@ internal sealed class GradientRamp
     internal PremulRgbaF32 Evaluate(float t)
     {
         Segment[] segments = _segments;
-        if (segments.Length == 0 || t < segments[0].T0)
+        if (segments.Length == 0 || t < segments[0].T0 || t == GradientTiling.BeforeStart)
         {
             return ToOutput(_first);
         }
@@ -302,11 +302,13 @@ internal sealed class GradientRamp
 
     private PremulRgbaF32[] BuildTable()
     {
-        PremulRgbaF32[] table = new PremulRgbaF32[TableSize];
+        PremulRgbaF32[] table = new PremulRgbaF32[TableSize + 1];
         for (int i = 0; i < TableSize; i++)
         {
             table[i] = Evaluate(i / (float)(TableSize - 1));
         }
+
+        table[TableSize] = Evaluate(GradientTiling.BeforeStart);
 
         return table;
     }
@@ -416,6 +418,7 @@ internal sealed class RadialGeometry : GradientGeometry
 internal sealed class SweepGeometry(Matrix3x2 inverse, Vector2 center, float startAngle, float endAngle) : GradientGeometry
 {
     private readonly float _scale = 1 / (endAngle - startAngle);
+    private readonly bool _turns = startAngle < 0 || endAngle > 360;
 
     internal override void Parameters(int y, int x, Span<float> t)
     {
@@ -430,6 +433,32 @@ internal sealed class SweepGeometry(Matrix3x2 inverse, Vector2 center, float sta
             }
 
             t[i] = (degrees - startAngle) * _scale;
+        }
+
+        // Apart from the loop above, so that a range within one turn pays nothing for it.
+        if (_turns)
+        {
+            Turn(t);
+        }
+    }
+
+    // A range that reaches past 0 or 360 takes the angles that are a whole turn away from it.
+    private void Turn(Span<float> t)
+    {
+        float span = endAngle - startAngle;
+        for (int i = 0; i < t.Length; i++)
+        {
+            float degrees = startAngle + (t[i] * span);
+            if (degrees >= startAngle && degrees <= endAngle)
+            {
+                continue;
+            }
+
+            float turned = degrees < startAngle ? degrees + 360 : degrees - 360;
+            if (turned >= startAngle && turned <= endAngle)
+            {
+                t[i] = (turned - startAngle) * _scale;
+            }
         }
     }
 }
@@ -448,6 +477,7 @@ internal sealed class ConicalGeometry : GradientGeometry
     private readonly float _r0;
     private readonly float _dr;
     private readonly double _a;
+    private readonly bool _tangent;
     private readonly bool _limitStart;
     private readonly bool _limitEnd;
 
@@ -458,7 +488,11 @@ internal sealed class ConicalGeometry : GradientGeometry
         _cd = c1 - c0;
         _r0 = r0;
         _dr = r1 - r0;
-        _a = ((double)_cd.X * _cd.X) + ((double)_cd.Y * _cd.Y) - ((double)_dr * _dr);
+        double distance = ((double)_cd.X * _cd.X) + ((double)_cd.Y * _cd.Y), radius = (double)_dr * _dr;
+        _a = distance - radius;
+
+        // Float coordinates rarely make the two exactly equal where one circle touches the other from inside.
+        _tangent = Math.Abs(_a) < 1e-5 * (distance + radius);
         _limitStart = gradient.Tile == TileMode.Clamp && !gradient.ExtendStart;
         _limitEnd = gradient.Tile == TileMode.Clamp && !gradient.ExtendEnd;
     }
@@ -490,7 +524,7 @@ internal sealed class ConicalGeometry : GradientGeometry
 
     private float Solve(double b, double c)
     {
-        if (Math.Abs(_a) < 1e-9)
+        if (_tangent)
         {
             // One circle touches the other from inside: the equation is linear.
             if (b == 0)
@@ -533,6 +567,12 @@ internal readonly struct GradientTiling(TileMode mode, bool extendStart, bool ex
     /// <summary>How far past an end rounding may put a pixel that lies exactly on it, so it still draws.</summary>
     private const float Slack = 1e-6f;
 
+    /// <summary>
+    /// The tiled t of a point before a clamped gradient's start, which takes the first color even where a hard edge lies at 0. It
+    /// is one step past the table's end, so <see cref="Index"/> gives the entry after the last.
+    /// </summary>
+    internal const float BeforeStart = (float)GradientRamp.TableSize / (GradientRamp.TableSize - 1);
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal float Apply(float t)
     {
@@ -541,7 +581,7 @@ internal readonly struct GradientTiling(TileMode mode, bool extendStart, bool ex
             case TileMode.Clamp:
                 if (t < 0)
                 {
-                    return extendStart || t > -Slack ? 0 : float.NaN;
+                    return t > -Slack ? 0 : extendStart ? BeforeStart : float.NaN;
                 }
 
                 return t > 1 ? (extendEnd || t < 1 + Slack ? 1 : float.NaN) : t;
@@ -606,7 +646,7 @@ internal sealed class GradientPixelShader<TPixel> : PixelShader<TPixel>
     {
         _geometry = geometry;
         _tiling = new GradientTiling(gradient.Tile, gradient.ExtendStart, gradient.ExtendEnd);
-        _table = new TPixel[GradientRamp.TableSize];
+        _table = new TPixel[GradientRamp.TableSize + 1];
         PixelConvert.Convert<PremulRgbaF32, TPixel>(ramp.Table, _table);
         _opaque = new GradientShader(geometry, ramp, gradient, false).IsOpaque;
     }

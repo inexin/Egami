@@ -316,7 +316,8 @@ replacement text and alternate text. Backends get `OnDrawEncodedImage`, `OnDrawA
 ### Saving drawings
 
 `Picture.Save` writes Egami's own documented binary format, [.egdr](egdr-format.md), and `Picture.Load` reads it back as
-untrusted input, under the context's safety limits. Images are kept as PNG, text as its outlines. A drawing that holds C# code (a
+untrusted input, under the context's safety limits. Images are kept as PNG (a CMYK image as TIFF, so it keeps its inks;
+Egami.Drawing 1.7 and older cannot open such a file), text as its outlines. A drawing that holds C# code (a
 `CustomPaint`, or a layer's filter or soft mask) cannot be saved: `Save` throws and names the call.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Advanced.cs#egdr)]

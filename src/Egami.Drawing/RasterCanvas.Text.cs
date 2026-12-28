@@ -117,7 +117,7 @@ public sealed partial class RasterCanvas<TPixel>
 
         Typeface face = font.EffectiveTypeface;
         bool color = font.ColorGlyphs && (face.ColorFormats & ~ColorGlyphFormats.Svg) != 0;
-        ColorKey? colorKey = color && paint is SolidPaint solid ? new ColorKey(font.Palette, solid.Color with { A = 1 }) : null;
+        ColorKey? colorKey = color && paint is SolidPaint { Silhouette: false } solid ? new ColorKey(font.Palette, solid.Color with { A = 1 }, Options.ColorSpace) : null;
         List<int>? asPaths = null;
         bool lcdEdging = edging == FontEdging.Lcd;
         bool full = font.Hinting == FontHinting.Full && MathF.Abs(emX) == MathF.Abs(emY) && face.CanRunInstructions;
@@ -286,12 +286,13 @@ public sealed partial class RasterCanvas<TPixel>
         bounds = new Rect(bounds.X - 1, bounds.Y - 1, bounds.Width + 2, bounds.Height + 2);
         if (bounds.Width <= 0 || bounds.Height <= 0 || (long)bounds.Width * bounds.Height > 4 * MaxCachedEm * MaxCachedEm)
         {
-            return GlyphMask.Empty;
+            // Too big to cache: it is drawn through canvas calls.
+            return GlyphMask.Oversized;
         }
 
         var pixels = new PremulRgba8[bounds.Width * bounds.Height];
         using (Raster<PremulRgba8> image = Raster.Wrap<PremulRgba8>(pixels, bounds.Width, bounds.Height))
-        using (RasterCanvas<PremulRgba8> canvas = image.CreateCanvas(Options))
+        using (RasterCanvas<PremulRgba8> canvas = image.CreateCanvas(new CanvasOptions { ColorSpace = Options.ColorSpace, PixelOffset = PixelOffset.Half }))
         {
             canvas.Translate(dx - bounds.X, -bounds.Y);
             canvas.Scale(emX / font.Size, emY / font.Size);
@@ -384,13 +385,14 @@ public sealed partial class RasterCanvas<TPixel>
             return GlyphMask.Oversized;
         }
 
-        float tolerance = MathF.Min(Options.Tolerance, GlyphTolerance);
+        // The cache is shared by every canvas, so a mask depends on nothing of this one's options that its key does not hold.
+        const float tolerance = GlyphTolerance;
         if (style.Edging == FontEdging.Lcd)
         {
             // GDI+'s sampling keeps the font's dropout control, so thin strokes between sample rows still show.
             (bool, bool)? dropout = style.Look?.Sampling == LcdSampling.Gdi && style.Full is TrueTypeTarget target
                 && face.GetHintedGlyph(glyph, sy * face.UnitsPerEm, target) is HintedGlyph { Dropout: true } hinted ? (hinted.SmartDropout, hinted.NoStubs) : null;
-            return Lcd.Render(path, tolerance, style, _rasterizer, dropout);
+            return Lcd.Render(path, tolerance, style, TextRasterizer, dropout);
         }
 
         var edges = new EdgeList();
@@ -402,7 +404,7 @@ public sealed partial class RasterCanvas<TPixel>
         }
 
         byte[] coverage = new byte[bounds.Width * bounds.Height];
-        _rasterizer.Fill(edges, bounds, FillRule.NonZero, style.Edging != FontEdging.Alias, new BufferSink(coverage, bounds), 1);
+        TextRasterizer.Fill(edges, bounds, FillRule.NonZero, style.Edging != FontEdging.Alias, new BufferSink(coverage, bounds), 1);
         return new GlyphMask(bounds, coverage, 1);
     }
 
@@ -635,7 +637,7 @@ internal readonly record struct GlyphStyle
 internal sealed record class LcdLook(LcdFilter Filter, LcdSampling Sampling, float Level);
 
 /// <summary>What a cached color glyph depends on besides its shape: the palette and the opaque foreground color.</summary>
-internal sealed record class ColorKey(FontPalette Palette, RgbaF32 Foreground);
+internal sealed record class ColorKey(FontPalette Palette, RgbaF32 Foreground, ColorSpace Space);
 
 /// <summary>A solid color and alpha that LCD edging and text gamma blend per channel: in encoded values, linear ones or through the gamma.</summary>
 internal readonly struct SolidTextPaint(Rgba8 color, float alpha, bool linear, TextBlend? gamma)

@@ -72,6 +72,16 @@ public abstract partial class Canvas
 
     private void DrawShaped(ShapedText text, Vector2 origin, Paint paint)
     {
+        // The text's direction, which an empty line has no run to tell.
+        bool vertical = false;
+        foreach (ShapedLine shapedLine in text.Lines)
+        {
+            foreach (ShapedRun run in shapedLine.Runs)
+            {
+                vertical |= run.IsVertical;
+            }
+        }
+
         Vector2 line = origin;
         foreach (ShapedLine shapedLine in text.Lines)
         {
@@ -87,7 +97,6 @@ public abstract partial class Canvas
                 pen += run.IsVertical ? new Vector2(0, run.Advance) : new Vector2(run.Advance, 0);
             }
 
-            bool vertical = shapedLine.Runs.Count > 0 && shapedLine.Runs[0].IsVertical;
             line += vertical ? new Vector2(-shapedLine.LineHeight, 0) : new Vector2(0, shapedLine.LineHeight);
         }
     }
@@ -267,6 +276,7 @@ public abstract partial class Canvas
         GlyphRun sub = run.Transforms.IsEmpty
             ? GlyphRun.Create(run.Font, glyphs, [.. indices.Select(i => run.Positions[i])], run.Text, clusters)
             : GlyphRun.CreateTransformed(run.Font, glyphs, [.. indices.Select(i => run.Transforms[i])], run.Text, clusters);
+        sub.BidiLevel = run.BidiLevel;
         sub.TextEnd = clusters.Length == 0 ? run.TextEnd : TextEndAfter(run, clusters.Max());
         return sub;
     }

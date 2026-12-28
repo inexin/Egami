@@ -23,14 +23,21 @@ public sealed class PathMeasure
     {
         ArgumentNullException.ThrowIfNull(path);
         List<ContourMeasure> contours = [];
-        Segment.ReadContours(path, forceClosed, (segments, _, closed, closingLine) =>
+        List<Vector2>? dots = null;
+        Segment.ReadContours(path, forceClosed, (segments, start, closed, closingLine) =>
         {
             ContourMeasure? contour = ContourMeasure.Create(segments, closed, closingLine);
             if (contour is not null)
             {
                 contours.Add(contour);
             }
+            else if (segments.Count > 0 || closed)
+            {
+                // Drawn but of no length, which a lone move is not.
+                (dots ??= []).Add(start);
+            }
         });
+        Dots = dots;
 
         Contours = contours;
         double total = 0;
@@ -47,6 +54,9 @@ public sealed class PathMeasure
 
     /// <summary>Gets the length of all the contours together.</summary>
     public float TotalLength { get; }
+
+    /// <summary>Gets where the contours of no length lie, or <see langword="null"/> when there are none.</summary>
+    internal IReadOnlyList<Vector2>? Dots { get; }
 }
 
 /// <summary>
@@ -155,7 +165,9 @@ public sealed class ContourMeasure
     public void AddSegment(PathBuilder builder, float start, float end, bool startWithMove = true)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        AddSegment(builder, (double)start, end, startWithMove);
+
+        // Length is the exact length rounded to a float, so it can lie just short of it and still means the end.
+        AddSegment(builder, (double)start, end >= Length ? ExactLength : end, startWithMove);
     }
 
     internal void AddSegment(PathBuilder builder, double start, double end, bool startWithMove)

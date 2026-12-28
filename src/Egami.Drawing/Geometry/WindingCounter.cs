@@ -147,6 +147,16 @@ internal struct WindingCounter(Vector2 point, double scale)
             return true;
         }
 
+        if (hi - lo <= _epsilon)
+        {
+            // A flat piece has no one t at the point's row: the point is on it when it lies within the piece's span across.
+            (double left, double right) = SpanX(p0, p1, p2, p3, t0, t1);
+            if (_px >= left - _epsilon && _px <= right + _epsilon)
+            {
+                return false;
+            }
+        }
+
         // The t where y crosses the point's row, clamped to the piece, then the curve's x there.
         double a = t0, b = t1;
         for (int i = 0; i < 60 && b - a > 1e-15; i++)
@@ -175,6 +185,24 @@ internal struct WindingCounter(Vector2 point, double scale)
         }
 
         return true;
+    }
+
+    private static (double Left, double Right) SpanX(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, double t0, double t1)
+    {
+        double a = Eval(p0, p1, p2, p3, t0).X, b = Eval(p0, p1, p2, p3, t1).X;
+        double left = Math.Min(a, b), right = Math.Max(a, b);
+        Span<float> ts = stackalloc float[2];
+        int n = Curves.CubicExtremaY(new(p0.Y, p0.X), new(p1.Y, p1.X), new(p2.Y, p2.X), new(p3.Y, p3.X), ts);
+        for (int i = 0; i < n; i++)
+        {
+            if (ts[i] > t0 && ts[i] < t1)
+            {
+                double x = Eval(p0, p1, p2, p3, ts[i]).X;
+                (left, right) = (Math.Min(left, x), Math.Max(right, x));
+            }
+        }
+
+        return (left, right);
     }
 
     private static (double X, double Y) Eval(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, double t)

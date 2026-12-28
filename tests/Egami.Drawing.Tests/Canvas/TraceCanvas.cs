@@ -64,8 +64,14 @@ internal sealed class TraceCanvas(float width, float height) : Egami.Drawing.Can
     protected override void OnDrawImage(Raster image, RectF source, RectF destination, SamplingOptions sampling, Paint? paint)
         => Calls.Add(F($"DrawImage {image.Width}x{image.Height} {R(source)} {R(destination)} {sampling.Filter} {(paint is null ? "default" : P(paint))}"));
 
+    /// <summary>Gets every glyph run drawn, with where and in what.</summary>
+    public List<(Egami.Fonts.GlyphRun Run, Vector2 Origin, Paint Paint)> Runs { get; } = [];
+
     protected override void OnDrawGlyphRun(Egami.Fonts.GlyphRun run, Vector2 origin, Paint paint)
-        => Calls.Add(F($"DrawGlyphRun {run.Count} {run.Font.Size} {origin.X} {origin.Y} {run.Text} {P(paint)}"));
+    {
+        Runs.Add((run, origin, paint));
+        Calls.Add(F($"DrawGlyphRun {run.Count} {run.Font.Size} {origin.X} {origin.Y} {run.Text} {P(paint)}"));
+    }
 
     protected override void Dispose(bool disposing)
     {

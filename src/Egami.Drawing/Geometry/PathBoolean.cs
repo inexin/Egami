@@ -1154,20 +1154,21 @@ internal static class PathBoolean
         /// </summary>
         private int Vertex(D2 p)
         {
+            // Cell numbers stay doubles: coordinates far larger than the merge distance give numbers no integer type holds.
             double cell = 4 * _merge, fx = p.X / cell, fy = p.Y / cell;
-            long cx = (long)Math.Floor(fx), cy = (long)Math.Floor(fy);
+            double cx = Math.Floor(fx), cy = Math.Floor(fy);
             fx -= cx;
             fy -= cy;
 
             // Only cells within the merge distance can hold a point to merge with: the neighbors when the point is near an edge.
-            long x0 = fx < 0.25 ? cx - 1 : cx, x1 = fx > 0.75 ? cx + 1 : cx, y0 = fy < 0.25 ? cy - 1 : cy, y1 = fy > 0.75 ? cy + 1 : cy;
+            int x0 = fx < 0.25 ? -1 : 0, x1 = fx > 0.75 ? 1 : 0, y0 = fy < 0.25 ? -1 : 0, y1 = fy > 0.75 ? 1 : 0;
             int found = -1;
             double best = double.MaxValue;
-            for (long y = y0; y <= y1; y++)
+            for (int y = y0; y <= y1; y++)
             {
-                for (long x = x0; x <= x1; x++)
+                for (int x = x0; x <= x1; x++)
                 {
-                    if (_vertexCells.TryGetValue(CellKey(x, y), out int v))
+                    if (_vertexCells.TryGetValue(VertexKey(cx + x, cy + y), out int v))
                     {
                         for (; v >= 0; v = _vertexNext[v])
                         {
@@ -1189,7 +1190,7 @@ internal static class PathBoolean
             }
 
             int index = _vertices.Count;
-            long key = CellKey(cx, cy);
+            long key = VertexKey(cx, cy);
             _vertices.Add(p);
             _vertexNext.Add(_vertexCells.TryGetValue(key, out int head) ? head : -1);
             _vertexCells[key] = index;
@@ -1197,6 +1198,10 @@ internal static class PathBoolean
         }
 
         private static long CellKey(long x, long y) => unchecked((x * -7046029254386353131L) + y);
+
+        // Adding 0 turns -0 into 0, so both name the same cell.
+        private static long VertexKey(double x, double y)
+            => CellKey(BitConverter.DoubleToInt64Bits(x + 0.0), BitConverter.DoubleToInt64Bits(y + 0.0));
 
         /// <summary>
         /// Splits every edge at the points that lie within the merge distance of it, as snap rounding does: merging moves ends a
@@ -1220,7 +1225,7 @@ internal static class PathBoolean
             int[] chain = new int[_vertices.Count];
             for (int v = 0; v < _vertices.Count; v++)
             {
-                long key = CellKey((long)Math.Floor(_vertices[v].X / cell), (long)Math.Floor(_vertices[v].Y / cell));
+                long key = CellKey((long)Math.Floor((_vertices[v].X - minX) / cell), (long)Math.Floor((_vertices[v].Y - minY) / cell));
                 chain[v] = cells.TryGetValue(key, out int head) ? head : -1;
                 cells[key] = v;
             }
@@ -1240,8 +1245,9 @@ internal static class PathBoolean
 
                     hits.Clear();
                     (D2 min, D2 max) = e.Curve.ControlBounds();
-                    long x0 = (long)Math.Floor((min.X - _merge) / cell), x1 = (long)Math.Floor((max.X + _merge) / cell);
-                    long y0 = (long)Math.Floor((min.Y - _merge) / cell), y1 = (long)Math.Floor((max.Y + _merge) / cell);
+                    // Cells outside the points' own hold nothing.
+                    long x0 = (long)Math.Floor((Math.Max(min.X - _merge, minX) - minX) / cell), x1 = (long)Math.Floor((Math.Min(max.X + _merge, maxX) - minX) / cell);
+                    long y0 = (long)Math.Floor((Math.Max(min.Y - _merge, minY) - minY) / cell), y1 = (long)Math.Floor((Math.Min(max.Y + _merge, maxY) - minY) / cell);
                     for (long y = y0; y <= y1; y++)
                     {
                         for (long x = x0; x <= x1; x++)

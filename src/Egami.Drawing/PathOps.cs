@@ -166,6 +166,7 @@ public sealed partial class Path
         PathBuilder open = new();
         Segment.ReadContours(this, true, (segments, _, _, _) =>
         {
+            segments = Joinable(segments);
             for (int start = 0; start < Math.Min(2, segments.Count); start++)
             {
                 open.MoveTo(segments[start].P0.ToVector2());
@@ -178,6 +179,19 @@ public sealed partial class Path
 
         Path ring = Stroker.Outline(open.ToPathUnchecked(), pen, Math.Clamp(MathF.Abs(distance) * 0.01f, 1e-4f, 0.1f));
         return PathBoolean.Run([this, ring], distance > 0 ? PathOp.Union : PathOp.Difference, PathOps.DefaultTolerance);
+    }
+
+    // The segments of a contour as Inflate strokes them: none of zero length, which has no direction to join, and at least two,
+    // so a second start point exists for the join at the first.
+    private static List<Segment> Joinable(List<Segment> segments)
+    {
+        List<Segment> kept = segments.FindAll(s => !s.IsPoint);
+        if (kept.Count == 1)
+        {
+            kept = [kept[0].Sub(0, 0.5), kept[0].Sub(0.5, 1)];
+        }
+
+        return kept;
     }
 
     /// <summary>

@@ -130,7 +130,9 @@ public sealed class InkCanvas : Canvas
 
         Matrix3x2 imageToLocal = Matrix3x2.CreateTranslation(-source.X, -source.Y) * Matrix3x2.CreateScale(destination.Width / source.Width, destination.Height / source.Height)
             * Matrix3x2.CreateTranslation(destination.X, destination.Y);
-        InkImagePaint fill = new(image, sampling ?? new SamplingOptions { Filter = ResampleFilter.Bilinear })
+        // The canvas's own raster is read from a copy, as the fill writes the plates it samples.
+        using InkRaster? copy = ReferenceEquals(image, Raster) ? Copy(image) : null;
+        InkImagePaint fill = new(copy ?? image, sampling ?? new SamplingOptions { Filter = ResampleFilter.Bilinear })
         {
             LocalMatrix = imageToLocal,
             BlendMode = paint?.BlendMode ?? BlendMode.SourceOver,
@@ -139,6 +141,28 @@ public sealed class InkCanvas : Canvas
             Antialias = paint?.Antialias ?? true,
         };
         FillRect(destination, fill);
+    }
+
+    private static InkRaster Copy(InkRaster image)
+    {
+        InkRaster copy = new(image.Inks, image.Width, image.Height, image.Depth, image.Context);
+        for (int p = 0; p <= image.Plates.Count; p++)
+        {
+            InkPlate from = p < image.Plates.Count ? image.Plates[p] : image.Alpha, to = p < image.Plates.Count ? copy.Plates[p] : copy.Alpha;
+            for (int y = 0; y < image.Height; y++)
+            {
+                if (image.Depth == InkDepth.Unorm8)
+                {
+                    from.Row8(y).CopyTo(to.Row8(y));
+                }
+                else
+                {
+                    from.Row16(y).CopyTo(to.Row16(y));
+                }
+            }
+        }
+
+        return copy;
     }
 
     /// <inheritdoc/>

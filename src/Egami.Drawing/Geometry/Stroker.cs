@@ -476,7 +476,18 @@ internal static partial class Stroker
         return angle;
     }
 
-    private static Vector2 Direction(Vector2 a, Vector2 b) => Vector2.Normalize(b - a);
+    private static Vector2 Direction(Vector2 a, Vector2 b)
+    {
+        Vector2 d = b - a;
+        if (float.IsFinite(d.LengthSquared()))
+        {
+            return Vector2.Normalize(d);
+        }
+
+        // Ends so far apart that the float length overflows.
+        double x = (double)b.X - a.X, y = (double)b.Y - a.Y, length = Math.Sqrt((x * x) + (y * y));
+        return new Vector2((float)(x / length), (float)(y / length));
+    }
 
     /// <summary>The normal (−dy, dx): on a y-down screen, the right-hand side of travel.</summary>
     private static Vector2 Normal(Vector2 direction) => new(-direction.Y, direction.X);

@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 
 using Egami.Colors;
 using Egami.Fonts;
+using Egami.Formats.Tiff;
 using Egami.Operations;
 using Egami.Pixels;
 
@@ -14,6 +15,9 @@ internal static class Egdr
 {
     internal const ushort Major = 1;
     internal const ushort Minor = 2;
+
+    /// <summary>The minor version of a file holding a CMYK image, as TIFF, which an older reader cannot read.</summary>
+    internal const ushort CmykMinor = 3;
 
     /// <summary>The deepest nesting of pictures a file may hold, counting picture paints.</summary>
     internal const int MaxNesting = 64;
@@ -111,12 +115,14 @@ internal sealed class EgdrWriter
     private readonly Dictionary<EncodedImage, int> _encoded = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<Picture, int> _pictures = new(ReferenceEqualityComparer.Instance);
 
+    private bool _cmyk;
+
     private EgdrWriter(Stream stream)
     {
         _stream = stream;
     }
 
-    internal static void Write(Picture picture, Stream stream)
+    internal static void Write(Picture picture, MemoryStream stream)
     {
         EgdrWriter writer = new(stream);
         stream.Write(Egdr.Signature);
@@ -126,6 +132,10 @@ internal sealed class EgdrWriter
         stream.Write(version);
         writer.DrawingIndex(picture);
         writer.Chunk(Egdr.End, []);
+        if (writer._cmyk)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(stream.GetBuffer().AsSpan(Egdr.Signature.Length + 2), Egdr.CmykMinor);
+        }
     }
 
     private void Chunk(uint type, ReadOnlySpan<byte> payload)
@@ -153,9 +163,19 @@ internal sealed class EgdrWriter
     {
         if (!_images.TryGetValue(image, out int index))
         {
-            using MemoryStream png = new();
-            image.Save(png, "png");
-            Chunk(Egdr.Image, png.GetBuffer().AsSpan(0, (int)png.Length));
+            using MemoryStream file = new();
+            if (image is Raster<Cmyk8> or Raster<Cmyk16>)
+            {
+                // PNG has no CMYK: TIFF keeps the inks and the profile. Deflate, whatever the raster was loaded as, as it is lossless.
+                image.Save(file, TiffFormat.Info, new TiffWriterOptions { Compression = TiffCompression.Deflate });
+                _cmyk = true;
+            }
+            else
+            {
+                image.Save(file, "png");
+            }
+
+            Chunk(Egdr.Image, file.GetBuffer().AsSpan(0, (int)file.Length));
             index = _images.Count;
             _images[image] = index;
         }

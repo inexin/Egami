@@ -24,6 +24,12 @@ internal static class PlaneMemory
             return true;
         }
 
+        // Two planes allocated apart need no walk over their rows.
+        if (a.Root.OwnsMemory && b.Root.OwnsMemory && !ReferenceEquals(a.Root, b.Root))
+        {
+            return true;
+        }
+
         for (int attempt = 0; attempt < 8; attempt++)
         {
             int collections = GC.CollectionCount(0);

@@ -39,7 +39,7 @@ public sealed class GlyphRun
     internal int? TextEnd { get; set; }
 
     /// <summary>Gets the bidi embedding level the run was shaped at: odd for right to left, 0 for a run not built by the shaper.</summary>
-    public int BidiLevel { get; internal init; }
+    public int BidiLevel { get; internal set; }
 
     /// <summary>Gets the script the run was shaped as, or <see cref="Unicode.Script.Common"/> when it is not one script.</summary>
     public Unicode.Script Script { get; internal init; } = Unicode.Script.Common;

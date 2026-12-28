@@ -40,6 +40,9 @@ internal readonly record struct Segment
         _ => P3,
     };
 
+    /// <summary>Gets a value indicating whether every point is the same one: a segment of zero length.</summary>
+    public bool IsPoint => P1 == P0 && P2 == P0 && P3 == P0;
+
     /// <summary>Gets the number of points after the start: 1, 2 or 3.</summary>
     public int Degree => Kind switch
     {
