@@ -16,10 +16,15 @@ namespace Egami;
 internal static class YuvPlaneResize
 {
     internal static void Resize<TSample>(YuvPlane<TSample> source, YuvPlane<TSample> target, ResampleFilter filter, int max, int maxParallelism)
+        where TSample : unmanaged => Resize(source, target, filter, max, maxParallelism, (0, source.Width), (0, source.Height));
+
+    /// <summary>Resizes the span of the source that starts and is as long as <paramref name="across"/> and <paramref name="down"/> say, in source samples.</summary>
+    internal static void Resize<TSample>(
+        YuvPlane<TSample> source, YuvPlane<TSample> target, ResampleFilter filter, int max, int maxParallelism, (double Offset, double Extent) across, (double Offset, double Extent) down)
         where TSample : unmanaged
     {
-        using ResizeWeights horizontal = ResizeWeights.Build(filter, target.Width, 0, source.Width, 0, source.Width - 1);
-        using ResizeWeights vertical = ResizeWeights.Build(filter, target.Height, 0, source.Height, 0, source.Height - 1);
+        using ResizeWeights horizontal = ResizeWeights.Build(filter, target.Width, across.Offset, across.Extent, 0, source.Width - 1);
+        using ResizeWeights vertical = ResizeWeights.Build(filter, target.Height, down.Offset, down.Extent, 0, source.Height - 1);
         int taps = horizontal.Stride, padded = (taps + 7) & ~7;
 
         // Horizontal weights padded to whole vectors of eight; the source line is padded with zeros to match.

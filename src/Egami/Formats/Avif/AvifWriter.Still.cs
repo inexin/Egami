@@ -215,7 +215,7 @@ internal sealed partial class AvifWriter
                 _gainMapDone = true;
                 if (!options.StripMetadata && _metadata.GainMap is GainMap map)
                 {
-                    _gainMap = EncodeGainMap(map, options, _context.MaxParallelism, _primaries, options.GainMapQuality ?? quality);
+                    _gainMap = EncodeGainMap(map, options, _context, _primaries, options.GainMapQuality ?? quality);
                 }
             }
 

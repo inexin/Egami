@@ -25,6 +25,71 @@ public class GeometryInputTests
     }
 
     [Theory]
+    [InlineData(EdgeMode.Wrap)]
+    [InlineData(EdgeMode.Mirror)]
+    public async Task AFarCoordinateUnderAShrinkFoldsBackIntoThePicture(EdgeMode edges)
+    {
+        using Raster<Rgba8> source = Raster.Create(101, 100, Red);
+        IWarp warp = Warp.FromFunction(p => new Vector2(1e31f, p.Y * 2));
+        using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        stop.CancelAfter(TimeSpan.FromSeconds(60));
+        using Raster<Rgba8> result = await Task.Run(() => source.Derive(o => o.Warp(warp, new SamplingOptions { Edges = edges }), stop.Token), Ct)
+            .WaitAsync(TimeSpan.FromSeconds(60), Ct);
+        Assert.Equal(Red, result.Row(10)[50]);
+    }
+
+    [Theory]
+    [InlineData(396, 1017, 339f, 132f)]
+    [InlineData(1584, 1017, 528f, 339f)]
+    public void AShrinkingTurnWhoseScalesDifferByRoundingStillDrawsThePicture(int width, int height, float right, float bottom)
+    {
+        using Raster<Rgba8> source = Raster.Create(width, height, Red);
+        Vector2[] quad = height > width && width < 1000
+            ? [new(right, 0), new(right, bottom), new(0, bottom), new(0, 0)]
+            : [new(right, bottom), new(0, bottom), new(0, 0), new(right, 0)];
+        using Raster<Rgba8> result = source.Derive(o => o.Transform(Homography.FromQuad(new Rect(0, 0, width, height), quad)), Ct);
+        Assert.Equal(Red, result.Row(result.Height / 2)[result.Width / 2]);
+    }
+
+    [Fact]
+    [Trait("Category", "Timing")]
+    public async Task AnArcOfVeryManyTurnsIsLaidOutAtOnce()
+    {
+        using Raster<Rgba8> source = Raster.Create(16, 16, Red);
+        using Raster<Rgba8> result = await Task.Run(() => source.Derive(o => o.Warp(Warps.Arc(1e20f)), Ct), Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        using Raster<Rgba8> few = source.Derive(o => o.Warp(Warps.Arc(1800)), Ct);
+        Assert.Equal(few.Width, few.Height);
+        Assert.True(result.Width > 1);
+    }
+
+    [Fact]
+    public void UnwrappingWithReversedAnglesMirrorsTheFullCircle()
+    {
+        using Raster<Rgba8> source = Raster.Create(100, 100, Red);
+        source.Row(20)[50] = new Rgba8(0, 255, 0, 255);
+        using Raster<Rgba8> forward = source.Derive(o => o.Warp(Warps.DePolar(fromDegrees: -180, toDegrees: 180)), Ct);
+        using Raster<Rgba8> backward = source.Derive(o => o.Warp(Warps.DePolar(fromDegrees: 180, toDegrees: -180)), Ct);
+        Assert.Equal(forward.Width, backward.Width);
+        for (int y = 0; y < forward.Height; y++)
+        {
+            for (int x = 0; x < forward.Width; x++)
+            {
+                Assert.InRange(Math.Abs(forward.Row(y)[x].G - backward.Row(y)[forward.Width - 1 - x].G), 0, 1);
+            }
+        }
+    }
+
+    [Fact]
+    public void WithinTakesARectangleThatReachesPastTheLastColumn()
+    {
+        using Raster<Rgba8> raster = Raster.Create(20, 20, Red);
+        raster.Apply(o => o.Within(new Rect(10, 0, int.MaxValue, int.MaxValue), s => s.Invert()), Ct);
+        Assert.Equal(Red, raster.Row(5)[9]);
+        Assert.Equal(new Rgba8(0, 255, 255, 255), raster.Row(5)[10]);
+        Assert.Equal(new Rgba8(0, 255, 255, 255), raster.Row(19)[19]);
+    }
+
+    [Theory]
     [InlineData(EdgeMode.Wrap, 300)]
     [InlineData(EdgeMode.Wrap, 101)]
     [InlineData(EdgeMode.Mirror, 300)]
@@ -95,5 +160,71 @@ public class GeometryInputTests
             },
             Ct);
         Assert.InRange(flat.Row(flat.Height / 2)[flat.Width / 2].R, 58700, 59200);
+    }
+
+    private sealed class Shift : IWarp
+    {
+        public Size OutputSize(Size input) => input;
+
+        public void Map(int y, Size input, Span<Vector2> source)
+        {
+            for (int x = 0; x < source.Length; x++)
+            {
+                source[x] = new Vector2(x + 0.8f, y + 0.8f);
+            }
+        }
+    }
+
+    public static TheoryData<string> Resampling => new() { "rotate", "bilinear", "affine", "shrink", "perspective", "warp", "mirrored warp" };
+
+    private static void Resample(RasterOps ops, string how)
+    {
+        _ = how switch
+        {
+            "rotate" => ops.Rotate(10),
+            "bilinear" => ops.Rotate(10, ResampleFilter.Bilinear),
+            "affine" => ops.Transform(Matrix3x2.CreateSkew(0.2f, 0)),
+            "shrink" => ops.Transform(Matrix3x2.CreateRotation(0.1f) * Matrix3x2.CreateScale(0.5f)),
+            "perspective" => ops.QuadDistort(new(0, 0), new(60, 4), new(64, 64), new(2, 60)),
+            "warp" => ops.Warp(new Shift()),
+            _ => ops.Warp(new Shift(), new SamplingOptions { Edges = EdgeMode.Mirror }),
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(Resampling))]
+    public void ResamplingKeepsValuesOutsideZeroToOneInFloatRasters(string how)
+    {
+        using Raster<RgbaF32> source = Raster.Create(64, 64, new RgbaF32(4, -0.5f, 0.5f, 1));
+        using Raster<RgbaF32> result = source.Derive(o => Resample(o, how), TestContext.Current.CancellationToken);
+        RgbaF32 middle = result.GetPixel(result.Width / 2, result.Height / 2);
+        Assert.Equal(4f, middle.R, 0.01f);
+        Assert.Equal(-0.5f, middle.G, 0.01f);
+        Assert.Equal(0.5f, middle.B, 0.01f);
+    }
+
+    [Theory]
+    [MemberData(nameof(Resampling))]
+    public void ResamplingHoldsTheOvershootToTheValuesRead(string how)
+    {
+        using Raster<RgbaF32> source = Raster.Create(64, 64, new RgbaF32(0, 0, 0, 1));
+        for (int y = 0; y < 64; y++)
+        {
+            source.Row(y)[32..].Fill(new RgbaF32(4, 4, 4, 1));
+        }
+
+        using Raster<RgbaF32> result = source.Derive(o => Resample(o, how), TestContext.Current.CancellationToken);
+        float most = 0, least = 0;
+        for (int y = 0; y < result.Height; y++)
+        {
+            foreach (RgbaF32 pixel in result.Row(y))
+            {
+                most = Math.Max(most, pixel.R);
+                least = Math.Min(least, pixel.R);
+            }
+        }
+
+        Assert.Equal(4f, most, 0.01f);
+        Assert.Equal(0f, least);
     }
 }

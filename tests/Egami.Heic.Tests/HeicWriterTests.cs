@@ -335,4 +335,14 @@ public class HeicWriterTests
         Assert.Equal((16448, 64), (loaded.Width, loaded.Height));
         Assert.InRange(((HeicDetails)loaded.Metadata.FormatDetails!).GridColumns, 2, 256);
     }
+
+    [Fact]
+    public void AGainMapNamesItsAlternatePrimaries()
+    {
+        using Raster<Rgb8> source = Pattern<Rgb8>(48, 32, (x, y) => new Rgb8((byte)(x * 5), (byte)(y * 7), 60));
+        using Raster<Gray8> map = Pattern<Gray8>(24, 16, (x, y) => new Gray8((byte)(x * 10)));
+        source.Metadata.GainMap = new GainMap(new GainMapInfo { UseBaseColorSpace = false, AlternateProfile = ColorProfile.DisplayP3, HdrCapacityMax = 2 }, map);
+        using Raster loaded = Raster.Load(Save(source, new HeicWriterOptions()), Context);
+        Assert.Equal(ColorPrimaries.DisplayP3, loaded.Metadata.GainMap!.Info.AlternateProfile!.Primaries);
+    }
 }

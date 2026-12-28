@@ -31,10 +31,15 @@ internal sealed class ResizeOperation(
 {
     public bool UsesLinearLight => colorSpace == ColorSpace.Linear;
 
-    public IRasterOperation WithCurve(Colors.LinearCurve linear) => new ResizeOperation(mode, width, height, filter, colorSpace, anchor, enlarge, crop, linear, window) { LastShare = LastShare };
+    public IRasterOperation WithCurve(Colors.LinearCurve linear) => new ResizeOperation(mode, width, height, filter, colorSpace, anchor, enlarge, crop, linear, window) { LastShare = LastShare, RingLimit = RingLimit };
 
     // How much of a full pixel the last source column and row stand for: below 1 for a mip level of an odd size.
     private (double X, double Y) LastShare { get; init; } = (1, 1);
+
+    /// <summary>The floats of the ring of rows one band may hold (64 MB); a taller reduction sums rows as it goes instead.</summary>
+    private const long DefaultRingLimit = 1L << 24;
+
+    internal long RingLimit { get; init; } = DefaultRingLimit;
 
     private Colors.LinearCurve? Curve => colorSpace == ColorSpace.Linear ? curve ?? Colors.LinearCurve.Srgb : null;
 
@@ -56,13 +61,13 @@ internal sealed class ResizeOperation(
     internal ResizeOperation BeforeOrienting(Metadata.ImageOrientation orientation)
     {
         bool swaps = orientation >= Metadata.ImageOrientation.Transpose;
-        return new ResizeOperation(mode, swaps ? height : width, swaps ? width : height, filter, colorSpace, StoredAnchor(anchor, orientation), enlarge, crop, curve, window);
+        return new ResizeOperation(mode, swaps ? height : width, swaps ? width : height, filter, colorSpace, StoredAnchor(anchor, orientation), enlarge, crop, curve, window) { RingLimit = RingLimit };
     }
 
     /// <summary>Returns this resize reading only <paramref name="rect"/> of its input, as a Crop before it would.</summary>
     internal ResizeOperation WithCrop(Rect rect)
     {
-        return new ResizeOperation(mode, width, height, filter, colorSpace, anchor, enlarge, rect, curve, window);
+        return new ResizeOperation(mode, width, height, filter, colorSpace, anchor, enlarge, rect, curve, window) { RingLimit = RingLimit };
     }
 
     /// <summary>Maps an anchor in the upright image to the same point of the stored image.</summary>
@@ -123,7 +128,7 @@ internal sealed class ResizeOperation(
     /// <summary>Returns this resize reading its whole input, for when the crop is done before it (by a decoder's Region).</summary>
     internal ResizeOperation WithoutCrop()
     {
-        return new ResizeOperation(mode, width, height, filter, colorSpace, anchor, enlarge, null, curve, window);
+        return new ResizeOperation(mode, width, height, filter, colorSpace, anchor, enlarge, null, curve, window) { RingLimit = RingLimit };
     }
 
     /// <summary>
@@ -134,13 +139,13 @@ internal sealed class ResizeOperation(
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         Plan plan = PlanFor(input);
-        if (plan.IsIdentity)
+        if (plan.IsCopy)
         {
-            return new Streaming.CropRows<TPixel>(new Rect(0, 0, input.Width, input.Height));
+            return new Streaming.CropRows<TPixel>(plan.Area);
         }
 
         (ResizeWeights horizontal, ResizeWeights vertical) = plan.Weights(filter);
-        return new ResizeRows<TPixel>(plan.Output, horizontal, vertical, filter == ResampleFilter.Nearest, colorSpace, Curve);
+        return new ResizeRows<TPixel>(plan.Output, horizontal, vertical, filter == ResampleFilter.Nearest, colorSpace, Curve, RingLimit);
     }
 
     public bool NeedsNewPlane(Size input)
@@ -168,6 +173,20 @@ internal sealed class ResizeOperation(
             return;
         }
 
+        if (plan.IsCopy)
+        {
+            // The size of the area read is kept, so its pixels are copied as a crop copies them.
+            Rect area = plan.Area;
+            input.ForEachBand((start, end) =>
+            {
+                for (int y = start; y < end; y++)
+                {
+                    input.Source.Row(area.Y + y).Slice(area.X, area.Width).CopyTo(input.Destination.Row(y));
+                }
+            });
+            return;
+        }
+
         (ResizeWeights horizontal, ResizeWeights vertical) = plan.Weights(filter);
         if (filter == ResampleFilter.Nearest)
         {
@@ -176,34 +195,26 @@ internal sealed class ResizeOperation(
         }
 
         RowConverter<TPixel> converter = new(Curve);
+        HorizontalPass<TPixel> pass = new(horizontal, plan.Output.Width, converter, colorSpace);
         int outWidth = plan.Output.Width;
-        int xLow = horizontal.First[0];
-        int xCount = horizontal.First[outWidth - 1] + horizontal.Count[outWidth - 1] - xLow;
         int ringRows = vertical.Stride;
-        float[] pairs = horizontal.Pairs;
-        // Opaque 8-bit rows take a fixed-point horizontal pass, which measured 1.5 times faster than float for a 5× reduction.
-        // Premultiplied 8-bit rows take it whether opaque or not, as nothing needs multiplying.
-        bool fixedPoint = (RowConverter<TPixel>.FourByte || RowConverter<TPixel>.Premul8) && colorSpace == ColorSpace.Encoded;
-        short[] fixedWeights = fixedPoint ? horizontal.Fixed : [];
-        int[] groupCount = fixedPoint ? horizontal.GroupCount : [];
-        int[] pairCount = horizontal.PairCount;
+        if ((long)ringRows * outWidth * 4 > RingLimit)
+        {
+            RunSummed(input, pass, converter, vertical, outWidth);
+            return;
+        }
+
         input.ForEachBand((start, end) =>
         {
-            // The source line holds one extra zeroed pixel, which the last odd tap pair reads with a zero weight.
-            int lineLength = (xCount + 1) * 4;
             float[] ringBuffer = ArrayPool<float>.Shared.Rent(ringRows * outWidth * 4);
-            float[] lineBuffer = ArrayPool<float>.Shared.Rent(lineLength);
+            float[] lineBuffer = ArrayPool<float>.Shared.Rent(pass.LineLength);
             float[] outBuffer = ArrayPool<float>.Shared.Rent(outWidth * 4);
-            bool[] opaqueRows = ArrayPool<bool>.Shared.Rent(ringRows);
-
-            // Opaque rows take the fixed-point pass straight from bytes; it reads up to three zeroed pixels past the last tap.
-            byte[] byteBuffer = ArrayPool<byte>.Shared.Rent(fixedPoint ? (xCount + 3) * 4 : 0);
+            RowRange[] rowRanges = ArrayPool<RowRange>.Shared.Rent(ringRows);
+            byte[] byteBuffer = ArrayPool<byte>.Shared.Rent(pass.ByteLength);
             try
             {
                 Span<float> ring = ringBuffer.AsSpan(0, ringRows * outWidth * 4);
-                Span<float> line = lineBuffer.AsSpan(0, lineLength);
                 Span<float> output = outBuffer.AsSpan(0, outWidth * 4);
-                line[(xCount * 4)..].Clear();
                 int next = vertical.First[start];
                 for (int y = start; y < end; y++)
                 {
@@ -212,30 +223,17 @@ internal sealed class ResizeOperation(
                     for (; next < first + count; next++)
                     {
                         int slot = next % ringRows;
-                        Span<float> target = ring.Slice(slot * outWidth * 4, outWidth * 4);
-                        ReadOnlySpan<TPixel> sourceRow = input.Source.Row(next).Slice(xLow, xCount);
-                        if (fixedPoint && (RowConverter<TPixel>.Premul8 || ResizeKernels.IsOpaque8(MemoryMarshal.AsBytes(sourceRow))))
-                        {
-                            Span<byte> bytes = byteBuffer.AsSpan(0, (xCount + 3) * 4);
-                            MemoryMarshal.AsBytes(sourceRow).CopyTo(bytes);
-                            bytes[(xCount * 4)..].Clear();
-                            ResizeKernels.HorizontalFixed8(bytes, horizontal.First, groupCount, fixedWeights, horizontal.GroupStride, xLow, target);
-                            opaqueRows[slot] = true;
-                            continue;
-                        }
-
-                        opaqueRows[slot] = converter.Load(sourceRow, line);
-                        ResizeKernels.Horizontal(line, horizontal.First, pairCount, pairs, horizontal.PairStride, xLow, target);
+                        rowRanges[slot] = pass.Run(input.Source.Row(next), lineBuffer, byteBuffer, ring.Slice(slot * outWidth * 4, outWidth * 4));
                     }
 
-                    bool opaque = true;
-                    for (int k = 0; k < count; k++)
+                    RowRange range = rowRanges[first % ringRows];
+                    for (int k = 1; k < count; k++)
                     {
-                        opaque &= opaqueRows[(first + k) % ringRows];
+                        range = range.With(rowRanges[(first + k) % ringRows]);
                     }
 
                     ResizeKernels.Vertical(ring, outWidth * 4, ringRows, first, vertical.Row(y), output);
-                    converter.Store(output, input.Destination.Row(y), opaque);
+                    converter.StoreResized(output, input.Destination.Row(y), range);
                 }
             }
             finally
@@ -243,7 +241,47 @@ internal sealed class ResizeOperation(
                 ArrayPool<float>.Shared.Return(ringBuffer);
                 ArrayPool<float>.Shared.Return(lineBuffer);
                 ArrayPool<float>.Shared.Return(outBuffer);
-                ArrayPool<bool>.Shared.Return(opaqueRows);
+                ArrayPool<RowRange>.Shared.Return(rowRanges);
+                ArrayPool<byte>.Shared.Return(byteBuffer);
+            }
+        });
+    }
+
+    // For a reduction so tall that the ring would not fit: each output row sums its source rows one at a time, so only two
+    // rows are held. A source row that several output rows read is resampled once for each.
+    private static void RunSummed<TPixel>(OperationInput<TPixel> input, HorizontalPass<TPixel> pass, RowConverter<TPixel> converter, ResizeWeights vertical, int outWidth)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        input.ForEachBand((start, end) =>
+        {
+            float[] rowBuffer = ArrayPool<float>.Shared.Rent(outWidth * 4);
+            float[] lineBuffer = ArrayPool<float>.Shared.Rent(pass.LineLength);
+            float[] sumBuffer = ArrayPool<float>.Shared.Rent(outWidth * 4);
+            byte[] byteBuffer = ArrayPool<byte>.Shared.Rent(pass.ByteLength);
+            try
+            {
+                Span<float> row = rowBuffer.AsSpan(0, outWidth * 4);
+                Span<float> sum = sumBuffer.AsSpan(0, outWidth * 4);
+                for (int y = start; y < end; y++)
+                {
+                    ReadOnlySpan<float> weights = vertical.Row(y);
+                    RowRange range = default;
+                    for (int k = 0; k < weights.Length; k++)
+                    {
+                        input.CancellationToken.ThrowIfCancellationRequested();
+                        RowRange read = pass.Run(input.Source.Row(vertical.First[y] + k), lineBuffer, byteBuffer, row);
+                        range = k == 0 ? read : range.With(read);
+                        ResizeKernels.Accumulate(row, sum, weights[k], k == 0);
+                    }
+
+                    converter.StoreResized(sum, input.Destination.Row(y), range);
+                }
+            }
+            finally
+            {
+                ArrayPool<float>.Shared.Return(rowBuffer);
+                ArrayPool<float>.Shared.Return(lineBuffer);
+                ArrayPool<float>.Shared.Return(sumBuffer);
                 ArrayPool<byte>.Shared.Return(byteBuffer);
             }
         });
@@ -319,7 +357,7 @@ internal sealed class ResizeOperation(
         }
 
         bool identity = output == new Size(input.Width, input.Height) && area.Size == output;
-        _plan = new Plan(input, output, sx, sy, sw, sh, area, identity);
+        _plan = new Plan(input, output, sx, sy, sw, sh, area, identity) { IsCopy = identity || output == area.Size };
         return _plan;
     }
 
@@ -346,6 +384,9 @@ internal sealed class ResizeOperation(
         private (ResizeWeights, ResizeWeights)? _weights;
 
         internal (double X, double Y) LastShare { get; init; } = (1, 1);
+
+        /// <summary>Gets whether the area read comes out as it is: the output has its size.</summary>
+        internal bool IsCopy { get; init; }
 
         internal void ReleaseWeights()
         {
@@ -410,13 +451,18 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
 
     /// <summary>Converts <paramref name="source"/> to working pixels at the start of <paramref name="destination"/>.</summary>
     /// <returns><see langword="true"/> if every pixel is opaque, so nothing was premultiplied.</returns>
-    internal bool Load(ReadOnlySpan<TPixel> source, Span<float> destination)
+    internal bool Load(ReadOnlySpan<TPixel> source, Span<float> destination) => Load(source, destination, ranged: false).Opaque;
+
+    /// <summary><see cref="Load(ReadOnlySpan{TPixel}, Span{float})"/> with the range of the color values of a float type's row.</summary>
+    internal RowRange LoadRanged(ReadOnlySpan<TPixel> source, Span<float> destination) => Load(source, destination, ranged: Floating && !_ink);
+
+    private RowRange Load(ReadOnlySpan<TPixel> source, Span<float> destination, bool ranged)
     {
         Span<float> pixels = destination[..(source.Length * 4)];
         if (_ink)
         {
             CmykInk.Load(source, pixels);
-            return true;
+            return new(true);
         }
 
         if (_raw)
@@ -430,12 +476,12 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
                 MemoryMarshal.Cast<TPixel, float>(source).CopyTo(pixels);
             }
 
-            return false;
+            return ranged ? RowRange.Of(pixels, opaque: false) : new(false);
         }
 
         if (FourByte && !_linear)
         {
-            return ResizeKernels.Load8(MemoryMarshal.AsBytes(source), pixels);
+            return new(ResizeKernels.Load8(MemoryMarshal.AsBytes(source), pixels));
         }
 
         if (FourByte)
@@ -459,7 +505,38 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
             }
         }
 
-        return !HasAlpha || ResizeKernels.PremultiplyRow(pixels);
+        // The range is that of the straight values, before alpha is multiplied in.
+        RowRange range = ranged ? RowRange.Of(pixels, opaque: true) : new(true);
+        return range with { Opaque = !HasAlpha || ResizeKernels.PremultiplyRow(pixels) };
+    }
+
+    /// <summary>
+    /// Returns the range a whole picture's values span, for <see cref="StoreResized"/> in operations whose output rows can read
+    /// any source row. Only float and half types need it; the others get an empty range without reading the picture.
+    /// </summary>
+    internal RowRange RangeOf(PixelPlane<TPixel> source)
+    {
+        RowRange range = default;
+        if (!Floating || _ink)
+        {
+            return range;
+        }
+
+        float[] buffer = ArrayPool<float>.Shared.Rent(source.Width * 4);
+        try
+        {
+            for (int y = 0; y < source.Height; y++)
+            {
+                range = range.With(LoadRanged(source.Row(y), buffer));
+            }
+        }
+        finally
+        {
+            ArrayPool<float>.Shared.Return(buffer);
+        }
+
+        // Taps outside the picture can leave any output pixel translucent.
+        return range with { Opaque = false };
     }
 
     /// <summary>
@@ -509,6 +586,50 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
                 bytes[i + 3] = (byte)(int)((pixels[i + 3] * 255f) + 0.5f);
             }
 
+            return;
+        }
+
+        if (_linear)
+        {
+            FromLinear(pixels);
+        }
+
+        PixelConvert.Convert<RgbaF32, TPixel>(MemoryMarshal.Cast<float, RgbaF32>(pixels), destination);
+    }
+
+    /// <summary>
+    /// <see cref="Store"/> for resampled rows: a float type keeps values outside 0..1, limited to the range the source rows read
+    /// held (<paramref name="range"/>), so the filter's overshoot is still clamped. In linear light none goes below 0.
+    /// </summary>
+    internal void StoreResized(Span<float> source, Span<TPixel> destination, in RowRange range)
+    {
+        // Within 0..1, as integer types always are, the clamp is Store's.
+        if (!Floating || _ink || (range.Low >= 0 && range.High <= 1))
+        {
+            Store(source, destination, range.Opaque);
+            return;
+        }
+
+        Span<float> pixels = source[..(destination.Length * 4)];
+        float low = _linear ? 0 : Math.Min(range.Low, 0);
+        float high = Math.Max(range.High, _top);
+        bool raw = _raw && PremulFloat;
+        bool opaque = !raw && (range.Opaque || !HasAlpha);
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            float alpha = pixels[i + 3];
+            float scale = raw ? 1 / Math.Max(alpha, 1) : opaque ? 1 : alpha > 0 ? 1 / alpha : 0;
+            for (int c = 0; c < 3; c++)
+            {
+                pixels[i + c] = Math.Min(Math.Max(pixels[i + c] * scale, low), high);
+            }
+
+            pixels[i + 3] = opaque ? 1 : alpha > 0 ? Math.Min(alpha, 1) : 0;
+        }
+
+        if (raw)
+        {
+            pixels.CopyTo(MemoryMarshal.Cast<TPixel, float>(destination));
             return;
         }
 
@@ -631,6 +752,100 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
     }
 }
 
+/// <summary>
+/// What source rows held: whether every pixel was opaque, and for float types the least and greatest color value, taken with
+/// 0 and 1.
+/// </summary>
+internal readonly record struct RowRange(bool Opaque, float Low = 0, float High = 0)
+{
+    /// <summary>Reads the colors of working pixels.</summary>
+    internal static RowRange Of(ReadOnlySpan<float> pixels, bool opaque)
+    {
+        // Four pixels a turn. The native operations keep the second operand for a value that is not a number.
+        ReadOnlySpan<Vector256<float>> pairs = MemoryMarshal.Cast<float, Vector256<float>>(pixels);
+        Vector256<float> lows = Vector256<float>.Zero, highs = Vector256<float>.Zero;
+        int i = 0;
+        for (; i + 1 < pairs.Length; i += 2)
+        {
+            Vector256<float> first = pairs[i], second = pairs[i + 1];
+            lows = Vector256.MinNative(second, Vector256.MinNative(first, lows));
+            highs = Vector256.MaxNative(second, Vector256.MaxNative(first, highs));
+        }
+
+        Vector128<float> low = Vector128.MinNative(lows.GetLower(), lows.GetUpper()), high = Vector128.MaxNative(highs.GetLower(), highs.GetUpper());
+        foreach (Vector128<float> pixel in MemoryMarshal.Cast<float, Vector128<float>>(pixels[(i * 8)..]))
+        {
+            low = Vector128.MinNative(pixel, low);
+            high = Vector128.MaxNative(pixel, high);
+        }
+
+        return new(opaque, MathF.Min(low[0], MathF.Min(low[1], low[2])), MathF.Max(high[0], MathF.Max(high[1], high[2])));
+    }
+
+    internal RowRange With(in RowRange other) => new(Opaque && other.Opaque, MathF.Min(Low, other.Low), MathF.Max(High, other.High));
+}
+
+/// <summary>The horizontal pass of one source row, shared by the ways a resize walks its rows.</summary>
+internal sealed class HorizontalPass<TPixel>
+    where TPixel : unmanaged, IPixelType<TPixel>
+{
+    private readonly ResizeWeights _horizontal;
+    private readonly RowConverter<TPixel> _converter;
+    private readonly bool _fixedPoint;
+    private readonly int _xLow;
+    private readonly int _xCount;
+    private readonly float[] _pairs;
+    private readonly int[] _pairCount;
+    private readonly short[] _fixed;
+    private readonly int[] _groupCount;
+
+    internal HorizontalPass(ResizeWeights horizontal, int outWidth, RowConverter<TPixel> converter, ColorSpace colorSpace)
+    {
+        _horizontal = horizontal;
+        _converter = converter;
+        _xLow = horizontal.First[0];
+        _xCount = horizontal.First[outWidth - 1] + horizontal.Count[outWidth - 1] - _xLow;
+
+        // Opaque 8-bit rows take a fixed-point horizontal pass, which measured 1.5 times faster than float for a 5× reduction.
+        // Premultiplied 8-bit rows take it whether opaque or not, as nothing needs multiplying.
+        _fixedPoint = (RowConverter<TPixel>.FourByte || RowConverter<TPixel>.Premul8) && colorSpace == ColorSpace.Encoded
+            && horizontal.Stride <= ResizeKernels.MaxFixedTaps;
+
+        // The tables are built here, on one thread.
+        _fixed = _fixedPoint ? horizontal.Fixed : [];
+        _groupCount = _fixedPoint ? horizontal.GroupCount : [];
+        _pairs = horizontal.Pairs;
+        _pairCount = horizontal.PairCount;
+    }
+
+    /// <summary>Gets the floats of the line buffer: the row and one zeroed pixel, which the last odd tap pair reads with a zero weight.</summary>
+    internal int LineLength => (_xCount + 1) * 4;
+
+    /// <summary>Gets the bytes of the byte buffer: the fixed-point pass reads up to three zeroed pixels past the last tap.</summary>
+    internal int ByteLength => _fixedPoint ? (_xCount + 3) * 4 : 0;
+
+    /// <summary>Resamples <paramref name="row"/> into <paramref name="target"/>.</summary>
+    /// <returns>Whether every pixel read was opaque, and for float types the range of their values.</returns>
+    internal RowRange Run(ReadOnlySpan<TPixel> row, float[] lineBuffer, byte[] byteBuffer, Span<float> target)
+    {
+        ReadOnlySpan<TPixel> sourceRow = row.Slice(_xLow, _xCount);
+        if (_fixedPoint && (RowConverter<TPixel>.Premul8 || ResizeKernels.IsOpaque8(MemoryMarshal.AsBytes(sourceRow))))
+        {
+            Span<byte> bytes = byteBuffer.AsSpan(0, ByteLength);
+            MemoryMarshal.AsBytes(sourceRow).CopyTo(bytes);
+            bytes[(_xCount * 4)..].Clear();
+            ResizeKernels.HorizontalFixed8(bytes, _horizontal.First, _groupCount, _fixed, _horizontal.GroupStride, _xLow, target);
+            return new(true);
+        }
+
+        Span<float> line = lineBuffer.AsSpan(0, LineLength);
+        line[(_xCount * 4)..].Clear();
+        RowRange range = _converter.LoadRanged(sourceRow, line);
+        ResizeKernels.Horizontal(line, _horizontal.First, _pairCount, _pairs, _horizontal.PairStride, _xLow, target);
+        return range;
+    }
+}
+
 /// <summary>A resize that takes its source rows one at a time, top-down; see <see cref="ResizeOperation.Rows{TPixel}"/>.</summary>
 internal sealed class ResizeRows<TPixel> : Streaming.RowStep<TPixel>
     where TPixel : unmanaged, IPixelType<TPixel>
@@ -640,20 +855,21 @@ internal sealed class ResizeRows<TPixel> : Streaming.RowStep<TPixel>
     private readonly ResizeWeights _vertical;
     private readonly bool _nearest;
     private readonly RowConverter<TPixel> _converter;
-    private readonly bool _fixedPoint;
-    private readonly int _xLow;
-    private readonly int _xCount;
+    private readonly HorizontalPass<TPixel>? _pass;
+
+    // Whether the rows are summed as they come: the ring holds one sum for each output row in progress, not the source rows.
+    private readonly bool _summed;
     private readonly int _ringRows;
     private readonly float[] _ring;
     private readonly float[] _line;
     private readonly float[] _out;
-    private readonly bool[] _opaqueRows;
+    private readonly RowRange[] _rowRanges;
     private readonly byte[] _bytes;
     private readonly TPixel[] _row;
     private int _source;
     private int _y;
 
-    internal ResizeRows(Size output, ResizeWeights horizontal, ResizeWeights vertical, bool nearest, ColorSpace colorSpace, Colors.LinearCurve? curve)
+    internal ResizeRows(Size output, ResizeWeights horizontal, ResizeWeights vertical, bool nearest, ColorSpace colorSpace, Colors.LinearCurve? curve, long ringLimit)
     {
         _output = output;
         _horizontal = horizontal;
@@ -661,19 +877,14 @@ internal sealed class ResizeRows<TPixel> : Streaming.RowStep<TPixel>
         _nearest = nearest;
         _converter = new(curve);
         int outWidth = output.Width;
-        _xLow = horizontal.First[0];
-        _xCount = horizontal.First[outWidth - 1] + horizontal.Count[outWidth - 1] - _xLow;
-        _ringRows = nearest ? 0 : vertical.Stride;
-        _fixedPoint = (RowConverter<TPixel>.FourByte || RowConverter<TPixel>.Premul8) && colorSpace == ColorSpace.Encoded;
-
-        // The source line holds one extra zeroed pixel, which the last odd tap pair reads with a zero weight; the fixed-point
-        // pass reads up to three zeroed pixels past the last tap.
-        _ring = ArrayPool<float>.Shared.Rent(_ringRows * outWidth * 4);
-        _line = ArrayPool<float>.Shared.Rent((_xCount + 1) * 4);
-        _line.AsSpan(_xCount * 4, 4).Clear();
+        _pass = nearest ? null : new HorizontalPass<TPixel>(horizontal, outWidth, _converter, colorSpace);
+        _summed = !nearest && (long)vertical.Stride * outWidth * 4 > ringLimit;
+        _ringRows = nearest ? 0 : _summed ? MostRowsInProgress(vertical, output.Height) : vertical.Stride;
+        _ring = ArrayPool<float>.Shared.Rent(checked(_ringRows * outWidth * 4));
+        _line = ArrayPool<float>.Shared.Rent(_pass?.LineLength ?? 0);
         _out = ArrayPool<float>.Shared.Rent(outWidth * 4);
-        _opaqueRows = ArrayPool<bool>.Shared.Rent(_ringRows);
-        _bytes = ArrayPool<byte>.Shared.Rent(_fixedPoint ? (_xCount + 3) * 4 : 0);
+        _rowRanges = ArrayPool<RowRange>.Shared.Rent(_ringRows);
+        _bytes = ArrayPool<byte>.Shared.Rent(_pass?.ByteLength ?? 0);
         _row = ArrayPool<TPixel>.Shared.Rent(outWidth);
     }
 
@@ -704,26 +915,17 @@ internal sealed class ResizeRows<TPixel> : Streaming.RowStep<TPixel>
             return;
         }
 
+        if (_summed)
+        {
+            Add(row, r);
+            return;
+        }
+
         int outWidth = _output.Width;
         if (r >= _vertical.First[_y])
         {
             int slot = r % _ringRows;
-            Span<float> target = _ring.AsSpan(slot * outWidth * 4, outWidth * 4);
-            ReadOnlySpan<TPixel> sourceRow = row.Slice(_xLow, _xCount);
-            if (_fixedPoint && (RowConverter<TPixel>.Premul8 || ResizeKernels.IsOpaque8(System.Runtime.InteropServices.MemoryMarshal.AsBytes(sourceRow))))
-            {
-                Span<byte> bytes = _bytes.AsSpan(0, (_xCount + 3) * 4);
-                System.Runtime.InteropServices.MemoryMarshal.AsBytes(sourceRow).CopyTo(bytes);
-                bytes[(_xCount * 4)..].Clear();
-                ResizeKernels.HorizontalFixed8(bytes, _horizontal.First, _horizontal.GroupCount, _horizontal.Fixed, _horizontal.GroupStride, _xLow, target);
-                _opaqueRows[slot] = true;
-            }
-            else
-            {
-                Span<float> line = _line.AsSpan(0, (_xCount + 1) * 4);
-                _opaqueRows[slot] = _converter.Load(sourceRow, line);
-                ResizeKernels.Horizontal(line, _horizontal.First, _horizontal.PairCount, _horizontal.Pairs, _horizontal.PairStride, _xLow, target);
-            }
+            _rowRanges[slot] = _pass!.Run(row, _line, _bytes, _ring.AsSpan(slot * outWidth * 4, outWidth * 4));
         }
 
         // Every output row whose last source row has come goes on now.
@@ -733,18 +935,72 @@ internal sealed class ResizeRows<TPixel> : Streaming.RowStep<TPixel>
         {
             int first = _vertical.First[_y];
             int count = _vertical.Count[_y];
-            bool opaque = true;
-            for (int k = 0; k < count; k++)
+            RowRange range = _rowRanges[first % _ringRows];
+            for (int k = 1; k < count; k++)
             {
-                opaque &= _opaqueRows[(first + k) % _ringRows];
+                range = range.With(_rowRanges[(first + k) % _ringRows]);
             }
 
             ResizeKernels.Vertical(ring, outWidth * 4, _ringRows, first, _vertical.Row(_y), output);
-            Span<TPixel> destination = _row.AsSpan(0, outWidth);
-            _converter.Store(output, destination, opaque);
-            Next.Take(destination);
-            _y++;
+            Emit(output, range);
         }
+    }
+
+    // Adds source row r into the sum of every output row that reads it, and sends on those it completes.
+    private void Add(ReadOnlySpan<TPixel> row, int r)
+    {
+        int length = _output.Width * 4;
+        Span<float> resampled = _out.AsSpan(0, length);
+        bool done = false;
+        RowRange read = default;
+        for (int y = _y; y < _output.Height && _vertical.First[y] <= r; y++)
+        {
+            int k = r - _vertical.First[y];
+            if (k >= _vertical.Count[y])
+            {
+                continue;
+            }
+
+            if (!done)
+            {
+                read = _pass!.Run(row, _line, _bytes, resampled);
+                done = true;
+            }
+
+            int slot = y % _ringRows;
+            ResizeKernels.Accumulate(resampled, _ring.AsSpan(slot * length, length), _vertical.Row(y)[k], k == 0);
+            _rowRanges[slot] = k == 0 ? read : _rowRanges[slot].With(read);
+        }
+
+        while (_y < _output.Height && _vertical.First[_y] + _vertical.Count[_y] - 1 <= r)
+        {
+            int slot = _y % _ringRows;
+            Emit(_ring.AsSpan(slot * length, length), _rowRanges[slot]);
+        }
+    }
+
+    private void Emit(Span<float> values, RowRange range)
+    {
+        Span<TPixel> destination = _row.AsSpan(0, _output.Width);
+        _converter.StoreResized(values, destination, range);
+        Next.Take(destination);
+        _y++;
+    }
+
+    private static int MostRowsInProgress(ResizeWeights vertical, int height)
+    {
+        int most = 1;
+        for (int y = 0, oldest = 0; y < height; y++)
+        {
+            while (vertical.First[oldest] + vertical.Count[oldest] <= vertical.First[y])
+            {
+                oldest++;
+            }
+
+            most = Math.Max(most, y - oldest + 1);
+        }
+
+        return most;
     }
 
     protected override void Dispose(bool disposing)
@@ -752,7 +1008,7 @@ internal sealed class ResizeRows<TPixel> : Streaming.RowStep<TPixel>
         ArrayPool<float>.Shared.Return(_ring);
         ArrayPool<float>.Shared.Return(_line);
         ArrayPool<float>.Shared.Return(_out);
-        ArrayPool<bool>.Shared.Return(_opaqueRows);
+        ArrayPool<RowRange>.Shared.Return(_rowRanges);
         ArrayPool<byte>.Shared.Return(_bytes);
         ArrayPool<TPixel>.Shared.Return(_row);
         base.Dispose(disposing);

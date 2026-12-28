@@ -24,8 +24,8 @@ public abstract partial class YuvRaster
 
     /// <summary>
     /// Returns a new raster with every plane resized by <paramref name="filter"/>, as a <see cref="Gray8"/> or <see cref="Gray16"/>
-    /// resize would, keeping the chroma format, siting and color. Samples are clamped to the bit depth, since some filters
-    /// overshoot. Scaling planes before converting costs half as much at 4:2:0 as scaling RGB after.
+    /// resize would, keeping the chroma format, siting and color. Chroma is resampled so that each sample stays where the siting puts
+    /// it on the luma, also at odd sizes. Samples are clamped to the bit depth, since some filters overshoot. Scaling planes before converting costs half as much at 4:2:0 as scaling RGB after.
     /// </summary>
     /// <param name="width">The new luma width, at least 1.</param>
     /// <param name="height">The new luma height, at least 1.</param>
@@ -108,6 +108,8 @@ public sealed partial class YuvRaster<TSample>
         CopyArea(U, result.U, rect.X / sx, rect.Y / sy);
         CopyArea(V, result.V, rect.X / sx, rect.Y / sy);
         UpdateExif(result.Metadata, rect.Width, rect.Height);
+        Size input = new(Width, Height);
+        Operations.Geometry.ExifUpkeep.Subject(result.Metadata, Operations.Geometry.SubjectMap.Crop(rect), input);
         return result;
 
         static void CopyArea(YuvPlane<TSample>? from, YuvPlane<TSample>? to, int x, int y)
@@ -136,7 +138,10 @@ public sealed partial class YuvRaster<TSample>
         try
         {
             ResizePlanes(result, filter);
+            Size input = new(Width, Height);
             UpdateExif(result.Metadata, width, height);
+            Operations.Geometry.ExifUpkeep.Subject(
+                result.Metadata, Operations.Geometry.SubjectMap.Resize(input, 0, 0, Width, Height, new Size(width, height)), input);
             return result;
         }
         catch
@@ -159,8 +164,8 @@ public sealed partial class YuvRaster<TSample>
     private void ResizePlanes(YuvRaster<TSample> target, ResampleFilter filter)
     {
         ResizePlane(Y, target.Y, filter);
-        ResizePlane(U, target.U, filter);
-        ResizePlane(V, target.V, filter);
+        ResizeChroma(U, target.U, target.Y, filter);
+        ResizeChroma(V, target.V, target.Y, filter);
         if (A is not null)
         {
             ResizePlane(A, target.A, filter);
@@ -176,6 +181,28 @@ public sealed partial class YuvRaster<TSample>
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Resizes a chroma plane so each sample stays where the siting puts it on the luma. Co-sited chroma (Left across, TopLeft
+    /// both ways) sits on the first luma sample of its cell, centered chroma in the cell's middle, and an odd luma size does not
+    /// change the scale.
+    /// </summary>
+    private void ResizeChroma(YuvPlane<TSample>? from, YuvPlane<TSample>? to, YuvPlane<TSample> toLuma, ResampleFilter filter)
+    {
+        if (from is null || to is null)
+        {
+            return;
+        }
+
+        (int sx, int sy) = Subsampling(ChromaFormat);
+        YuvPlaneResize.Resize(
+            from, to, filter, MaxSample, Context.MaxParallelism,
+            Span(to.Width, Y.Width, toLuma.Width, sx, Color.Siting is ChromaSiting.Left or ChromaSiting.TopLeft),
+            Span(to.Height, Y.Height, toLuma.Height, sy, Color.Siting == ChromaSiting.TopLeft));
+
+        static (double Offset, double Extent) Span(int samples, int luma, int toLuma, int step, bool coSited) =>
+            (coSited ? (0.5 - (0.5 / step)) * (1 - ((double)luma / toLuma)) : 0, samples * (double)luma / toLuma);
     }
 
     /// <summary>Keeps EXIF's stored size in step with a new size, as raster operations do.</summary>

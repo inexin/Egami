@@ -60,11 +60,15 @@ public class EffectsTests
         using Raster<Rgba8> source = FilterAssert.Load("shapes");
         using Raster<Rgba8> effect = source.Derive(o => o.InnerShadow(3.4f, -2, 2.5f, new Rgba8(10, 0, 60, 160)), Ct);
 
-        // By hand: the color with 1 − the image's alpha, moved with the strips it uncovers opaque, blurred fast, faded, drawn source-atop.
+        // By hand: the color with 1 − the image's alpha, moved with the strips it uncovers opaque, blurred fast with the color all
+        // around it, faded, drawn source-atop.
+        Rgba8 opaque = new(10, 0, 60, 255);
         using Raster<Rgba8> layer = source.Derive(
             o => o.ColorMatrix(new ColorMatrix([0, 0, 0, 0, 10 / 255f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60 / 255f, 0, 0, 0, -1, 1]))
-                .Offset(3, -2, EdgeMode.Transparent, new Rgba8(10, 0, 60, 255))
+                .Offset(3, -2, EdgeMode.Transparent, opaque)
+                .Pad(source.Width + 2, source.Height + 2, opaque)
                 .Blur(2.5f, ColorSpace.Encoded, BlurMethod.Fast)
+                .Crop(new Rect(1, 1, source.Width, source.Height))
                 .Opacity(160 / 255f),
             Ct);
         using Raster<Rgba8> expected = source.Derive(o => o.DrawImage(layer, new Point(0, 0), BlendMode.SourceAtop), Ct);

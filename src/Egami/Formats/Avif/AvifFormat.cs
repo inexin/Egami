@@ -503,6 +503,42 @@ public sealed class AvifWriterOptions : WriterOptions
         init => _filmGrainDenoise = InRange(value, 0, 50);
     }
 
+    /// <summary>
+    /// Returns whether planes of this chroma format and depth, written straight, would ignore one of the options: a target size,
+    /// another chroma format or depth, layers or film grain denoising.
+    /// </summary>
+    internal bool NeedsPixels(ChromaFormat chroma, int bitDepth)
+    {
+        bool lossy = Lossless != true;
+        return Progressive || Layers is not null || (BitDepth is int depth && depth != bitDepth)
+            || (lossy && (TargetSize is not null || FilmGrainDenoise > 0))
+            || (lossy && chroma != ChromaFormat.Yuv400 && Chroma is ChromaFormat.Yuv420 or ChromaFormat.Yuv422 or ChromaFormat.Yuv444 && Chroma != chroma);
+    }
+
+    /// <summary>
+    /// Returns these options for saving planes from their pixels: the planes' chroma format and depth where none is chosen, and
+    /// lossy unless lossless is asked for, as for planes written straight.
+    /// </summary>
+    internal AvifWriterOptions ForPlanes(ChromaFormat chroma, int bitDepth) => new()
+    {
+        ContentCredentials = ContentCredentials,
+        StripMetadata = StripMetadata,
+        WriteWorldFile = WriteWorldFile,
+        OmitSrgbProfile = OmitSrgbProfile,
+        Quality = Quality,
+        Effort = Effort,
+        Lossless = Lossless ?? false,
+        Chroma = Chroma ?? chroma,
+        BitDepth = BitDepth ?? bitDepth,
+        AlphaQuality = AlphaQuality,
+        GridTileSize = GridTileSize,
+        Progressive = Progressive,
+        Layers = Layers,
+        TargetSize = TargetSize,
+        GainMapQuality = GainMapQuality,
+        FilmGrainDenoise = FilmGrainDenoise,
+    };
+
     private static int InRange(int value, int min, int max)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(value, min);

@@ -142,7 +142,11 @@ public abstract partial class YuvRaster
     /// downsampling, when they are 8-bit BT.601 at full range (4:2:0, 4:2:2 and 4:4:4 keep their sampling, 4:0:0 is gray); other
     /// planes are converted to that first, 4:1:1 to 4:2:2 and 4:1:0 to 4:2:0. AVIF encodes planes of 8, 10 or 12 bits straight,
     /// their matrix, range and chroma siting written into the file, and alpha as an alpha item; AV1 has no 4:1:1 or 4:1:0, and codes
-    /// the identity matrix at 4:4:4 only, so those (and 4:2:0 or 4:2:2 planes with the identity matrix) are saved from RGB. Planes
+    /// the identity matrix at 4:4:4 only, so those (and 4:2:0 or 4:2:2 planes with the identity matrix) are saved from RGB.
+    /// So are planes saved with AVIF options they cannot be written straight with: a <c>TargetSize</c>, a <c>Chroma</c> or
+    /// <c>BitDepth</c> other than the planes', <c>Progressive</c>, <c>Layers</c> or <c>FilmGrainDenoise</c>. The writer then
+    /// chooses the file's matrix, range and chroma siting, as for any raster, and the planes' samples are not kept exactly; the
+    /// planes' chroma format and depth are kept unless the options name others. Planes
     /// wider or taller than 65536, the most one AV1 frame holds, are written as a grid. Other formats are saved from
     /// <see cref="ToRaster(YuvConvertOptions?)"/>.
     /// </summary>
@@ -184,13 +188,20 @@ public abstract partial class YuvRaster
             Formats.Jpeg.JpegWriterOptions jpeg = options as Formats.Jpeg.JpegWriterOptions ?? new Formats.Jpeg.JpegWriterOptions { StripMetadata = options?.StripMetadata ?? false };
             // JPEG files here are 4:2:0, 4:2:2, 4:4:4 or gray: 4:1:1 is written as 4:2:2 and 4:1:0 as 4:2:0.
             ChromaFormat chroma = ChromaFormat switch { ChromaFormat.Yuv411 => ChromaFormat.Yuv422, ChromaFormat.Yuv410 => ChromaFormat.Yuv420, _ => ChromaFormat };
-            if (this is YuvRaster<byte> planes && chroma == ChromaFormat && Color.Matrix == YuvMatrix.Bt601 && Color.Range == YuvRange.Full)
+            // JPEG has no alpha: with a background set, transparent pixels are put on it first, which takes a trip through RGB.
+            Rgba8? background = HasAlpha ? jpeg.Background : null;
+            if (background is null && this is YuvRaster<byte> planes && chroma == ChromaFormat && Color.Matrix == YuvMatrix.Bt601 && Color.Range == YuvRange.Full)
             {
                 Formats.Jpeg.JpegWriter.WritePlanes(planes, stream, jpeg);
                 return;
             }
 
-            using Raster rgb = BitDepth == 8 ? ToRaster<Rgb8>() : ToRaster<Rgba16>();
+            using Raster rgb = BitDepth == 8 && background is null ? ToRaster<Rgb8>() : BitDepth == 8 ? ToRaster<Rgba8>() : ToRaster<Rgba16>();
+            if (background is Rgba8 color)
+            {
+                rgb.Apply(o => o.Flatten(color));
+            }
+
             using YuvRaster<byte> converted = FromRaster(rgb, chroma, YuvColor.Jpeg);
             Formats.Jpeg.JpegWriter.WritePlanes(converted, stream, jpeg);
             return;
@@ -201,6 +212,15 @@ public abstract partial class YuvRaster
             && !(Color.Matrix == YuvMatrix.Identity && ChromaFormat is ChromaFormat.Yuv420 or ChromaFormat.Yuv422))
         {
             Formats.Avif.AvifWriterOptions avif = options as Formats.Avif.AvifWriterOptions ?? new Formats.Avif.AvifWriterOptions { StripMetadata = options?.StripMetadata ?? false };
+            if (avif.NeedsPixels(ChromaFormat, BitDepth))
+            {
+                using Raster pixels = ChromaFormat != ChromaFormat.Yuv400 ? ToRaster()
+                    : HasAlpha ? (BitDepth == 8 ? ToRaster<GrayAlpha8>() : ToRaster<GrayAlpha16>())
+                    : BitDepth == 8 ? ToRaster<Gray8>() : ToRaster<Gray16>();
+                pixels.SaveUnsigned(stream, format, avif.ForPlanes(ChromaFormat, BitDepth));
+                return;
+            }
+
             if (this is YuvRaster<byte> bytes)
             {
                 Formats.Avif.AvifWriter.WritePlanes(bytes, stream, avif, Context);

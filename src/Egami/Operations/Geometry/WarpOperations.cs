@@ -47,6 +47,7 @@ internal sealed class WarpOperation(IWarp warp, SamplingOptions options, Colors.
         Size size = new(source.Width, source.Height);
         RowConverter<TPixel> converter = new(linear);
         int width = destination.Width, height = destination.Height;
+        RowRange range = converter.RangeOf(source);
         input.ForEachBand((start, end) =>
         {
             float[] rowBuffer = ArrayPool<float>.Shared.Rent(width * 4);
@@ -86,7 +87,7 @@ internal sealed class WarpOperation(IWarp warp, SamplingOptions options, Colors.
                         sum.CopyTo(row[(x * 4)..]);
                     }
 
-                    converter.Store(row, destination.Row(y), opaque: false);
+                    converter.StoreResized(row, destination.Row(y), range);
                 }
             }
             finally
@@ -180,6 +181,9 @@ internal sealed class OffsetOperation(int dx, int dy, EdgeMode edges, Rgba8 back
 {
     /// <summary>Gets how far pixels move, across and down.</summary>
     internal (int X, int Y) Shift => (dx, dy);
+
+    /// <summary>Gets how the uncovered edge is filled.</summary>
+    internal EdgeMode Edges => edges;
 
     public Size OutputSize(Size input) => input;
 

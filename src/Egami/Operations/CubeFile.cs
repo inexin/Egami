@@ -6,7 +6,8 @@ namespace Egami.Operations;
 
 /// <summary>
 /// Reads and writes .cube LUT files: the Adobe Cube LUT Specification 1.0 (a 1D or a 3D table, with TITLE, DOMAIN_MIN and
-/// DOMAIN_MAX), and DaVinci Resolve's variant with a 1D shaper before the 3D table (LUT_1D_INPUT_RANGE and LUT_3D_INPUT_RANGE).
+/// DOMAIN_MAX), and DaVinci Resolve's variant with a 1D shaper before the 3D table or a 1D table alone, with LUT_1D_INPUT_RANGE and
+/// LUT_3D_INPUT_RANGE.
 /// </summary>
 /// <remarks>
 /// The reader is strict: every number must parse and be finite, the counts must match the sizes exactly, LUT_3D_SIZE may be at
@@ -211,9 +212,9 @@ public static class CubeFile
                 throw Error("The file has no LUT_1D_SIZE or LUT_3D_SIZE.");
             }
 
-            if (_size1D > 0 && _size3D == 0 && (_range1D is not null || _range3D is not null))
+            if (_size1D > 0 && _size3D == 0 && _range3D is not null)
             {
-                throw Error("A 1D-only file gives its range with DOMAIN_MIN and DOMAIN_MAX.");
+                throw Error("A 1D-only file may not give LUT_3D_INPUT_RANGE.");
             }
 
             long bytes = ((long)_size1D * 3 * sizeof(float)) + ((long)_size3D * _size3D * _size3D * 3 * sizeof(float));
@@ -241,10 +242,12 @@ public static class CubeFile
 
             Vector3 domainMin = _domainMin ?? Vector3.Zero, domainMax = _domainMax ?? Vector3.One;
             CheckRange(domainMin, domainMax, "DOMAIN_MIN must lie below DOMAIN_MAX on every axis.");
+            Vector3 shaperMin = _range1D is { } r1 ? new Vector3(r1.Min) : domainMin, shaperMax = _range1D is { } r1b ? new Vector3(r1b.Max) : domainMax;
             if (grid is null)
             {
-                // Adobe 1D: the domain is the 1D table's input range; an identity grid follows it.
-                return new Lut3D(2, [0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1], null, null, shaper, domainMin, domainMax);
+                // A 1D table alone: its input range is LUT_1D_INPUT_RANGE or the domain; an identity grid follows it.
+                CheckRange(shaperMin, shaperMax, "The 1D input range is empty.");
+                return new Lut3D(2, [0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1], null, null, shaper, shaperMin, shaperMax);
             }
 
             // Resolve: each table's range comes from its own keyword, else from DOMAIN_MIN and DOMAIN_MAX.
@@ -255,7 +258,6 @@ public static class CubeFile
                 return new Lut3D(_size3D, grid, gridMin, gridMax);
             }
 
-            Vector3 shaperMin = _range1D is { } r1 ? new Vector3(r1.Min) : domainMin, shaperMax = _range1D is { } r1b ? new Vector3(r1b.Max) : domainMax;
             CheckRange(shaperMin, shaperMax, "The 1D input range is empty.");
             return new Lut3D(_size3D, grid, gridMin, gridMax, shaper, shaperMin, shaperMax);
         }
