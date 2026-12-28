@@ -58,6 +58,7 @@ internal sealed class J2kDecoder
     private readonly int _parallelism;
     private readonly CancellationToken _cancellationToken;
     private long _structures;
+    private long _changes;
 
     internal J2kDecoder(J2kCodestream stream, int reduce, int keepLayers, int parallelism, CancellationToken cancellationToken)
     {
@@ -167,7 +168,6 @@ internal sealed class J2kDecoder
         // Each progression order change looks at every component and resolution it spans, in every tile that uses it. Real files
         // have a few changes; those of the main header are counted once for all the tiles that share them.
         long changesLimit = 32 * limit;
-        long changes = 0;
         long shared = -1;
         for (int t = 0; t < _stream.TileCount; t++)
         {
@@ -181,10 +181,10 @@ internal sealed class J2kDecoder
                 _structures += _stream.Levels(tile, c) + 2;
             }
 
-            changes += tile.ProgressionChanges.Count > 0
+            _changes += tile.ProgressionChanges.Count > 0
                 ? Spanned(tile.ProgressionChanges)
                 : shared >= 0 ? shared : shared = Spanned(_stream.ProgressionChanges);
-            if (changes > changesLimit)
+            if (_changes > changesLimit)
             {
                 throw new InvalidDataException("The codestream has far more progression order changes than its samples need.");
             }

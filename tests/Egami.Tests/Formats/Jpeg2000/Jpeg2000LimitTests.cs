@@ -244,6 +244,41 @@ public class Jpeg2000LimitTests
     }
 
     [Theory]
+    [InlineData(1, true)]
+    [InlineData(7000, false)]
+    public void ProgressionOrderChangesAreLimitedAcrossRowsOfTiles(int count, bool loads)
+    {
+        // 24 rows of tiles, each decoded on its own as the rows are read; the changes of all of them count together.
+        byte[] change = [0, 0, 0, 0, 33, 8, 0];
+        byte[] poc = Marker(0x5F, [.. Enumerable.Range(0, count).SelectMany(_ => change)]);
+        byte[] data = new Stream(1, 24) { Components = [.. Enumerable.Repeat((1, 1), 8)], Levels = 30, TileSize = 1, Main = poc }.Build();
+
+        void ReadRows()
+        {
+            using RasterDecoder decoder = RasterDecoder.Open(new MemoryStream(data));
+            using Raster<Rgb8> row = Raster.Create<Rgb8>(1, 1);
+            int rows = 0;
+            while (decoder.ReadRows(row) > 0)
+            {
+                rows++;
+            }
+
+            Assert.Equal(24, rows);
+        }
+
+        if (loads)
+        {
+            ReadRows();
+            ReadRows();
+        }
+        else
+        {
+            CorruptDataException e = Assert.Throws<CorruptDataException>(ReadRows);
+            Assert.Contains("progression order changes", e.Message);
+        }
+    }
+
+    [Theory]
     [InlineData(2, 2)]
     [InlineData(2, 1)]
     public void ARegionOfSubsampledColorThatEndsOnATileBorderMatchesTheWholeImage(int dx, int dy)
