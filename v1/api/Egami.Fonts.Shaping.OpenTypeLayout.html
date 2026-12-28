@@ -163,7 +163,7 @@ IReadOnlyList&lt;FontTag&gt; features = layout.GetFeatures(new FontTag("latn"));
 
   <h3 id="Egami_Fonts_Shaping_OpenTypeLayout_DefaultClosureFeatures" data-uid="Egami.Fonts.Shaping.OpenTypeLayout.DefaultClosureFeatures">
   DefaultClosureFeatures
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Shaping/OpenTypeLayout.cs/#L113"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Shaping/OpenTypeLayout.cs/#L114"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the layout features hb-subset keeps by default, which <a class="xref" href="Egami.Fonts.Shaping.OpenTypeLayout.html#Egami_Fonts_Shaping_OpenTypeLayout_GetClosure_System_Collections_Generic_IEnumerable_System_UInt16__System_Collections_Generic_IEnumerable_Egami_Fonts_FontTag__">GetClosure(IEnumerable&lt;ushort&gt;, IEnumerable&lt;FontTag&gt;?)</a> follows when no features are given: the
@@ -198,7 +198,7 @@ East Asian spacing, and those the Arabic, Hangul, Tibetan and Indic shapers appl
 
   <h3 id="Egami_Fonts_Shaping_OpenTypeLayout_Features" data-uid="Egami.Fonts.Shaping.OpenTypeLayout.Features">
   Features
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Shaping/OpenTypeLayout.cs/#L116"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Shaping/OpenTypeLayout.cs/#L117"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets every feature tag GSUB and GPOS list, in tag order.</p>
@@ -230,10 +230,11 @@ East Asian spacing, and those the Arabic, Hangul, Tibetan and Indic shapers appl
 
   <h3 id="Egami_Fonts_Shaping_OpenTypeLayout_HasGlyphClasses" data-uid="Egami.Fonts.Shaping.OpenTypeLayout.HasGlyphClasses">
   HasGlyphClasses
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Shaping/OpenTypeLayout.cs/#L24"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Shaping/OpenTypeLayout.cs/#L25"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets whether the face has a usable GDEF table with glyph classes.</p>
+  <div class="markdown level1 summary"><p>Gets whether the face has a usable GDEF table with glyph classes. The GDEF table of a font version known to
+have a wrong one (as HarfBuzz lists them, such as some releases of Times New Roman Italic and Tahoma) is not used.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -326,7 +327,7 @@ East Asian spacing, and those the Arabic, Hangul, Tibetan and Indic shapers appl
 
   <h3 id="Egami_Fonts_Shaping_OpenTypeLayout_Scripts" data-uid="Egami.Fonts.Shaping.OpenTypeLayout.Scripts">
   Scripts
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Shaping/OpenTypeLayout.cs/#L27"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Shaping/OpenTypeLayout.cs/#L28"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the script tags GSUB and GPOS list, such as <code>latn</code>, <code>arab</code> or <code>DFLT</code>, in tag order.</p>
@@ -362,13 +363,15 @@ East Asian spacing, and those the Arabic, Hangul, Tibetan and Indic shapers appl
 
   <h3 id="Egami_Fonts_Shaping_OpenTypeLayout_GetClosure_System_Collections_Generic_IEnumerable_System_UInt16__System_Collections_Generic_IEnumerable_Egami_Fonts_FontTag__" data-uid="Egami.Fonts.Shaping.OpenTypeLayout.GetClosure(System.Collections.Generic.IEnumerable{System.UInt16},System.Collections.Generic.IEnumerable{Egami.Fonts.FontTag})">
   GetClosure(IEnumerable&lt;ushort&gt;, IEnumerable&lt;FontTag&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Shaping/OpenTypeLayout.cs/#L148"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Shaping/OpenTypeLayout.cs/#L151"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the glyphs the face's GSUB substitutions can produce from <code class="paramref">glyphs</code>: the glyphs themselves and every
 glyph a lookup of the given features (in any script and language system, with the lookups their contextual rules call
-and their feature variations) can substitute for them, repeated until nothing is added. This is the layout closure
-hb-subset computes, so a subset that keeps these glyphs can be shaped again as the full face would be.</p>
+and their feature variations) can substitute for them, repeated until nothing is added, so a subset that keeps these
+glyphs can be shaped again as the full face would be. This is the layout closure hb-subset computes, with one difference:
+a glyph that a contextual rule's class definition lists with class 0 counts as class 0, as it does in shaping, where
+hb-subset leaves it out. In the rare fonts that list such glyphs the closure can therefore hold more.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -415,7 +418,7 @@ IReadOnlySet&lt;ushort&gt; all = face.Layout.GetClosure(used, face.Layout.Featur
 
   <h3 id="Egami_Fonts_Shaping_OpenTypeLayout_GetFeatures_Egami_Fonts_FontTag_System_Nullable_Egami_Fonts_FontTag__" data-uid="Egami.Fonts.Shaping.OpenTypeLayout.GetFeatures(Egami.Fonts.FontTag,System.Nullable{Egami.Fonts.FontTag})">
   GetFeatures(FontTag, FontTag?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Shaping/OpenTypeLayout.cs/#L74"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Shaping/OpenTypeLayout.cs/#L75"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the feature tags a language system lists, including its required feature, in tag order.</p>
@@ -457,7 +460,7 @@ IReadOnlySet&lt;ushort&gt; all = face.Layout.GetClosure(used, face.Layout.Featur
 
   <h3 id="Egami_Fonts_Shaping_OpenTypeLayout_GetLanguageSystems_Egami_Fonts_FontTag_" data-uid="Egami.Fonts.Shaping.OpenTypeLayout.GetLanguageSystems(Egami.Fonts.FontTag)">
   GetLanguageSystems(FontTag)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Shaping/OpenTypeLayout.cs/#L47"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Shaping/OpenTypeLayout.cs/#L48"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the language system tags a script lists, such as <code>URD</code> or <code>SRB</code>; the default system is not listed.</p>

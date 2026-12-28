@@ -546,7 +546,7 @@ TextLayout unbounded = paragraph.Layout(float.PositiveInfinity);
 </code></pre>
 <ul>
 <li>Lines fill greedily, as browsers do: each takes the text up to the last break opportunity that fits. A taken soft hyphen
-shows the <code>Hyphen</code> string, counted in the line's width. A piece too wide for any line overflows, or with <code>OverflowWrap</code>
+shows the <code>Hyphen</code> string, counted in the line's width; one at the end of the text shows none. A piece too wide for any line overflows, or with <code>OverflowWrap</code>
 breaks between grapheme clusters.</li>
 <li>Where a line breaks inside a shaped run at a point the shaper marks unsafe (an Arabic join, a contextual substitution),
 the pieces on each side are shaped again, so a line has the glyphs it would have on its own.</li>
@@ -794,7 +794,8 @@ layout.ToPath(path);
 <p>Positions follow Chromium's <code>text-decoration</code> rules rather than the font's underline values: the thickness is a tenth of the
 font size, floored to whole pixels; the underline sits half a thickness below the baseline (or <code>UnderlineOffset</code> below it);
 the overline on the ascent; the line-through a third of the ascent up. Thicknesses, positions and skip-ink gaps equal
-Chromium's ink within half a pixel on sans and serif text. Vertical layouts have no decorations yet.</p>
+Chromium's ink within half a pixel on sans and serif text. Decorations move with the style's <code>BaselineShift</code>. A dotted, dashed
+or wavy stretch is at most 1,048,576 dots, dashes or waves. Vertical layouts have no decorations yet.</p>
 <p>Like Chromium, lines are decorated up to the end of a line, spaces included; only the line break itself is left out. With
 <code>SkipTrailingSpaces</code>, a decoration leaves out the spaces at the end of a line, at a wrap or before a forced break, as word
 processors do. No-break spaces and tabs stay decorated, so an underlined tab still draws a signature line.</p>
