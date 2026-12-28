@@ -20,7 +20,7 @@ one version and release together; the other packages have versions of their own.
 | [Egami.Drawing](https://github.com/inexin/Egami/tree/main/src/Egami.Drawing) | 1.x | Antialiased paths, shapes, strokes, clips, paints, layers, meshes and recorded drawings on a canvas | Egami, Egami.Fonts | [Drawing](guides/drawing.md), [The .egdr format](guides/egdr-format.md) |
 | [Egami.Fonts](https://github.com/inexin/Egami/tree/main/src/Egami.Fonts) | 1.x | TrueType and OpenType fonts, glyph outlines and metrics, subsetting, text shaping and paragraph layout | Egami | [Fonts and text](guides/text.md), [Unicode text and shaping](guides/unicode-text.md), [Paragraph layout](guides/paragraph-layout.md) |
 | [Egami.Fonts.Substitutes](https://github.com/inexin/Egami/tree/main/src/Egami.Fonts.Substitutes) | 1.0 | Bundled open fonts, metric-compatible with Arial, Helvetica, Times, Courier, Calibri and Cambria, for when those are not installed | Egami.Fonts | [Fonts and text](guides/text.md#substitute-fonts) |
-| [Egami.Barcodes](https://github.com/inexin/Egami/tree/main/src/Egami.Barcodes) | 1.0 | Writes and reads 1D and 2D barcodes | Egami, Egami.Drawing, Egami.Fonts | [Barcodes](guides/barcodes.md), [Reading barcodes](guides/barcode-reading.md) |
+| [Egami.Barcodes](https://github.com/inexin/Egami/tree/main/src/Egami.Barcodes) | 1.2 | Writes and reads 1D and 2D barcodes | Egami, Egami.Drawing, Egami.Fonts | [Barcodes](guides/barcodes.md), [Reading barcodes](guides/barcode-reading.md) |
 
 ## Vector graphics
 
@@ -28,7 +28,7 @@ one version and release together; the other packages have versions of their own.
 | --- | --- | --- | --- | --- |
 | [Egami.Svg](https://github.com/inexin/Egami/tree/main/src/Egami.Svg) | 1.x | Reads SVG 1.1 and SVG 2 into an editable element tree, saves it back, and draws it onto any canvas, animations included | Egami, Egami.Drawing, Egami.Fonts, Egami.Css | [SVG](guides/svg.md) |
 | [Egami.Css](https://github.com/inexin/Egami/tree/main/src/Egami.Css) | 1.x | CSS syntax, selectors, the cascade, media queries and value parsers | Nothing | [CSS](guides/css.md) |
-| [Egami.Metafiles](https://github.com/inexin/Egami/tree/main/src/Egami.Metafiles) | 1.0 | Plays WMF, EMF, EMF+ and CGM pictures onto a canvas | Egami, Egami.Drawing, Egami.Fonts | [Windows metafiles](guides/metafiles.md) |
+| [Egami.Metafiles](https://github.com/inexin/Egami/tree/main/src/Egami.Metafiles) | 1.2 | Plays WMF, EMF, EMF+ and CGM pictures onto a canvas | Egami, Egami.Drawing, Egami.Fonts | [Windows metafiles](guides/metafiles.md) |
 | [Egami.VectorFormats](https://github.com/inexin/Egami/tree/main/src/Egami.VectorFormats) | 0.1 preview | Plays Lottie animations; reads OpenDocument (ODG, OTG, FODG) and CorelDRAW (CDR) drawings and draws their pages onto a canvas | Egami, Egami.Drawing, Egami.Fonts, Egami.Svg, Egami.Metafiles | [Vector drawings (ODG, CDR)](guides/vector-formats.md) |
 
 ## Compatibility
@@ -55,4 +55,4 @@ one version and release together; the other packages have versions of their own.
 | [Egami.Video.Cli](https://github.com/inexin/Egami/tree/main/src/Egami.Video.Cli) | 1.4 | The `egami-video` command: inspect, remux, cut, join, export frames, make clips and convert audio from a shell, with ffmpeg and ffprobe command lines and an MCP server. A .NET tool that carries Egami.Video's version | Egami.Video, Egami, Egami.Drawing, Egami.Fonts, Egami.Fonts.Substitutes, Egami.Svg, Egami.Metafiles, Egami.VectorFormats, Egami.Formats.Extended, System.CommandLine, ModelContextProtocol.Core | [The egami-video command](video-cli/index.md) |
 | [Egami.Cli.Host](https://github.com/inexin/Egami/tree/main/src/Egami.Cli.Host) | 1.x | The command host of Egami's command-line tools as source: exit codes, globs, output templates, batches and an MCP server, compiled into a tool with internal types only. For tool authors, not for apps | System.CommandLine, ModelContextProtocol.Core | [Source on GitHub](https://github.com/inexin/Egami/tree/main/src/Egami.Cli.Host) |
 
-The [release notes](https://github.com/inexin/Egami/releases) list what each version adds. The [changelog](https://github.com/inexin/Egami/blob/main/CHANGELOG.md) keeps the history up to December 2026.
+The [release notes](https://github.com/inexin/Egami/releases) list what each version adds. [Upgrading to 1.8](upgrading-1.8.md) lists what behaves differently from 1.7. The [changelog](https://github.com/inexin/Egami/blob/main/CHANGELOG.md) keeps the history up to December 2026.

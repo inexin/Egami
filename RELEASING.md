@@ -24,6 +24,7 @@ the push. It stays out of search but still restores as a dependency.
 ## 1. Decide what to release
 
 - [ ] See what changed in each package since its last tag: `git log --oneline <last tag>..origin/main -- src/<package>`.
+      Do this in a full clone with the tags (`git fetch --unshallow --tags` in a shallow one), or the count is wrong.
       The train releases together. Release another package only when it changed.
 - [ ] Check what each package will depend on. A project reference becomes a dependency on the version in the repository, so
       that version must be on nuget.org already or be part of this release. If a referenced package changed since its last
@@ -37,6 +38,11 @@ the push. It stays out of search but still restores as a dependency.
       unnecessary.
 - [ ] Read every `*REMOVED*` line in the `PublicAPI.Unshipped.txt` files. Removing or changing released API is a breaking
       change and needs the maintainer's agreement.
+- [ ] Compare each package with its last release, which also finds what the API files do not, such as a member added to an
+      interface. Download the released package from
+      `https://api.nuget.org/v3-flatcontainer/<id>/<version>/<id>.<version>.nupkg` (id in lower case), then:
+      `dotnet pack src/<package> -c Release -o artifacts/nuget -p:UseReleasedDependencies=true -p:EnablePackageValidation=true -p:PackageValidationBaselinePath=<path to the nupkg>`.
+      A `CP` error is a breaking change.
 
 ## 2. Prepare the release pull request
 
@@ -52,6 +58,10 @@ the push. It stays out of search but still restores as a dependency.
       "Version compared" row and feature cells in [docs/articles/compare.md](docs/articles/compare.md), `README.md` and the
       package READMEs. `git grep -n "<old version>" -- ':!CHANGELOG.md'` finds most of them.
 - [ ] Do not edit `CHANGELOG.md`. Release notes come from pull request titles.
+- [ ] If a release changes what existing code gets (pixels, bytes, exceptions, limits), say so in
+      `docs/articles/upgrading-<version>.md`, as [Upgrading to 1.8](docs/articles/upgrading-1.8.md) does. Add it to
+      `docs/articles/toc.yml`, link it from `packages.md` and run `python tools/make-llms-txt.py`. Pull request titles do not
+      say this.
 
 ## 3. Check
 
@@ -105,9 +115,9 @@ and Egami.VectorFormats. For video: Egami.Video first, then H264, Hevc, Drawing,
 - [ ] Every package shows the new version on nuget.org (indexing takes a few minutes).
 - [ ] Egami.Css and Egami.Cli.Host do not show as listed. If the run warned that it could not unlist, run the command from
       the run's summary.
-- [ ] A `v` tag made a GitHub release with three native `egami` builds (Windows, Linux, macOS). Read the notes and add any
-      behavior change that users must act on; the pull request titles may not say it. A preview is marked as a pre-release.
-      Package tags make no GitHub release.
+- [ ] A `v` tag made a GitHub release with three native `egami` builds (Windows, Linux, macOS). Read the notes and put a
+      link to the upgrade page on top, with any breaking change in one line. A preview is marked as a pre-release. Package tags
+      make no GitHub release.
 - [ ] The tool installs and reports the version: `dotnet tool update -g Egami.Cli --version <version>`, then
       `egami --version`.
 - [ ] Projects that depend on Egami, such as [Egap](https://github.com/inexin/Egap), can now raise their versions.

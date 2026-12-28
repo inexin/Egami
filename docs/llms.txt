@@ -16,6 +16,7 @@ settings, safety limits and registered formats a call uses.
 
 - [Getting started](https://inexin.github.io/Egami/v1/articles/getting-started.html): Egami loads, edits and saves images in .NET 10, in fully managed code.
 - [Packages](https://inexin.github.io/Egami/v1/articles/packages.html): Egami is a family of packages.
+- [Upgrading to 1.8](https://inexin.github.io/Egami/v1/articles/upgrading-1.8.html): This page lists what behaves differently when you move from Egami 1.7 to 1.8.
 - [Guides](https://inexin.github.io/Egami/v1/articles/guides/index.html): Each guide covers one area of Egami.
 
 ## Egami: basics
