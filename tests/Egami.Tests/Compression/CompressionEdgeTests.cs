@@ -88,6 +88,45 @@ public class CompressionEdgeTests
         Assert.Throws<CorruptDataException>(() => ZstdDecoder.Decode(packed.AsSpan(0, length), new byte[room]));
     }
 
+    [Fact]
+    public void ABlockMayStateAnyUncompressedSize()
+    {
+        // Two blocks of one uncompressed LZMA2 chunk each; the second states 2^63 - 1 bytes.
+        byte[] stream =
+        [
+            0xFD, (byte)'7', (byte)'z', (byte)'X', (byte)'Z', 0, 0, 0, .. Crc([0, 0]),
+            .. Block(0, [], 10),
+            .. Block(0x80, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F], 100),
+        ];
+        byte[] output = new byte[256];
+
+        int written = XzDecoder.DecodePartial(stream, output);
+
+        Assert.InRange(written, 10, 110);
+        Assert.All(output[..10], b => Assert.Equal(77, b));
+        Assert.Throws<CorruptDataException>(() => XzDecoder.Decode(stream, new byte[256]));
+
+        static byte[] Crc(ReadOnlySpan<byte> data) => BitConverter.GetBytes(Egami.Formats.Crc32.Compute(data));
+
+        static byte[] Block(byte flags, byte[] size, int length)
+        {
+            List<byte> header = [0, flags, .. size, 0x21, 1, 0];
+            while (header.Count % 4 != 0)
+            {
+                header.Add(0);
+            }
+
+            header[0] = (byte)(header.Count / 4);
+            List<byte> block = [.. header, .. Crc([.. header]), 1, 0, (byte)(length - 1), .. Enumerable.Repeat((byte)77, length), 0];
+            while (block.Count % 4 != 0)
+            {
+                block.Add(0);
+            }
+
+            return [.. block];
+        }
+    }
+
     private static byte[] Bands(byte[] data, int level)
     {
         using MemoryStream output = new();
