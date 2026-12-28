@@ -92,7 +92,8 @@ public sealed partial class SvgDocument
     /// <summary>
     /// Returns a static copy of the document as it looks at one moment: the values SMIL and CSS animations give then are
     /// written into the copy (SMIL's into the attributes they animate, CSS animations' into each element's <c>style</c>
-    /// attribute, geometry such as <c>r</c> and <c>d</c> into its attribute, animateMotion's movement into the element's
+    /// attribute, geometry such as <c>r</c> and <c>d</c> into its attribute and, where a style sheet or style attribute sets it
+    /// too, into <c>style</c>; animateMotion's movement into the element's
     /// transform), elements a discard has removed by then are left out, and the animation elements and the elements' CSS
     /// animations are taken away. Drawing the copy gives the picture <see cref="SvgRenderOptions.Time"/> gives at that moment;
     /// saving it gives an SVG any viewer shows as that picture. This document is not changed.

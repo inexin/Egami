@@ -205,7 +205,7 @@ public class LargeValueTests
         SvgLoadOptions options = new() { Fonts = new SvgFontOptions { Collection = fonts, UseSystemFonts = false } };
         int Width(string text)
         {
-            string svg = Svg($"<text x='5' y='70' font-size='60' font-family='Roboto'>A <tspan font-family='Source Sans 3'>{text}</tspan></text>", "width='400' height='100'");
+            string svg = Svg($"<text x='5' y='70' font-size='60' font-family='Roboto'>A <tspan font-family='&quot;Source Sans 3&quot;'>{text}</tspan></text>", "width='400' height='100'");
             using Raster<Rgba8> raster = SvgDocument.Parse(svg, options).Rasterize<Rgba8>();
             return Right(raster);
         }
