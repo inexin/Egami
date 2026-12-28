@@ -418,7 +418,7 @@ public sealed class Font : MarshalByRefObject, ICloneable, IDisposable, ISeriali
     };
 
     /// <summary>The em in a Graphics' world units: world sizes as they are, the others through the page unit.</summary>
-    internal float EmIn(Graphics graphics) => Unit == GraphicsUnit.World ? Size : EmPixels(graphics.DpiY) / graphics.PageFactor;
+    internal float EmIn(Graphics graphics) => Unit == GraphicsUnit.World ? Size : EmPixels(graphics.DpiY) / graphics.PageFactor(graphics.DpiY);
 
     /// <summary>The line spacing as a share of the em.</summary>
     internal float LineSpacingPerEm

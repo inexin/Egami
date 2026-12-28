@@ -19,6 +19,7 @@ public class PrintDocument : Component
     private PrintController? _printController;
     private PrinterSettings _printerSettings = new();
     private PageSettings? _defaultPageSettings;
+    private bool _pageSettingsAssigned;
 
     /// <summary>Initializes a new instance of the <see cref="PrintDocument"/> class.</summary>
     public PrintDocument()
@@ -43,7 +44,11 @@ public class PrintDocument : Component
     public PageSettings DefaultPageSettings
     {
         get => _defaultPageSettings ??= new PageSettings(_printerSettings);
-        set => _defaultPageSettings = value ?? new PageSettings(_printerSettings);
+        set
+        {
+            _defaultPageSettings = value ?? new PageSettings(_printerSettings);
+            _pageSettingsAssigned = true;
+        }
     }
 
     /// <summary>Gets or sets the document's name, which the printer's job gets; "document" by default, null is empty.</summary>
@@ -77,7 +82,12 @@ public class PrintDocument : Component
         {
             value ??= new PrinterSettings();
             _printerSettings = value;
-            _defaultPageSettings = value.DefaultPageSettings;
+
+            // As GDI+: page settings the application assigned stay; otherwise the printer's own take over.
+            if (!_pageSettingsAssigned)
+            {
+                _defaultPageSettings = value.DefaultPageSettings;
+            }
         }
     }
 

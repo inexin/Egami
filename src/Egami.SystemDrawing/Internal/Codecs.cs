@@ -253,7 +253,10 @@ internal static partial class Codecs
             return;
         }
 
-        save.Pages.Add(Page((Bitmap)(page ?? owner), parameters));
+        // A metafile is drawn into a bitmap first, as for the first page.
+        Image image = page ?? owner;
+        using Bitmap? drawn = image is Bitmap ? null : new Bitmap(image);
+        save.Pages.Add(Page(drawn ?? (Bitmap)image, parameters, save.Parameters.Number(Encoder.ColorDepth)));
     }
 
     /// <summary>Writes a pending multi-frame TIFF.</summary>
@@ -266,7 +269,7 @@ internal static partial class Codecs
 
         owner.PendingSave = null;
         using MemoryStream output = new();
-        Raster.SaveAll(save.Pages, output, TiffFormat.Info, TiffOptions(save.Parameters));
+        Raster.SaveAll(save.Pages, output, TiffFormat.Info, PageOptions(save));
         foreach (Raster page in save.Pages)
         {
             page.Dispose();
@@ -280,6 +283,49 @@ internal static partial class Codecs
         {
             save.Stream!.Write(output.ToArray());
         }
+    }
+
+    /// <summary>
+    /// The options of a multi-frame save. CCITT compression takes black and white only, so a save that asks for it and has a page
+    /// with other colors writes that page with LZW and the black and white ones with CCITT, as GDI+ keeps the colors.
+    /// </summary>
+    private static TiffWriterOptions PageOptions(MultiFrameSave save)
+    {
+        TiffWriterOptions options = TiffOptions(save.Parameters);
+        if (options.Compression is not (TiffCompression.CcittGroup3 or TiffCompression.CcittGroup4) || save.Pages.TrueForAll(Bilevel))
+        {
+            return options;
+        }
+
+        foreach (Raster page in save.Pages)
+        {
+            bool bilevel = Bilevel(page);
+            page.Metadata.FormatDetails = new TiffDetails
+            {
+                Compression = bilevel ? options.Compression.Value : TiffCompression.Lzw,
+                BitsPerSample = bilevel ? 1 : 8,
+            };
+        }
+
+        return new TiffWriterOptions { Reduce = true };
+    }
+
+    /// <summary>Whether every pixel is opaque black or white.</summary>
+    private static bool Bilevel(Raster page)
+    {
+        using Raster<Rgba8> pixels = page.As<Rgba8>();
+        for (int y = 0; y < pixels.Height; y++)
+        {
+            foreach (Rgba8 c in pixels.Row(y))
+            {
+                if (c.A != 255 || (c.R, c.G, c.B) is not ((0, 0, 0) or (255, 255, 255)))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Encodes a bitmap's current frame in a format.</summary>
@@ -321,6 +367,11 @@ internal static partial class Codecs
         else
         {
             raster.Metadata.Resolution = new Resolution(bitmap.HorizontalResolution, bitmap.VerticalResolution, ResolutionUnit.PerInch);
+            if (format == ImageFormat.Jpeg.Guid)
+            {
+                raster.Metadata.Exif = ExifOf(bitmap);
+            }
+
             raster.Save(output, info, options);
         }
 
@@ -341,10 +392,10 @@ internal static partial class Codecs
     };
 
     /// <summary>A TIFF page: the depth the ColorDepth setting or CCITT compression asks for, else the bitmap's own.</summary>
-    private static Raster Page(Bitmap bitmap, EncoderParameters? parameters)
+    private static Raster Page(Bitmap bitmap, EncoderParameters? parameters, long? firstDepth = null)
     {
         Frame frame = bitmap.Current;
-        long? depth = parameters?.Number(Encoder.ColorDepth);
+        long? depth = parameters?.Number(Encoder.ColorDepth) ?? firstDepth;
         long? compression = parameters?.Number(Encoder.Compression);
         if (compression is (long)EncoderValue.CompressionCCITT3 or (long)EncoderValue.CompressionCCITT4)
         {
@@ -362,6 +413,7 @@ internal static partial class Codecs
         };
         Raster raster = depth == 1 ? Gray(source) : ToRaster(bitmap, source, false);
         raster.Metadata.Resolution = new Resolution(bitmap.HorizontalResolution, bitmap.VerticalResolution, ResolutionUnit.PerInch);
+        raster.Metadata.Exif = ExifOf(bitmap, tiff: true);
         return raster;
     }
 
@@ -394,7 +446,9 @@ internal static partial class Codecs
             Span<Gray8> row = gray.Row(y);
             for (int x = 0; x < frame.Width; x++)
             {
-                uint c = frame.Palette[GdiPixels.Index(frame.Format, frame.Row(y), x)];
+                // An index past a short palette is the bit itself, black or white, as GDI+ writes it.
+                int index = GdiPixels.Index(frame.Format, frame.Row(y), x);
+                uint c = index < frame.Palette.Length ? frame.Palette[index] : index == 0 ? 0xFF000000 : 0xFFFFFFFF;
                 row[x] = new Gray8((byte)((((c >> 16) & 0xFF) + ((c >> 8) & 0xFF) + (c & 0xFF)) >= 384 ? 255 : 0));
             }
         }
@@ -656,10 +710,12 @@ internal static partial class Codecs
             return FromRgba(raster, PixelFormat.Format32bppArgb);
         }
 
-        uint[] entries = new uint[table.Length];
-        for (int i = 0; i < table.Length; i++)
+        // A transparent index past the table lengthens the palette to hold it, with black between, as GDI+ lists it.
+        uint[] entries = new uint[Math.Max(table.Length, local?.TransparentIndex is int last ? last + 1 : 0)];
+        for (int i = 0; i < entries.Length; i++)
         {
-            entries[i] = (local?.TransparentIndex == i ? 0u : 0xFF000000) | ((uint)table[i].R << 16) | ((uint)table[i].G << 8) | table[i].B;
+            uint color = i < table.Length ? ((uint)table[i].R << 16) | ((uint)table[i].G << 8) | table[i].B : 0;
+            entries[i] = (local?.TransparentIndex == i ? 0u : 0xFF000000) | color;
         }
 
         return Indexed(data, null, raster, PixelFormat.Format8bppIndexed, entries, local?.TransparentIndex is null ? 0 : (int)PaletteFlags.HasAlpha);

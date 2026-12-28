@@ -501,7 +501,9 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
     /// through the transform at this point and kept inside the clip at this point.
     /// </summary>
     /// <returns>The container, for <see cref="EndContainer(GraphicsContainer)"/>.</returns>
-    public GraphicsContainer BeginContainer() => Begin(Matrix3x2.Identity);
+    public GraphicsContainer BeginContainer() =>
+        // Inside, the page unit is Display again, which the transform at this point already holds: 1/100 inch on a printer.
+        Begin(Matrix3x2.CreateScale(1 / UnitScale(GraphicsUnit.Display, DpiX), 1 / UnitScale(GraphicsUnit.Display, DpiY)));
 
     /// <summary>Starts a container that maps a source rectangle onto a destination rectangle.</summary>
     /// <param name="dstrect">The destination, in the current world coordinates.</param>
@@ -511,9 +513,9 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
     public GraphicsContainer BeginContainer(RectangleF dstrect, RectangleF srcrect, GraphicsUnit unit)
     {
         // The source is in the unit, and the container's own world units are pixels (its page unit is Display).
-        float scale = UnitScale(unit);
-        float sx = srcrect.Width == 0 ? 1 : dstrect.Width / (srcrect.Width * scale), sy = srcrect.Height == 0 ? 1 : dstrect.Height / (srcrect.Height * scale);
-        Matrix3x2 map = Matrix3x2.CreateTranslation(-srcrect.X * scale, -srcrect.Y * scale) * Matrix3x2.CreateScale(sx, sy) * Matrix3x2.CreateTranslation(dstrect.X, dstrect.Y);
+        float x = UnitScale(unit, DpiX), y = UnitScale(unit, DpiY);
+        float sx = srcrect.Width == 0 ? 1 : dstrect.Width / (srcrect.Width * x), sy = srcrect.Height == 0 ? 1 : dstrect.Height / (srcrect.Height * y);
+        Matrix3x2 map = Matrix3x2.CreateTranslation(-srcrect.X * x, -srcrect.Y * y) * Matrix3x2.CreateScale(sx, sy) * Matrix3x2.CreateTranslation(dstrect.X, dstrect.Y);
         return Begin(map);
     }
 
@@ -558,19 +560,22 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
     internal BlendMode Blend => State.Compositing == CompositingMode.SourceCopy ? BlendMode.Source : BlendMode.SourceOver;
 
     /// <summary>The page transform: the page unit and scale, from page coordinates to device pixels.</summary>
-    private Matrix3x2 Page => Matrix3x2.CreateScale(PageFactor);
+    private Matrix3x2 Page => Matrix3x2.CreateScale(PageFactor(DpiX), PageFactor(DpiY));
 
-    /// <summary>Device pixels per page unit; GDI+ ignores the page scale for Display units on a bitmap.</summary>
-    internal float PageFactor => State.PageUnit == GraphicsUnit.Display ? (_printer ? DpiX / 100 : 1) : UnitScale(State.PageUnit) * State.PageScale;
+    /// <summary>
+    /// Device pixels per page unit along the axis of the given resolution (<see cref="DpiX"/> or <see cref="DpiY"/>), as GDI+
+    /// converts each with its own; GDI+ ignores the page scale for Display units on a bitmap.
+    /// </summary>
+    internal float PageFactor(float dpi) => State.PageUnit == GraphicsUnit.Display ? UnitScale(GraphicsUnit.Display, dpi) : UnitScale(State.PageUnit, dpi) * State.PageScale;
 
-    /// <summary>Device pixels for one unit, at the bitmap's resolution; display units are pixels on a bitmap, 1/100 inch on a printer.</summary>
-    internal float UnitScale(GraphicsUnit unit) => unit switch
+    /// <summary>Device pixels for one unit at a resolution; display units are pixels on a bitmap, 1/100 inch on a printer.</summary>
+    internal float UnitScale(GraphicsUnit unit, float dpi) => unit switch
     {
-        GraphicsUnit.Display when _printer => DpiX / 100,
-        GraphicsUnit.Point => DpiX / 72,
-        GraphicsUnit.Inch => DpiX,
-        GraphicsUnit.Document => DpiX / 300,
-        GraphicsUnit.Millimeter => DpiX / 25.4f,
+        GraphicsUnit.Display when _printer => dpi / 100,
+        GraphicsUnit.Point => dpi / 72,
+        GraphicsUnit.Inch => dpi,
+        GraphicsUnit.Document => dpi / 300,
+        GraphicsUnit.Millimeter => dpi / 25.4f,
         _ => 1,
     };
 
@@ -591,7 +596,7 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
     {
         if (margins is not null)
         {
-            TranslateTransform(margins.Left - page.HardX, margins.Top - page.HardY);
+            TranslateTransform(margins.Left - page.OffsetX, margins.Top - page.OffsetY);
         }
     }
 
@@ -652,6 +657,15 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
     {
         float x0 = MathF.Max(a.X, b.X), y0 = MathF.Max(a.Y, b.Y), x1 = MathF.Min(a.Right, b.Right), y1 = MathF.Min(a.Bottom, b.Bottom);
         return new RectF(x0, y0, MathF.Max(0, x1 - x0), MathF.Max(0, y1 - y0));
+    }
+
+    /// <summary>World coordinates become device pixels: no transform, container transform or page unit.</summary>
+    internal void DrawInDevicePixels()
+    {
+        State.World = Matrix3x2.Identity;
+        State.Container = Matrix3x2.Identity;
+        PageUnit = GraphicsUnit.Pixel;
+        PageScale = 1;
     }
 
     private GraphicsContainer Begin(Matrix3x2 map)
@@ -717,7 +731,7 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
         public Matrix3x2 World { get; set; } = Matrix3x2.Identity;
 
         /// <summary>Gets the transform of the containers around this state, from their page space to device pixels.</summary>
-        public Matrix3x2 Container { get; init; } = Matrix3x2.Identity;
+        public Matrix3x2 Container { get; set; } = Matrix3x2.Identity;
 
         public GraphicsUnit PageUnit { get; set; } = GraphicsUnit.Display;
 

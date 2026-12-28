@@ -2,6 +2,7 @@ using System.Numerics;
 
 using Egami.Drawing;
 using Egami.GdiPlus;
+using Egami.Operations;
 using Egami.Pixels;
 using Egami.SystemDrawing.Internal;
 
@@ -330,6 +331,8 @@ public sealed partial class PathGradientBrush : Brush
 {
     private GradientSettings _settings = new();
     private PointF[] _boundary = [];
+    private GraphicsPath? _curves;
+    private int _colors;
     private Color[] _surround = [Color.FromArgb(255, 255, 255, 255)];
     private WrapMode _wrap = WrapMode.Clamp;
 
@@ -367,7 +370,7 @@ public sealed partial class PathGradientBrush : Brush
         }
 
         _boundary = points.ToArray();
-        _wrap = wrapMode;
+        WrapMode = wrapMode;
         CenterColor = Color.FromArgb(255, 0, 0, 0);
         CenterPoint = Average(_boundary);
     }
@@ -417,6 +420,13 @@ public sealed partial class PathGradientBrush : Brush
         using GraphicsPath flat = (GraphicsPath)path.Clone();
         flat.Flatten();
         _boundary = flat.PathPoints;
+        _colors = path.PointCount;
+
+        // A curved outline is kept, to be flattened again at the size it is drawn.
+        if (path.PathTypes.Any(t => (t & 0x07) == (byte)PathPointType.Bezier))
+        {
+            _curves = (GraphicsPath)path.Clone();
+        }
         CenterColor = Color.FromArgb(255, 255, 255, 255);
     }
 
@@ -439,7 +449,7 @@ public sealed partial class PathGradientBrush : Brush
         set
         {
             ArgumentNullException.ThrowIfNull(value);
-            if (value.Length == 0 || value.Length > _boundary.Length)
+            if (value.Length == 0 || value.Length > (_colors > 0 ? _colors : _boundary.Length))
             {
                 throw GdiErrors.InvalidParameter();
             }
@@ -506,6 +516,8 @@ public sealed partial class PathGradientBrush : Brush
     {
         _settings = _settings.Copy(),
         _boundary = (PointF[])_boundary.Clone(),
+        _curves = (GraphicsPath?)_curves?.Clone(),
+        _colors = _colors,
         _surround = (Color[])_surround.Clone(),
         _wrap = _wrap,
         CenterColor = CenterColor,
@@ -516,7 +528,8 @@ public sealed partial class PathGradientBrush : Brush
 
     internal override BrushFill Fill(Graphics graphics)
     {
-        Vector2[] boundary = [.. _boundary.Select(p => new Vector2(p.X, p.Y))];
+        Matrix3x2 transform = Brushspace * graphics.ShapeTransform;
+        Vector2[] boundary = [.. Boundary(transform).Select(p => new Vector2(p.X, p.Y))];
         Rgba8[] surround = [.. _surround.Select(SolidBrush.Rgba)];
         GradientStop[]? stops = null;
         bool preset = _settings.Preset is not null;
@@ -537,8 +550,73 @@ public sealed partial class PathGradientBrush : Brush
             blend = [.. _settings.Positions.Zip(_settings.Factors)];
         }
 
-        Mesh? mesh = GdiPlusBrushes.PathGradient(boundary, new Vector2(CenterPoint.X, CenterPoint.Y), SolidBrush.Rgba(CenterColor), surround, stops, Brushspace * graphics.ShapeTransform, preset, blend);
-        return new(null, mesh);
+        Vector2 center = new(CenterPoint.X, CenterPoint.Y);
+        Mesh? mesh = GdiPlusBrushes.PathGradient(boundary, center, SolidBrush.Rgba(CenterColor), surround, stops, transform, preset, blend);
+        if (mesh is null || _wrap == WrapMode.Clamp || Tile(boundary, center, surround, stops, transform, preset, blend) is not ImagePaint tiled)
+        {
+            return new(null, mesh);
+        }
+
+        return new(tiled, null);
+    }
+
+    /// <summary>
+    /// One tile of a repeating path gradient, the size of the boundary's bounds as drawn, as an image paint that tiles or mirrors
+    /// it; null when the bounds are empty. The tile is at most <see cref="MaxTile"/> pixels a side, so its cost does not grow
+    /// with the area filled.
+    /// </summary>
+    private ImagePaint? Tile(Vector2[] boundary, Vector2 center, Rgba8[] surround, GradientStop[]? stops, Matrix3x2 transform, bool preset, (float, float)[]? blend)
+    {
+        Vector2 min = boundary[0], max = boundary[0];
+        foreach (Vector2 p in boundary)
+        {
+            (min, max) = (Vector2.Min(min, p), Vector2.Max(max, p));
+        }
+
+        Vector2 size = max - min;
+        float width = size.X * new Vector2(transform.M11, transform.M12).Length(), height = size.Y * new Vector2(transform.M21, transform.M22).Length();
+        if (!(size.X > 0 && size.Y > 0 && float.IsFinite(width) && float.IsFinite(height)))
+        {
+            return null;
+        }
+
+        int w = Math.Clamp((int)MathF.Ceiling(width), 1, MaxTile), h = Math.Clamp((int)MathF.Ceiling(height), 1, MaxTile);
+        Matrix3x2 toTile = Matrix3x2.CreateTranslation(-min) * Matrix3x2.CreateScale(w / size.X, h / size.Y);
+        if (GdiPlusBrushes.PathGradient(boundary, center, SolidBrush.Rgba(CenterColor), surround, stops, toTile, preset, blend) is not Mesh mesh)
+        {
+            return null;
+        }
+
+        Raster<Rgba8> tile = Raster.Create<Rgba8>(w, h);
+        using (RasterCanvas<Rgba8> canvas = new(tile))
+        {
+            canvas.DrawMesh(mesh, new SolidPaint(new Rgba8(255, 255, 255, 255)) { Antialias = false, BlendMode = BlendMode.Source });
+        }
+
+        (Egami.Drawing.TileMode x, Egami.Drawing.TileMode y) = GdiPlusBrushes.Wrap((int)_wrap);
+        Matrix3x2.Invert(toTile, out Matrix3x2 fromTile);
+        return new ImagePaint(tile, x, y, new SamplingOptions { Filter = ResampleFilter.Bilinear }) { LocalMatrix = fromTile * transform };
+    }
+
+    private const int MaxTile = 1024;
+
+    // A curved outline is flattened as finely as it is drawn: a quarter of a pixel, as GDI+ flattens after the transform.
+    private PointF[] Boundary(Matrix3x2 transform)
+    {
+        if (_curves is null)
+        {
+            return _boundary;
+        }
+
+        float scale = MathF.Max(new Vector2(transform.M11, transform.M12).Length(), new Vector2(transform.M21, transform.M22).Length());
+        if (!float.IsFinite(scale) || MathF.Abs(scale - 1) < 1e-3f || scale <= 0)
+        {
+            return _boundary;
+        }
+
+        using GraphicsPath flat = (GraphicsPath)_curves.Clone();
+        flat.Flatten(null, 0.25f / scale);
+        return flat.PathPoints;
     }
 
     private static PointF Average(PointF[] points) => new(points.Average(p => p.X), points.Average(p => p.Y));

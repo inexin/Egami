@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 
+using Egami.Metadata;
 using Egami.SystemDrawing.Imaging;
 
 namespace Egami.SystemDrawing.Internal;
@@ -7,6 +8,44 @@ namespace Egami.SystemDrawing.Internal;
 /// <summary>The property items GDI+ reads straight from a file: every tag of a TIFF's first IFD, and a JPEG's quantization tables.</summary>
 internal static partial class Codecs
 {
+    /// <summary>
+    /// The EXIF block to save from an image's property items, as GDI+ writes them into JPEG and TIFF; null when there is none.
+    /// The tags that describe how the pixels are stored are the writer's own, and GDI+'s 0x03xx and 0x5xxx ids are not EXIF.
+    /// </summary>
+    private static ExifData? ExifOf(Image image, bool tiff = false)
+    {
+        ExifData? exif = null;
+        foreach (PropertyItem item in image.Properties)
+        {
+            int id = item.Id;
+            if (id is < 0 or > ushort.MaxValue || IsStorageTag(id) || item.Value is not { Length: > 0 } value)
+            {
+                continue;
+            }
+
+            ExifType type = (ExifType)item.Type;
+            int size = item.Type switch { 1 or 2 or 6 or 7 => 1, 3 or 8 => 2, 4 or 9 or 11 => 4, 5 or 10 or 12 => 8, _ => 0 };
+            if (size == 0 || value.Length % size != 0)
+            {
+                continue;
+            }
+
+            // GDI+ writes a TIFF's items into its first IFD, the only one it lists when reading the file back.
+            ExifIfd ifd = id < 0x20 ? ExifIfd.Gps : !tiff && IsExifTag(id) ? ExifIfd.Exif : ExifIfd.Primary;
+            (exif ??= new ExifData()).Set(new ExifKey((ushort)id, ifd), type, value);
+        }
+
+        return exif;
+    }
+
+    private static bool IsStorageTag(int id) => id is (>= 0x00FE and <= 0x0103) or 0x0106 or 0x010A or 0x0111 or (>= 0x0115 and <= 0x0117)
+        or 0x011A or 0x011B or 0x011C or 0x0128 or 0x013D or 0x0140 or (>= 0x0142 and <= 0x0145) or 0x014A or 0x0152 or 0x0153 or 0x015B
+        or (>= 0x0200 and <= 0x0209) or 0x02BC or (>= 0x0301 and <= 0x0320) or (>= 0x5000 and <= 0x5FFF) or 0x83BB or 0x8649 or 0x8769
+        or 0x8773 or 0x8825 or 0xA005;
+
+    private static bool IsExifTag(int id) => id is 0x829A or 0x829D or 0x8822 or 0x8824 or (>= 0x8827 and <= 0x8835)
+        or (>= 0x9000 and <= 0x929F) or (>= 0xA000 and <= 0xA4FF);
+
     /// <summary>The order T.81 stores the 64 coefficients of a table in (zigzag), as natural row-major positions.</summary>
     private static ReadOnlySpan<byte> ZigZag =>
     [

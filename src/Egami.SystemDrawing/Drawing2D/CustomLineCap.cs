@@ -68,13 +68,16 @@ public class CustomLineCap : MarshalByRefObject, ICloneable, IDisposable
         set => field = value is LineCap.Flat or LineCap.Square or LineCap.Round or LineCap.Triangle ? value : throw GdiErrors.InvalidParameter();
     }
 
-    /// <summary>Gets or sets how far the line stops short of its end, in pen widths.</summary>
+    /// <summary>
+    /// Gets or sets how far a line stops short of its end under a stroke path cap, in pen widths; as in GDI+, an
+    /// <see cref="AdjustableArrowCap"/> ignores it.
+    /// </summary>
     public float BaseInset { get; set; }
 
     /// <summary>Gets or sets how a stroke path's corners join.</summary>
     public LineJoin StrokeJoin { get; set; }
 
-    /// <summary>Gets or sets how much the pen width scales the cap; 1 by default.</summary>
+    /// <summary>Gets or sets how much the cap is scaled on top of the pen width; 1 by default.</summary>
     public float WidthScale { get; set; } = 1;
 
     /// <summary>Sets the caps of a stroke path's ends.</summary>
@@ -120,11 +123,44 @@ public class CustomLineCap : MarshalByRefObject, ICloneable, IDisposable
         {
             // A stroke path is outlined one unit (one pen width) wide.
             Path outline = _stroke.ToPath();
-            shape = new Stroke(1) { Join = StrokeJoin switch { LineJoin.Bevel => Egami.Drawing.LineJoin.Bevel, LineJoin.Round => Egami.Drawing.LineJoin.Round, _ => Egami.Drawing.LineJoin.Miter } }.ToPath(outline);
+            Stroke stroke = new(1) { Join = StrokeJoin switch { LineJoin.Bevel => Egami.Drawing.LineJoin.Bevel, LineJoin.Round => Egami.Drawing.LineJoin.Round, _ => Egami.Drawing.LineJoin.Miter } };
+            shape = Stroked(stroke, outline, _startCap, _endCap);
         }
 
         return new GdiPlusCustomCap { Shape = shape, BaseInset = BaseInset, DrawShape = true, WidthScale = WidthScale };
     }
+
+    // The stroke path's outline with the cap chosen for each of its ends. Egami's stroke has one cap for both, so where the two
+    // differ each is outlined and the halves of each end taken from its own.
+    private static Path Stroked(Stroke stroke, Path path, LineCap start, LineCap end)
+    {
+        Path first = (stroke with { Cap = Cap(start) }).ToPath(path);
+        return start == end ? first : Path.Combine([(stroke with { Cap = Egami.Drawing.LineCap.Butt }).ToPath(path), .. Ends(stroke.Width, path, start, end)], PathOp.Union);
+    }
+
+    private static IEnumerable<Path> Ends(float width, Path path, LineCap start, LineCap end)
+    {
+        foreach (ContourMeasure contour in new PathMeasure(path).Contours)
+        {
+            if (contour.IsClosed || contour.Length <= 0)
+            {
+                continue;
+            }
+
+            float stub = Math.Min(contour.Length, width / 100);
+            foreach ((LineCap cap, float from, float to) in new[] { (start, 0f, stub), (end, contour.Length - stub, contour.Length) })
+            {
+                yield return new Stroke(width) { Cap = Cap(cap) }.ToPath(contour.GetSegment(from, to));
+            }
+        }
+    }
+
+    private static Egami.Drawing.LineCap Cap(LineCap cap) => cap switch
+    {
+        LineCap.Square => Egami.Drawing.LineCap.Square,
+        LineCap.Round => Egami.Drawing.LineCap.Round,
+        _ => Egami.Drawing.LineCap.Butt,
+    };
 
     /// <summary>A copy of this cap's kind.</summary>
     private protected virtual CustomLineCap CloneCore()
@@ -172,8 +208,9 @@ public sealed class AdjustableArrowCap : CustomLineCap
     /// <summary>Gets or sets the width, across the line, in pen widths.</summary>
     public float Width { get; set; }
 
+    // The width scale sizes the whole arrow. GDI+ ignores the base inset of an arrow.
     internal override GdiPlusCustomCap Geometry() =>
-        new() { Arrow = true, Width = Width, Height = Height, MiddleInset = MiddleInset, Filled = Filled, BaseInset = BaseInset, WidthScale = WidthScale };
+        new() { Arrow = true, Width = Width * WidthScale, Height = Height * WidthScale, MiddleInset = MiddleInset * WidthScale, Filled = Filled, WidthScale = WidthScale };
 
     private protected override CustomLineCap CloneCore() =>
         new AdjustableArrowCap(Width, Height, Filled) { MiddleInset = MiddleInset, BaseCap = BaseCap, BaseInset = BaseInset, StrokeJoin = StrokeJoin, WidthScale = WidthScale };

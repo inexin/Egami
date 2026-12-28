@@ -258,8 +258,13 @@ public sealed class Region : MarshalByRefObject, IDisposable
             return Shape is null && region.Shape is null;
         }
 
-        List<RectangleF> a = Scans(Matrix3x2.Identity), b = region.Scans(Matrix3x2.Identity);
-        return a.SequenceEqual(b);
+        if (PixelScans.Rectangles(Shape) is List<RectangleF> a && PixelScans.Rectangles(region.Shape) is List<RectangleF> b)
+        {
+            return a.SequenceEqual(b);
+        }
+
+        // Too many slanted rows to scan: the same only when the outlines are.
+        return Shape.FillRule == region.Shape.FillRule && Shape.Verbs.SequenceEqual(region.Shape.Verbs) && Shape.Points.SequenceEqual(region.Shape.Points);
     }
 
     /// <summary>Gets whether a point is in the region.</summary>
@@ -278,13 +283,13 @@ public sealed class Region : MarshalByRefObject, IDisposable
     /// <param name="y">The vertical coordinate.</param>
     /// <param name="g">A graphics, or null.</param>
     /// <returns><see langword="true"/> when inside.</returns>
-    public bool IsVisible(float x, float y, Graphics? g) => Contains(x, y);
+    public bool IsVisible(float x, float y, Graphics? g) => Contains(x, y, g);
 
     /// <summary>Gets whether a point is in the region.</summary>
     /// <param name="point">The point.</param>
     /// <param name="g">A graphics, or null.</param>
     /// <returns><see langword="true"/> when inside.</returns>
-    public bool IsVisible(PointF point, Graphics? g) => Contains(point.X, point.Y);
+    public bool IsVisible(PointF point, Graphics? g) => Contains(point.X, point.Y, g);
 
     /// <summary>Gets whether any of a rectangle is in the region.</summary>
     /// <param name="x">The left edge.</param>
@@ -319,7 +324,7 @@ public sealed class Region : MarshalByRefObject, IDisposable
     /// <param name="y">The vertical coordinate.</param>
     /// <param name="g">A graphics, or null.</param>
     /// <returns><see langword="true"/> when inside.</returns>
-    public bool IsVisible(int x, int y, Graphics? g) => Contains(x, y);
+    public bool IsVisible(int x, int y, Graphics? g) => Contains(x, y, g);
 
     /// <summary>Gets whether a point is in the region.</summary>
     /// <param name="point">The point.</param>
@@ -330,7 +335,7 @@ public sealed class Region : MarshalByRefObject, IDisposable
     /// <param name="point">The point.</param>
     /// <param name="g">A graphics, or null.</param>
     /// <returns><see langword="true"/> when inside.</returns>
-    public bool IsVisible(Point point, Graphics? g) => Contains(point.X, point.Y);
+    public bool IsVisible(Point point, Graphics? g) => Contains(point.X, point.Y, g);
 
     /// <summary>Gets whether any of a rectangle is in the region.</summary>
     /// <param name="x">The left edge.</param>
@@ -406,7 +411,24 @@ public sealed class Region : MarshalByRefObject, IDisposable
         return region.Shape;
     }
 
-    private bool Contains(float x, float y) => Shape is null || Shape.WithFillRule(Shape.FillRule).Contains(new Vector2(x, y));
+    // As GDI+: the pixel the point rounds to, on the device of the graphics when one is given.
+    private bool Contains(float x, float y, Graphics? g = null)
+    {
+        if (Shape is null)
+        {
+            return true;
+        }
+
+        Vector2 point = new(x, y);
+        Path shape = Shape;
+        if (g is not null && g.ImageTransform is { IsIdentity: false } transform)
+        {
+            point = Vector2.Transform(point, transform);
+            shape = shape.Transform(transform);
+        }
+
+        return PixelScans.Contains(shape, (int)MathF.Floor(point.X + 0.5f), (int)MathF.Floor(point.Y + 0.5f));
+    }
 
     private bool Overlaps(RectangleF rect)
     {

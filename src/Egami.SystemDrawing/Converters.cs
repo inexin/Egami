@@ -40,7 +40,7 @@ namespace Egami.SystemDrawing
                 if (value is Image image)
                 {
                     using MemoryStream stream = new();
-                    ImageFormat format = image.RawFormat.Guid == ImageFormat.MemoryBmp.Guid || image is Metafile ? ImageFormat.Png : image.RawFormat;
+                    ImageFormat format = image is Metafile || ImageCodecInfo.EncoderFor(image.RawFormat.Guid) is null ? ImageFormat.Png : image.RawFormat;
                     image.Save(stream, format);
                     return stream.ToArray();
                 }

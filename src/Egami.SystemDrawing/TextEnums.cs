@@ -68,7 +68,10 @@ public enum StringFormatFlags
     /// <summary>Right to left.</summary>
     DirectionRightToLeft = 1,
 
-    /// <summary>Vertical lines, top to bottom; Egami lays the text out horizontally and turns it.</summary>
+    /// <summary>
+    /// Vertical lines, top to bottom; Egami lays the text out horizontally and turns it. The lines follow one another left to
+    /// right, and right to left with <see cref="DirectionRightToLeft"/>, as in GDI+.
+    /// </summary>
     DirectionVertical = 2,
 
     /// <summary>Glyphs may reach past the layout rectangle.</summary>

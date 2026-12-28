@@ -134,6 +134,54 @@ public sealed class PrintingTests : IDisposable
         Assert.Equal([1, 0, 0, 1, 100, 100], seen.Value.Transform);
     }
 
+    [Theory]
+    [InlineData(false, 300, 600, 850 * 3 - 60, 1100 * 6 - 360)]
+    [InlineData(true, 300, 600, 1100 * 3 - 180, 850 * 6 - 120)]
+    public void EachAxisOfATurnedPageKeepsItsResolutionAndMargin(bool landscape, int dpiX, int dpiY, int width, int height)
+    {
+        SystemDrawingOptions.Printers.Add("Margins", _writer.Open, new PrinterCapabilities { HardMarginX = 10, HardMarginY = 30 });
+        using PrintDocument document = new();
+        document.PrinterSettings.PrinterName = "Margins";
+        document.DefaultPageSettings.Landscape = landscape;
+        document.DefaultPageSettings.PrinterResolution = new PrinterResolution { Kind = PrinterResolutionKind.Custom, X = dpiX, Y = dpiY };
+        RectangleF clip = default;
+        document.PrintPage += (_, e) =>
+        {
+            e.Graphics!.PageUnit = GraphicsUnit.Pixel;
+            clip = e.Graphics.VisibleClipBounds;
+        };
+
+        document.Print();
+
+        Assert.Equal(new SizeF(width, height), clip.Size);
+    }
+
+    [Fact]
+    public void AssignedPageSettingsSurviveNewPrinterSettings()
+    {
+        using PrintDocument document = new();
+        PageSettings page = new() { Landscape = true };
+        document.DefaultPageSettings = page;
+        document.PrinterSettings = new PrinterSettings { PrinterName = PrinterRegistry.PdfPrinterName };
+        Assert.Same(page, document.DefaultPageSettings);
+    }
+
+    [Fact]
+    public void TheNamedPrinterKeepsAFileOfItsOwnType()
+    {
+        using CountingWriter other = new();
+        SystemDrawingOptions.Printers.Add("Second PDF", other.Open, extensions: ".pdf");
+        using PrintDocument document = new();
+        document.PrinterSettings.PrinterName = "Second PDF";
+        document.PrinterSettings.PrintToFile = true;
+        document.PrinterSettings.PrintFileName = "out.pdf";
+        document.PrintPage += (_, _) => { };
+
+        document.Print();
+
+        Assert.Equal((1, 0), (other.Opened, _writer.Opened));
+    }
+
     [Fact]
     public void AnUnknownPrinterThrowsWithAHint()
     {

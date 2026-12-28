@@ -45,6 +45,9 @@ internal sealed unsafe class Frame
 
     public IntPtr Scan0 { get; }
 
+    /// <summary>Gets whether a raster can view the pixels: rows stored top-down, within the reach of one span.</summary>
+    public bool CanWrap => Stride > 0 && (long)Stride * Height <= int.MaxValue;
+
     /// <summary>Gets or sets the palette as 32-bit ARGB values.</summary>
     public uint[] Palette { get; set; } = [];
 

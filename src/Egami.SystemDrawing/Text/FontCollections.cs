@@ -124,7 +124,11 @@ public sealed class PrivateFontCollection : FontCollection
         Marshal.Copy(memory, data, 0, length);
         try
         {
-            Fonts.Add(EgamiFonts.Typeface.FromMemory(data));
+            // Every face of a collection file (.ttc), as GDI+ adds them.
+            foreach (EgamiFonts.Typeface face in EgamiFonts.FontLoader.LoadAll(data))
+            {
+                Fonts.Add(face);
+            }
         }
         catch (Exception e) when (e is EgamiException or InvalidDataException or NotSupportedException or EndOfStreamException or ArgumentException)
         {

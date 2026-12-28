@@ -25,7 +25,7 @@ internal static class Surface
     {
         // Premultiplied ARGB draws in place, and so does 32-bit ARGB, through Egami's blending of straight alpha: far faster than a
         // premultiplied copy, and within a level of GDI+'s rounding where colors blend. Copies keep GDI+'s exact rounding.
-        if (frame.Stride > 0 && (frame.Format == PixelFormat.Format32bppPArgb || (frame.Format == PixelFormat.Format32bppArgb && !copies)))
+        if (frame.CanWrap && (frame.Format == PixelFormat.Format32bppPArgb || (frame.Format == PixelFormat.Format32bppArgb && !copies)))
         {
             if (cache is null || !ReferenceEquals(cache.Frame, frame) || !ReferenceEquals(cache.Options, options))
             {
@@ -77,20 +77,63 @@ internal static class Surface
             }
         }
 
+        // Where reading a pixel and writing it again is not exact, only the pixels the call changed are written back.
+        uint[]? before = frame.Format is PixelFormat.Format24bppRgb or PixelFormat.Format32bppRgb or PixelFormat.Format16bppRgb565 or PixelFormat.Format16bppRgb555
+            ? null
+            : ArrayPool<uint>.Shared.Rent(shadow.Width * shadow.Height);
+        if (before is not null)
+        {
+            for (int y = 0; y < shadow.Height; y++)
+            {
+                MemoryMarshal.Cast<PremulBgra8, uint>(shadow.Row(y)).CopyTo(before.AsSpan(y * shadow.Width));
+            }
+        }
+
         using (RasterCanvas<PremulBgra8> canvas = new(shadow, options))
         {
             canvas.Translate(-x0, -y0);
             draw(canvas);
         }
 
-        for (int y = y0; y < y1; y++)
+        if (before is null)
         {
-            Span<byte> row = frame.Row(y);
-            ReadOnlySpan<uint> source = MemoryMarshal.Cast<PremulBgra8, uint>(shadow.Row(y - y0));
-            for (int x = x0; x < x1; x++)
+            WriteBack(frame, shadow, x0, y0, alpha);
+        }
+        else
+        {
+            WriteChanges(frame, shadow, before, x0, y0, alpha);
+            ArrayPool<uint>.Shared.Return(before);
+        }
+    }
+
+    private static void WriteBack(Frame frame, Raster<PremulBgra8> shadow, int x0, int y0, bool alpha)
+    {
+        for (int y = 0; y < shadow.Height; y++)
+        {
+            Span<byte> row = frame.Row(y0 + y);
+            ReadOnlySpan<uint> source = MemoryMarshal.Cast<PremulBgra8, uint>(shadow.Row(y));
+            for (int x = 0; x < source.Length; x++)
             {
-                uint v = source[x - x0];
-                GdiPixels.Write(frame.Format, row, x, alpha ? Unpremultiply(v) : v | 0xFF000000);
+                uint v = source[x];
+                GdiPixels.Write(frame.Format, row, x0 + x, alpha ? Unpremultiply(v) : v | 0xFF000000);
+            }
+        }
+    }
+
+    private static void WriteChanges(Frame frame, Raster<PremulBgra8> shadow, uint[] before, int x0, int y0, bool alpha)
+    {
+        for (int y = 0; y < shadow.Height; y++)
+        {
+            Span<byte> row = frame.Row(y0 + y);
+            ReadOnlySpan<uint> source = MemoryMarshal.Cast<PremulBgra8, uint>(shadow.Row(y));
+            ReadOnlySpan<uint> old = before.AsSpan(y * shadow.Width, source.Length);
+            for (int x = 0; x < source.Length; x++)
+            {
+                uint v = source[x];
+                if (v != old[x])
+                {
+                    GdiPixels.Write(frame.Format, row, x0 + x, alpha ? Unpremultiply(v) : v | 0xFF000000);
+                }
             }
         }
     }
@@ -132,6 +175,18 @@ internal static class Surface
             }
         }
 
+        // A 16-bit channel keeps more than the 8-bit copy holds, so there only the pixels the call changed are written back.
+        Rgb8[]? before = frame.Format is PixelFormat.Format48bppRgb or PixelFormat.Format64bppArgb or PixelFormat.Format64bppPArgb
+            ? ArrayPool<Rgb8>.Shared.Rent(shadow.Width * shadow.Height)
+            : null;
+        if (before is not null)
+        {
+            for (int y = 0; y < shadow.Height; y++)
+            {
+                shadow.Row(y).CopyTo(before.AsSpan(y * shadow.Width));
+            }
+        }
+
         using (RasterCanvas<Rgb8> canvas = new(shadow, options))
         {
             canvas.Translate(-x0, -y0);
@@ -142,11 +197,31 @@ internal static class Surface
         {
             Span<byte> row = frame.Row(y);
             ReadOnlySpan<Rgb8> source = shadow.Row(y - y0);
+            if (before is null)
+            {
+                for (int x = x0; x < x1; x++)
+                {
+                    Rgb8 c = source[x - x0];
+                    GdiPixels.Write(frame.Format, row, x, 0xFF000000u | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B);
+                }
+
+                continue;
+            }
+
+            ReadOnlySpan<Rgb8> old = before.AsSpan((y - y0) * shadow.Width, shadow.Width);
             for (int x = x0; x < x1; x++)
             {
                 Rgb8 c = source[x - x0];
-                GdiPixels.Write(frame.Format, row, x, 0xFF000000u | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B);
+                if (c != old[x - x0])
+                {
+                    GdiPixels.Write(frame.Format, row, x, 0xFF000000u | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B);
+                }
             }
+        }
+
+        if (before is not null)
+        {
+            ArrayPool<Rgb8>.Shared.Return(before);
         }
 
         return true;

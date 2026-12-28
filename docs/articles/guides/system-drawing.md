@@ -92,7 +92,8 @@ as `Format48bppRgb`, icons and animated GIFs as `Format32bppArgb`. The resolutio
 `Save` writes BMP, PNG, GIF, TIFF and JPEG, the encoders `ImageCodecInfo.GetImageEncoders` lists with GDI+'s class ids, MIME
 types and `ImageCodecFlags`. An `EncoderParameters` holds `EncoderParameter` settings, by `Encoder`: `Encoder.Quality` sets
 JPEG quality (75 by default), `Encoder.Compression` with an `EncoderValue` sets TIFF compression (LZW by default),
-`Encoder.ColorDepth` writes 1, 4 or 8-bit TIFF, and `Encoder.SaveFlag` with `SaveAdd` writes a multipage TIFF.
+`Encoder.ColorDepth` writes 1, 4 or 8-bit TIFF, and `Encoder.SaveFlag` with `SaveAdd` writes a multipage TIFF; the color depth
+of the first save holds for the pages added after it, and with CCITT compression a page that has colors is written with LZW.
 `EncoderParameterValueType` says what type a setting's values have. `GetEncoderParameterList` lists what each encoder takes,
 as GDI+ lists it.
 
@@ -109,6 +110,9 @@ A multipage TIFF counts its pages in `FrameDimension.Page` and an animated GIF i
 JPEG's quantization tables (0x5090 and 0x5091), a PNG's gamma and pixel size, and a GIF's frame delays, loop count, global
 palette, background and transparent index and comment, each with its tag id, type and little-endian bytes. TIFF tags can share
 bytes of the file, so the values of a TIFF's tags together are limited to the file's size plus 16 MB; a tag past that is left out.
+
+Saving as JPEG or TIFF writes the EXIF tags the image holds, as GDI+ does, orientation and any camera and GPS data among them;
+a TIFF gets them in its first directory. To leave one out of the new file, take it off with `RemovePropertyItem` first.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#frames)]
 
@@ -134,7 +138,8 @@ GDI+'s defaults are kept: shapes are aliased (`SmoothingMode.None`), pixel cente
 bilinearly, and drawing blends (`CompositingMode.SourceOver`; `SourceCopy` replaces). `CompositingQuality` and `QualityMode`
 values are kept but blend the same way. Settings read back as GDI+ stores them:
 `SmoothingMode.HighQuality` reads as `AntiAlias`, `HighSpeed` and `Default` as `None`, `InterpolationMode.Low` as `Bilinear` and
-`High` as `HighQualityBicubic`. `PageUnit` and `PageScale` scale page coordinates at the bitmap's resolution; with
+`High` as `HighQualityBicubic`. `PageUnit` and `PageScale` scale page coordinates at the bitmap's resolution, each axis at its
+own; with
 `GraphicsUnit.Display`, the default, GDI+ ignores the page scale and so does the package.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#graphics)]
@@ -215,7 +220,8 @@ positions are thinned evenly.
 ### Images
 
 `DrawImage(image, x, y)` and `DrawImageUnscaled` draw an image at its physical size: its pixels at its resolution, in page
-units at the bitmap's resolution. The other overloads stretch an image or part of it into a rectangle or a parallelogram, with
+units at the bitmap's resolution. `DrawImage` with an `Effect` does not: as in GDI+, the image, or the part of it, is as many
+page units wide and high as it measures in its pixels or source unit. The other overloads stretch an image or part of it into a rectangle or a parallelogram, with
 the source in any `GraphicsUnit`. As in GDI+, the edges fade where sampling reaches past the image, unless `ImageAttributes`
 sets a wrap mode; `ImageAttributes` also applies color matrices (with a `ColorMatrixFlag` for grays), gamma, thresholds, color
 keys, `ColorMap` remap tables (by `ColorMapType`) and `ColorChannelFlag` output channels, each for every `ColorAdjustType` or
@@ -251,7 +257,8 @@ measures the glyphs alone. In a rectangle, lines break after spaces and hyphens 
 line that fits takes the rest of its paragraph, cut by `StringTrimming` (at a character or word, with an ellipsis, or keeping a
 path's start and end); of the `StringFormatFlags`, `LineLimit` draws only whole lines, `NoClip` draws past the rectangle,
 `NoWrap` keeps one line per line break and `MeasureTrailingSpaces` counts trailing spaces. `Alignment` and `LineAlignment`
-place the lines, `DirectionVertical` turns them a quarter clockwise, tab stops default to every four ems, and `HotkeyPrefix` hides ampersands and underlines the marked letters. `MeasureCharacterRanges`
+place the lines, `DirectionVertical` turns them a quarter clockwise (the lines then follow one another left to right, and right
+to left with `DirectionRightToLeft`), tab stops default to every four ems, and `HotkeyPrefix` hides ampersands and underlines the marked letters. `MeasureCharacterRanges`
 returns whole-pixel regions placed by the glyphs' hinted advances at the device size, as GDI+ places them.
 `TextRenderingHint.SingleBitPerPixel` and `SingleBitPerPixelGridFit` draw aliased text, and `AntiAlias` and `AntiAliasGridFit`
 grayscale text. `ClearTypeGridFit` and `SystemDefault` (ClearType, as on a Windows desktop) draw a solid brush's text with
@@ -335,8 +342,8 @@ order and exceptions, measured against System.Drawing with Windows' PDF printer.
 
 There are no real printers. A printer is a name your app gives a page writer (an Egami.Drawing `PageWriter`, such as a PDF
 writer) at startup, in `SystemDrawingOptions.Printers`. `AddPdf` names one "Microsoft Print to PDF", with that printer's paper
-sizes, so code that prints to it works unchanged, and so does printing to a file whose name ends in `.pdf` (`PrintToFile` picks
-the writer by the file's extension). `Add` names any other, with its `PrinterCapabilities` and file extensions, and `Default`
+sizes, so code that prints to it works unchanged, and so does printing to a file whose name ends in `.pdf` (`PrintToFile` keeps
+the named printer when it writes that extension, and else picks the writer by it). `Add` names any other, with its `PrinterCapabilities` and file extensions, and `Default`
 names the printer code gets when it names none. Until the app sets one, printing to the default printer throws
 `InvalidPrinterException`, and so does naming a printer that is not there; the message says how to add one. No file is written
 that the app did not ask for.
@@ -376,7 +383,8 @@ gives a `Bitmap` at that resolution instead, which skips the metafile. `UseAntiA
 
 System.Drawing has no printer that writes images; Egami has one. `AddImagePrinter` adds it under `PrinterRegistry.ImagePrinterName`
 ("Egami Image Printer") or a name of the app's, and for files ending in .png, .jpg, .jpeg, .bmp, .tif, .tiff and .emf, so
-printing to such a file (`PrintToFile` with `PrintFileName`) writes that format, whatever printer the code names. Each page is
+printing to such a file (`PrintToFile` with `PrintFileName`) writes that format, whatever printer the code names, unless that
+printer writes the extension itself. Each page is
 an `ImagePageWriter` page: a PNG, JPEG, BMP or EMF per page, or one multi-page TIFF (Deflate, or CCITT Group 4 in black and
 white). A one-page print is the file itself; with more pages each per-page file is numbered (`invoice-1.png`,
 `invoice-2.png`). Printed to the printer rather than to a file, the pages go to a file named after the document, in
@@ -426,8 +434,10 @@ serializers, `ToolboxBitmapAttribute`, `BitmapSuffixInSameAssemblyAttribute`, `B
 `Bitmap.AsRaster` gives the bitmap's pixels as an Egami raster: a view of the same memory, no copy, for 32-bit ARGB and
 premultiplied ARGB, 24-bit RGB and the 16-bit formats, and an 8-bit RGBA copy for the others. `Bitmap.FromRaster` copies a raster
 into a bitmap of the matching format. `Graphics.Canvas` is an Egami canvas over a 32-bit bitmap, set to the graphics' transform
-and clip, so code can move to Egami's API one call at a time. [Migrating from System.Drawing to Egami](system-drawing-migration.md)
-walks through the move step by step.
+and clip, so code can move to Egami's API one call at a time. A bitmap over your own memory with bottom-up rows (a negative
+stride), or whose stride times height is over 2 GB, has no view: `AsRaster` gives a copy, so writes to it do not show in the
+bitmap, and `Graphics.Canvas` throws `InvalidOperationException`.
+[Migrating from System.Drawing to Egami](system-drawing-migration.md) walks through the move step by step.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#escape-hatches)]
 

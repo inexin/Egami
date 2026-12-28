@@ -88,13 +88,15 @@ internal sealed class PageTarget(Canvas canvas, SizeF size, float dpiX, float dp
 /// <summary>A page's geometry on its printer: resolution, paper in device pixels, hard margins and orientation.</summary>
 internal sealed class PageGeometry
 {
-    private PageGeometry(float dpiX, float dpiY, int portraitWidth, int portraitHeight, float hardX, float hardY, bool landscape, Rectangle bounds, float paperWidth, float paperHeight, bool antialias)
+    private PageGeometry(float dpiX, float dpiY, int portraitWidth, int portraitHeight, int deviceWidth, int deviceHeight, float hardX, float hardY, bool landscape, Rectangle bounds, float paperWidth, float paperHeight, bool antialias)
     {
         Antialias = antialias;
         DpiX = dpiX;
         DpiY = dpiY;
         PortraitWidth = portraitWidth;
         PortraitHeight = portraitHeight;
+        DeviceWidth = deviceWidth;
+        DeviceHeight = deviceHeight;
         HardX = hardX;
         HardY = hardY;
         Landscape = landscape;
@@ -115,10 +117,10 @@ internal sealed class PageGeometry
     /// <summary>Gets the printable height in device pixels, the paper standing in portrait.</summary>
     public int PortraitHeight { get; }
 
-    /// <summary>Gets the left hard margin, in hundredths of an inch.</summary>
+    /// <summary>Gets the left hard margin of the paper in portrait, in hundredths of an inch.</summary>
     public float HardX { get; }
 
-    /// <summary>Gets the top hard margin, in hundredths of an inch.</summary>
+    /// <summary>Gets the top hard margin of the paper in portrait, in hundredths of an inch.</summary>
     public float HardY { get; }
 
     /// <summary>Gets a value indicating whether the page is landscape.</summary>
@@ -137,10 +139,16 @@ internal sealed class PageGeometry
     public float PaperHeightInches { get; }
 
     /// <summary>Gets the printable width in device pixels, as the page is drawn.</summary>
-    public int DeviceWidth => Landscape ? PortraitHeight : PortraitWidth;
+    public int DeviceWidth { get; }
 
     /// <summary>Gets the printable height in device pixels, as the page is drawn.</summary>
-    public int DeviceHeight => Landscape ? PortraitWidth : PortraitHeight;
+    public int DeviceHeight { get; }
+
+    /// <summary>Gets the left hard margin of the page as drawn: turned for landscape, the paper's top one.</summary>
+    public float OffsetX => Landscape ? HardY : HardX;
+
+    /// <summary>Gets the top hard margin of the page as drawn: turned for landscape, the paper's left one.</summary>
+    public float OffsetY => Landscape ? HardX : HardY;
 
     /// <summary>The geometry of a page: its paper, orientation and resolution on its printer.</summary>
     /// <param name="settings">The page.</param>
@@ -156,11 +164,13 @@ internal sealed class PageGeometry
         float hardX = caps.HardMarginX, hardY = caps.HardMarginY;
 
         // GDI sizes a page in whole device pixels from the paper's own size, which for metric paper the hundredths only round.
-        int width = Math.Max(1, (int)Math.Round((paper.WidthInches * dpiX) - (2 * hardX * dpiX / 100), MidpointRounding.AwayFromZero));
-        int height = Math.Max(1, (int)Math.Round((paper.HeightInches * dpiY) - (2 * hardY * dpiY / 100), MidpointRounding.AwayFromZero));
+        static int Pixels(double inches, float hard, float dpi) => Math.Max(1, (int)Math.Round((inches * dpi) - (2 * hard * dpi / 100), MidpointRounding.AwayFromZero));
+        int width = Pixels(paper.WidthInches, hardX, dpiX), height = Pixels(paper.HeightInches, hardY, dpiY);
         bool landscape = settings.Landscape;
         Rectangle bounds = landscape ? new Rectangle(0, 0, paper.Height, paper.Width) : new Rectangle(0, 0, paper.Width, paper.Height);
         float pw = (float)paper.WidthInches, ph = (float)paper.HeightInches;
-        return new PageGeometry(dpiX, dpiY, width, height, hardX, hardY, landscape, bounds, landscape ? ph : pw, landscape ? pw : ph, caps.Antialias);
+        // Turned, the paper's height runs across at the horizontal resolution, and its margins turn with it.
+        int across = landscape ? Pixels(paper.HeightInches, hardY, dpiX) : width, down = landscape ? Pixels(paper.WidthInches, hardX, dpiY) : height;
+        return new PageGeometry(dpiX, dpiY, width, height, across, down, hardX, hardY, landscape, bounds, landscape ? ph : pw, landscape ? pw : ph, caps.Antialias);
     }
 }

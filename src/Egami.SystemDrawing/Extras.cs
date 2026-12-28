@@ -124,8 +124,7 @@ public sealed class BufferedGraphics : IDisposable
         GraphicsState saved = target.Save();
         try
         {
-            target.ResetTransform();
-            target.PageUnit = GraphicsUnit.Pixel;
+            target.DrawInDevicePixels();
             target.CompositingMode = Drawing2D.CompositingMode.SourceCopy;
             target.InterpolationMode = Drawing2D.InterpolationMode.NearestNeighbor;
             target.PixelOffsetMode = Drawing2D.PixelOffsetMode.Half;
