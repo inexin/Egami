@@ -1,10 +1,11 @@
 name: Claude review
 
-# Claude reviews each pull request when it is opened, updated, reopened or marked ready, and posts its findings as inline
-# comments. It reads CLAUDE.md, which includes AGENTS.md, so it checks the clean-room and managed-only rules too. Each push
-# reviews the pull request again: Claude resolves its own threads that the new code fixes and doesn't repeat open ones.
-# Findings are advice: the job never fails a pull request. Pull requests from forks and from Dependabot are skipped, because
-# GitHub withholds the secret there (Dependabot runs see only the separate Dependabot secrets).
+# Claude reviews each pull request when it is opened, updated, reopened or marked ready, and posts the bugs it finds as inline
+# comments and a summary. The instructions are in .github/claude-review: a lead splits the change into parts, readers read
+# every changed line, a checker tries to disprove each bug, and only what is left is posted. After a push, only the lines that
+# are new since the last finished review are read, and Claude resolves its own threads that the new code fixes.
+# Bugs are advice and don't fail the job, but a review that did not read everything does. Pull requests from forks and from
+# Dependabot are skipped, because GitHub withholds the secret there (Dependabot runs see only the separate Dependabot secrets).
 on:
   pull_request:
     types: [opened, synchronize, ready_for_review, reopened]
@@ -23,89 +24,63 @@ jobs:
       github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
       pull-requests: read
       issues: read
       id-token: write
     steps:
+      # GitHub's merge commit and its two parents: the target branch and the pull request.
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 1
-      # Claude Code refuses allow rules for commands with quotes, braces and $ in them, so the thread queries live in this
-      # small command, which takes plain arguments and is written here from the workflow, not from the pull request.
-      - name: Add the review-threads command
+          fetch-depth: 2
+      # The instructions and the pr-review command come from the target branch, not from the pull request under review. A pull
+      # request that changes this workflow can't be reviewed: the action refuses to run then.
+      - name: Get the review's instructions
+        id: setup
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          mkdir -p "$RUNNER_TEMP/bin"
-          cat > "$RUNNER_TEMP/bin/review-threads" <<'EOF'
-          #!/usr/bin/env bash
-          # review-threads list          prints Claude's unresolved review threads on this pull request, one JSON object each
-          # review-threads resolve ID    resolves one of them
-          set -euo pipefail
-          owner=${GITHUB_REPOSITORY%/*}
-          repo=${GITHUB_REPOSITORY#*/}
-          pr=PR_NUMBER
-          threads() {
-            gh api graphql \
-              -f query='query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$pr){reviewThreads(first:100){nodes{id isResolved comments(first:1){nodes{author{login} path line body}}}}}}}' \
-              -f owner="$owner" -f repo="$repo" -F pr="$pr" \
-              --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select((.isResolved | not) and .comments.nodes[0].author.login == "claude") | {id, path: .comments.nodes[0].path, line: .comments.nodes[0].line, body: .comments.nodes[0].body}'
-          }
-          case "${1:-}" in
-            list) threads ;;
-            resolve)
-              id=${2:?usage: review-threads resolve THREAD_ID}
-              if ! threads | jq -e --arg id "$id" 'select(.id == $id)' > /dev/null; then
-                echo "$id is not an unresolved Claude thread on this pull request" >&2
-                exit 1
-              fi
-              gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -f id="$id" \
-                --jq '"resolved: \(.data.resolveReviewThread.thread.isResolved)"' ;;
-            *) echo "usage: review-threads list | review-threads resolve THREAD_ID" >&2; exit 2 ;;
-          esac
-          EOF
-          sed -i "s/^pr=PR_NUMBER$/pr=$PR_NUMBER/" "$RUNNER_TEMP/bin/review-threads"
-          chmod +x "$RUNNER_TEMP/bin/review-threads"
+          if ! git diff --quiet HEAD^1 HEAD -- .github/workflows/claude-review.yml; then
+            echo "::warning::This pull request changes the Claude review's workflow, so Claude does not review it."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/review/state" "$RUNNER_TEMP/bin" ~/.claude/agents
+          git archive HEAD^1 .github/claude-review | tar -x -C "$RUNNER_TEMP/review" --strip-components=2
+          cp "$RUNNER_TEMP/review/agents/"*.md ~/.claude/agents/
+          install -m 755 "$RUNNER_TEMP/review/pr-review" "$RUNNER_TEMP/bin/pr-review"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          {
+            echo "PR_NUMBER=$PR_NUMBER"
+            echo "PR_REVIEW_DIR=$RUNNER_TEMP/review/state"
+          } >> "$GITHUB_ENV"
+          {
+            echo "prompt<<END_OF_PROMPT"
+            echo "Review pull request $PR_NUMBER of $GITHUB_REPOSITORY."
+            echo
+            cat "$RUNNER_TEMP/review/lead.md"
+            echo "END_OF_PROMPT"
+          } >> "$GITHUB_OUTPUT"
       - uses: anthropics/claude-code-action@v1
+        id: claude
+        if: steps.setup.outputs.prompt != ''
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          plugin_marketplaces: https://github.com/anthropics/claude-code.git
-          plugins: code-review@claude-code-plugins
-          # The Claude Code report in the job summary shows what Claude ran, including any command it was refused.
-          display_report: true
-          # The run ends when Claude's turn ends, and anything still running in the background is stopped. On Egap #56 the
-          # review agents ran in the background and Claude ended with "the review agent is still running", so nothing was
-          # posted. This turns background runs off, so every subagent finishes before Claude goes on.
+          # The full report would publish every suspicion, also those that the checker drops. The last step prints what is
+          # needed to keep an eye on the review: time, usage and refused commands.
+          display_report: false
+          # The run ends when Claude's turn ends, and anything still running in the background is stopped. This turns
+          # background runs off, so every agent finishes before Claude goes on.
           settings: '{"env": {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"}}'
-          prompt: |
-            /code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}
-
-            This workflow runs again on every push to the pull request, so this may be a re-review. Change the steps above
-            as follows:
-            - In step 1, ignore the condition that Claude has already commented. Still stop for a closed or draft pull request.
-            - Before step 4, run `review-threads list`. It prints each unresolved review thread that Claude started, with its
-              id, path, line and comment. For each one, read the current code. If the issue is fixed, run
-              `review-threads resolve THREAD_ID` with the thread's id. Leave a thread open when the issue is still there.
-              Run these commands yourself, not in a subagent.
-            - Don't post a new comment for an issue that an unresolved thread already covers.
-            - If no new issues are found and the pull request already has a "No issues found" comment from Claude, post
-              nothing.
-
-            Nobody can approve a command in this run, so a command that needs approval is refused. Run each command on its
-            own: no `cd`, no `&&` or `;`, and keep any file you save inside the working directory, not in /tmp. You and
-            every subagent may run `gh pr view`, `gh pr diff`, `gh pr comment`, `gh pr list`, `gh issue view`,
-            `gh issue list`, `gh search`, `head`, `tail`, `wc` and `grep`.
-            This run stops as soon as your turn ends, and anything still running is stopped with it. Run every subagent in
-            the foreground and wait for its result. Never end your turn while an agent is still running.
-            If you still can't finish the review, because a command was refused or a step failed, don't end silently:
-            post a comment with `gh pr comment` that starts with "## Code review" and says the review did not complete
-            and why.
-          # The code-review command allows its gh commands only for its own step, and a chained command such as
-          # `cd /tmp && gh pr diff ... > file && wc -l file` was refused on large pull requests, which then got no comment.
-          # These rules apply to the whole run, subagents included.
+          prompt: ${{ steps.setup.outputs.prompt }}
+          # The model is the lead's; the readers and the checker name their own. The rules apply to the agents too. Nobody can
+          # approve a command here, so anything else is refused.
           claude_args: >-
-            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(review-threads list),Bash(review-threads resolve:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh search:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Bash(grep:*)"
+            --model claude-sonnet-5-6
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Read,Grep,Glob,Task,Agent,Bash(pr-review:*),Bash(gh pr view:*),Bash(grep:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Bash(ls:*)"
+      - name: Check that the review was finished
+        if: always() && steps.setup.outputs.prompt != ''
+        env:
+          LOG: ${{ steps.claude.outputs.execution_file }}
+        run: pr-review check "$LOG"
