@@ -71,6 +71,19 @@ public class InterpreterTests
     }
 
     [Fact]
+    public void AFlipOfAnEmptyRangeAddsNothingToTheInstructionBudget()
+    {
+        var zone = new Zone(1001, twilight: false) { ContourEnds = [996], OutlineCount = 997 };
+
+        // 32,767 turns of FLIPRGON from point 1000 to point 0 and 30 pushes and pops each: more than a million instructions.
+        byte[] body = [0xB9, 0x03, 0xE8, 0x00, 0x00, 0x81, .. Enumerable.Range(0, 30).SelectMany(_ => new byte[] { 0x20, 0x21 }), 0xB0, 1, 0x61, 0x20];
+        int back = -(body.Length + 4);
+        byte[] code = [.. Code([32767]), .. body, 0xB8, (byte)(back >> 8), (byte)back, 0x23, 0x78];
+
+        Assert.False(Ready().RunForTest(code, zone, new GraphicsState()));
+    }
+
+    [Fact]
     public void PushesReadBytesAndSignedWords()
     {
         Assert.Equal([1, 2, 3], Stack([0xB2, 1, 2, 3]));

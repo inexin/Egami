@@ -3387,7 +3387,7 @@ internal sealed partial class LineBuilder
         int from = floor;
         if (float.IsFinite(width))
         {
-            float limit = (2 * width) + 100;
+            float limit = (2 * Math.Max(0, width)) + 100;
             from = end;
             while (from > floor && _m.Width(from, end) <= limit)
             {

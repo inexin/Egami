@@ -34,7 +34,7 @@ internal sealed class CharStringWriter
     private const int MaxPasses = 24;
 
     // Nested subroutines let a few bytes call a great deal, so what is written is bounded: the operands the operators of one run of
-    // a glyph take or leave, the subroutines the glyphs call (each once for a glyph) and the bytes of the glyphs' charstrings. All
+    // a glyph take or leave and the hint mask bytes it keeps, the subroutines the glyphs call (each once for a glyph) and the bytes of the glyphs' charstrings. All
     // are many times what real fonts hold.
     private const int MaxGlyphOperands = 4_000_000;
     private const int MaxHeldCalls = 8_000_000;
@@ -653,6 +653,10 @@ internal sealed class CharStringWriter
                         if (_dropHints)
                         {
                             Drop(0);
+                        }
+                        else if ((_operands += length) > MaxGlyphOperands)
+                        {
+                            throw Error("A charstring is too large with its subroutines inlined.");
                         }
                         else if (Take(frame, 0))
                         {

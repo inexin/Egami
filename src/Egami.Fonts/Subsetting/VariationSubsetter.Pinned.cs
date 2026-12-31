@@ -426,7 +426,7 @@ internal static partial class VariationSubsetter
         int glyphCount = BigEndian.UInt16(d, 12), flags = BigEndian.UInt16(d, 14);
         long dataAt = BigEndian.UInt32(d, 16);
         bool longOffsets = (flags & 1) != 0;
-        if (axisCount != pins.AxisCount || sharedAt + (sharedCount * axisCount * 2L) > d.Length || 20 + ((glyphCount + 1L) * (longOffsets ? 4 : 2)) > d.Length)
+        if (axisCount != pins.AxisCount || sharedAt + (2L * sharedCount * axisCount) > d.Length || 20 + ((glyphCount + 1L) * (longOffsets ? 4 : 2)) > d.Length)
         {
             throw FontErrors.Corrupt(fileOffset, "The gvar table is shorter than its header says.");
         }
@@ -443,6 +443,9 @@ internal static partial class VariationSubsetter
         var written = new PackedTuples?[oldIds.Length];
         var peaks = new Dictionary<string, (short[] Peak, int Count)>();
         long held = 0, deltas = 0;
+
+        // What pinning takes grows with the tuples times the points, so that stays in proportion to the tables they come from.
+        long most = Math.Clamp(PinnedDeltasPerByte * (d.Length + (long)glyf.Data.Length), MinPinnedDeltas, MaxPinnedDeltas);
         for (int i = 0; i < oldIds.Length; i++)
         {
             int glyph = oldIds[i];
@@ -464,11 +467,7 @@ internal static partial class VariationSubsetter
             }
 
             HoldGlyphData(ref held, end - start, d.Length, fileOffset);
-            List<TupleVariation> tuples = PinGlyph(glyf, hmtx, gvar, pins, glyph, d.Slice((int)(dataAt + start), (int)(end - start)), shared, fileOffset + dataAt + start, ref deltas);
-            if (deltas > MaxPinnedDeltas)
-            {
-                throw FontErrors.Corrupt(fileOffset, "The gvar table has too many tuples for its glyphs' points.");
-            }
+            List<TupleVariation> tuples = PinGlyph(glyf, hmtx, gvar, pins, glyph, d.Slice((int)(dataAt + start), (int)(end - start)), shared, fileOffset + dataAt + start, ref deltas, most);
 
             written[i] = tuples.Count > 0 ? TupleVariations.Encode(tuples) : null;
             foreach (TupleVariation t in tuples)
@@ -545,14 +544,17 @@ internal static partial class VariationSubsetter
         return w.ToArray();
     }
 
-    // The tuples times the points of all the glyphs pinned, which bounds the work; large multiple-axis fonts have a tenth of it.
+    // The tuples times the points of all the glyphs pinned, which bounds the work: so many for each byte of gvar and glyf, many
+    // times what a real font has, with a floor for small fonts and a ceiling a tenth of which large multiple-axis fonts have.
+    private const long MinPinnedDeltas = 1L << 24;
+    private const long PinnedDeltasPerByte = 64;
     private const long MaxPinnedDeltas = 1L << 31;
 
     // A tuple's header indexes at most 4,096 shared peaks.
     private const int TupleIndexLimit = 4096;
 
     /// <summary>One glyph's tuples partly instanced at the pins.</summary>
-    private static List<TupleVariation> PinGlyph(GlyfTable glyf, HmtxTable? hmtx, GvarTable? gvar, AxisPins pins, int glyph, ReadOnlySpan<byte> data, short[] shared, long fileOffset, ref long deltas)
+    private static List<TupleVariation> PinGlyph(GlyfTable glyf, HmtxTable? hmtx, GvarTable? gvar, AxisPins pins, int glyph, ReadOnlySpan<byte> data, short[] shared, long fileOffset, ref long deltas, long most)
     {
         // The default outline (its points, then the four phantom points), as the instancer reads it.
         ReadOnlySpan<byte> outline = glyf.GetGlyphData(glyph, out long outlineOffset);
@@ -613,6 +615,10 @@ internal static partial class VariationSubsetter
         int pointCount = n + 4;
         List<TupleVariation> tuples = TupleVariations.Read(data, 0, pins.AxisCount, shared, pointCount, hasY: true, fileOffset);
         deltas += (long)tuples.Count * pointCount;
+        if (deltas > most)
+        {
+            throw FontErrors.Corrupt(fileOffset, "The gvar table has too many tuples for its glyphs' points.");
+        }
 
         // The new default outline, as the glyf writer rounds it: only a simple glyph's points infer deltas.
         float[]? bx = null, by = null;

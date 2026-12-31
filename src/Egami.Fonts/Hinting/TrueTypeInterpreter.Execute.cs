@@ -706,8 +706,9 @@ internal sealed partial class TrueTypeInterpreter
 
     private int Pop() => _sp > 0 ? _stack[--_sp] : 0;
 
-    // Instructions that walk code, points or the stack cost more than one of the budget, so it bounds the time too.
-    private void Charge(int cost) => _budget -= cost;
+    // Instructions that walk code, points or the stack cost more than one of the budget, so it bounds the time too. A cost
+    // never gives budget back.
+    private void Charge(int cost) => _budget -= Math.Max(0, cost);
 
     // The loop count of an instruction that repeats, charged for its repeats.
     private int TakeLoop()

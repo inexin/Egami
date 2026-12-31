@@ -244,6 +244,7 @@ internal static partial class CffSubsetter
         // name, most of a small subset's CFF), plus Adobe and Identity for a font made CID-keyed.
         var strings = new List<byte[]>();
         var sidMap = new Dictionary<int, int>();
+        long copied = 0;
         int Sid(double old)
         {
             int sid = (int)old;
@@ -256,7 +257,14 @@ internal static partial class CffSubsetter
             {
                 int item = sid - CffStandard.StandardStringCount;
                 now = CffStandard.StandardStringCount + strings.Count;
-                strings.Add(item < cff.Strings.Count ? cff.Strings[item].ToArray() : []);
+                byte[] text = item < cff.Strings.Count ? cff.Strings[item].ToArray() : [];
+                copied += text.Length;
+                if (copied > cff.StringDataLength)
+                {
+                    throw FontErrors.Corrupt(face.TableOffset(Tags.Cff), "The CFF String INDEX's items overlap.");
+                }
+
+                strings.Add(text);
                 sidMap[sid] = now;
             }
 

@@ -136,20 +136,43 @@ internal sealed class GlyphBitSet
         }
     }
 
+    /// <summary>The words that hold the ids from <paramref name="first"/> to <paramref name="last"/>, those a range reads.</summary>
+    public int WordsIn(uint first, uint last) =>
+        first <= last && first < (uint)Bound ? (int)((Math.Min(last, (uint)Bound - 1) >> 6) - (first >> 6)) + 1 : 0;
+
     /// <summary>Whether any id from <paramref name="first"/> to <paramref name="last"/> is in the set.</summary>
     public bool IntersectsRange(uint first, uint last)
     {
-        uint g = first - 1;
-        return Next(ref g) && g <= last;
+        int words = WordsIn(first, last);
+        for (int i = (int)(first >> 6); words > 0; i++, words--)
+        {
+            if ((_words[i] & Mask(i, first, last)) != 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
-    /// <summary>Adds the ids of <paramref name="source"/> from <paramref name="first"/> to <paramref name="last"/>.</summary>
+    /// <summary>Adds the ids of <paramref name="source"/>, a set of the same bound, from <paramref name="first"/> to
+    /// <paramref name="last"/>.</summary>
     public void AddRange(GlyphBitSet source, uint first, uint last)
     {
-        for (uint g = first - 1; source.Next(ref g) && g <= last;)
+        int words = WordsIn(first, last);
+        for (int i = (int)(first >> 6); words > 0; i++, words--)
         {
-            Add(g);
+            ulong added = source._words[i] & Mask(i, first, last) & ~_words[i];
+            _words[i] |= added;
+            Count += BitOperations.PopCount(added);
         }
+    }
+
+    // The bits of one word that lie from first to last.
+    private static ulong Mask(int index, uint first, uint last)
+    {
+        ulong mask = index == (int)(first >> 6) ? ulong.MaxValue << (int)(first & 63) : ulong.MaxValue;
+        return index == (int)(last >> 6) ? mask & (ulong.MaxValue >> (63 - (int)(last & 63))) : mask;
     }
 
     /// <summary>The ids, ascending.</summary>

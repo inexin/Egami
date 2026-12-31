@@ -53,6 +53,20 @@ public sealed class EllipsisPositionTests
         Assert.Equal(implicitEnd.Lines[0].Runs.Select(r => (r.Start, r.X)), explicitEnd.Lines[0].Runs.Select(r => (r.Start, r.X)));
     }
 
+    [Theory]
+    [InlineData(EllipsisPosition.Start)]
+    [InlineData(EllipsisPosition.Middle)]
+    [InlineData(EllipsisPosition.Path)]
+    public void ALineWithLessThanNoRoomStillGetsItsEllipsis(EllipsisPosition position)
+    {
+        ParagraphStyle style = Latin(position) with { TextIndent = new(100) };
+
+        TextLayout layout = Paragraph.Create("hello world again", style).Layout(40);
+
+        Assert.True(Assert.Single(layout.Lines).Ellipsized);
+        Assert.NotNull(layout.HiddenRange);
+    }
+
     [Fact]
     public void MiddleKeepsBothEndsInEqualShares()
     {

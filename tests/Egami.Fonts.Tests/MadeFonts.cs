@@ -90,11 +90,13 @@ internal static class MadeFonts
         => Sfnt(0x4F54544F, ("head", Head()), ("maxp", new Be().U32(0x00005000).U16(glyphs).ToArray()), ("hhea", Hhea(glyphs)), ("hmtx", Hmtx(glyphs)), ("cmap", Cmap()), ("CFF2", cff2));
 
     /// <summary>A CFF font whose glyphs after the first are all named by one string.</summary>
-    public static byte[] OpenTypeCff(int glyphs, byte[] name)
+    public static byte[] OpenTypeCff(int glyphs, byte[] name) => OpenTypeCff(glyphs, Index([name]), _ => 391);
+
+    /// <summary>A CFF font with the String INDEX given, each glyph after the first named by the string id given for it.</summary>
+    public static byte[] OpenTypeCff(int glyphs, byte[] strings, Func<int, int> sid)
     {
         byte[] head = new Be().U32(0x01000401).ToArray();
         byte[] names = Index(["f"u8.ToArray()]);
-        byte[] strings = Index([name]);
         byte[] subrs = Index([]);
         const int TopLength = 15;
         int topIndex = Index([new byte[TopLength]]).Length;
@@ -102,7 +104,7 @@ internal static class MadeFonts
         var charset = new Be().U8(0);
         for (int g = 1; g < glyphs; g++)
         {
-            charset.U16(391);
+            charset.U16(sid(g));
         }
 
         byte[] charStrings = Index([.. Enumerable.Repeat(new byte[] { 14 }, glyphs)]);

@@ -32,11 +32,15 @@ internal static class Instancer
     // composites expand to some millions.
     private const long MaxExpanded = 1 << 26;
 
+    // loca can give many glyphs the same simple glyph, whose points are decoded and written for each: the points of the simple
+    // glyphs instanced together stay within this, or twice the bytes of glyf, more points than a real glyf holds.
+    private const long MinSimplePoints = 1 << 24;
+
     /// <summary>A glyph written at a position, with its rounded metrics.</summary>
     public readonly record struct StaticGlyph(byte[] Data, int Advance, int LeftBearing);
 
     /// <summary>One glyph of a TrueType face at <paramref name="instance"/>'s position, components renumbered by <paramref name="map"/>.</summary>
-    public static StaticGlyph Glyph(Typeface face, VariationInstance instance, int glyph, Dictionary<ushort, ushort> map, ref long expanded)
+    public static StaticGlyph Glyph(Typeface face, VariationInstance instance, int glyph, Dictionary<ushort, ushort> map, ref long expanded, ref long simple)
     {
         GlyfTable glyf = face.Glyf!;
         GvarTable? gvar = instance.Data.Gvar;
@@ -65,6 +69,16 @@ internal static class Instancer
             float pp1 = headerXMin - lsb;
             if (contours >= 0)
             {
+                // The last contour's end point gives the count, before anything is made of the points.
+                if (contours > 0 && data.Length >= 10 + (contours * 2))
+                {
+                    simple += BigEndian.UInt16(data, 8 + (contours * 2)) + 1;
+                    if (simple > Math.Max(MinSimplePoints, 2L * glyf.Data.Length))
+                    {
+                        throw FontErrors.Corrupt(offset, "The loca table gives many glyphs the same data.");
+                    }
+                }
+
                 (bytes, left, right, xMin) = Simple(ref r, data, contours, gvar, instance.Coords, glyph, pp1, advance);
             }
             else

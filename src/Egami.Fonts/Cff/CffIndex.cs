@@ -22,6 +22,9 @@ internal readonly struct CffIndex
 
     public int Count { get; }
 
+    /// <summary>Gets the bytes the INDEX's items lie in.</summary>
+    public int DataLength => Count == 0 ? 0 : End - _dataStart - 1;
+
     /// <summary>Gets the offset just past the INDEX.</summary>
     public int End { get; }
 

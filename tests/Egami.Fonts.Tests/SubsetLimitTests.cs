@@ -271,6 +271,145 @@ public sealed class SubsetLimitTests
         Assert.Throws<CorruptDataException>(() => FontSubsetter.Subset(face, [1], Pinned(Width100)));
     }
 
+    // A CFF2 glyph with 16,384 stems, so hint masks of 2,048 bytes, that runs one such mask `masks` times through subroutines.
+    private static Typeface ManyHintMasks(int masks)
+    {
+        byte[] stems = Join(Repeat(512, 140), [18]);
+        byte[] mask = Join([19], new byte[2048]);
+        byte[] masking = Repeat(100, CallGlobal(1));
+        byte[] glyph = Join(Repeat(64, CallGlobal(0)), Repeat(masks / 100, CallGlobal(2)), Start);
+        return Load(Cff2([[], glyph], [stems, mask, masking]));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HintMaskBytesCountAgainstTheSizeOfAnInlinedCharString(bool pinned)
+    {
+        Typeface face = ManyHintMasks(3000);
+        SubsetOptions options = pinned ? Pinned(Width100) : new SubsetOptions { Variations = Weight900 };
+
+        Assert.Throws<CorruptDataException>(() => FontSubsetter.Subset(face, [1], options));
+    }
+
+    [Fact]
+    public void DroppedHintMasksAreNotHeld()
+    {
+        Typeface face = ManyHintMasks(10_000);
+
+        long allocated = Allocated(() => FontSubsetter.Subset(face, [1], new SubsetOptions { KeepVariations = true, DropHinting = true, Variations = Width100 }));
+
+        Assert.True(allocated < 8 << 20, $"{allocated} bytes");
+    }
+
+    // A CFF2 font whose one set names `regions` regions that vary along the first axis.
+    private static Typeface ManyRegions(int regions, byte[] glyph)
+    {
+        short[][] list = [.. Enumerable.Range(0, regions).Select(i => new short[] { 0, (short)(1 + i), 0x4000, 0, 0, 0 })];
+        return Load(Cff2([[], glyph], store: Store(2, list, ([.. Enumerable.Range(0, regions)], 0, []))));
+    }
+
+    [Fact]
+    public void OperandsWithoutDeltasTakeNoRoomForEveryRegion()
+    {
+        Typeface face = ManyRegions(3000, Repeat(2000, Join(Numbers(1), [22])));
+        FontSubset? subset = null;
+
+        long allocated = Allocated(() => subset = FontSubsetter.Subset(face, [1], Pinned(Width100)));
+
+        Assert.True(allocated < 32 << 20, $"{allocated} bytes");
+        Assert.Equal(2, subset!.ToTypeface().GlyphCount);
+    }
+
+    [Fact]
+    public void OperatorsAfterABlendCountEveryRegionAgainstTheSizeLimit()
+    {
+        const int Regions = 500;
+        // One blended moveto, then 10,000 plain ones.
+        byte[] blended = Join(Numbers(1), Repeat(Regions, Numbers(1)), Numbers(1), [16, 22]);
+        Typeface face = ManyRegions(Regions, Join(blended, Repeat(10_000, Join(Numbers(1), [22]))));
+
+        Assert.Throws<CorruptDataException>(() => FontSubsetter.Subset(face, [1], Pinned(Width100)));
+    }
+
+    [Fact]
+    public void DroppingHintsAfterChainedBlendsHoldsEachOperandOnce()
+    {
+        // A set of no regions: 512 numbers, then "512 blend" 2,000 times, which gives the same 512 numbers back.
+        byte[] blends = Repeat(100, Join(Numbers(512), [16]));
+        byte[] glyph = Join(Start, Repeat(512, 140), Repeat(20, CallGlobal(0)), [6]);
+        Typeface face = Load(Cff2([[], glyph], [blends], Store(2, [[0, 0x4000, 0x4000, 0, 0, 0]], ([], 0, []))));
+
+        long allocated = Allocated(() => FontSubsetter.Subset(face, [1], new SubsetOptions { KeepVariations = true, DropHinting = true }));
+
+        Assert.True(allocated < 12 << 20, $"{allocated} bytes");
+    }
+
+    [Fact]
+    public void PinnedCff2SetsAtOneOffsetAreWrittenOnce()
+    {
+        const int Sets = 2000, Regions = 500;
+        short[][] regions = [.. Enumerable.Range(0, Regions).Select(i => new short[] { 0, (short)(1 + i), 0x4000, 0, 0, 0 })];
+        byte[] store = Store(2, regions, ([.. Enumerable.Range(0, Regions)], 0, []));
+        // Every set's offset is the first one's.
+        byte[] shared = Join(U16(1), U32(BinaryPrimitives.ReadUInt32BigEndian(store.AsSpan(2)) + (4 * (Sets - 1))), U16(Sets), Repeat(Sets, U32(8 + (4 * Sets))), store[12..]);
+        Typeface face = Load(Cff2([[], Start], store: shared));
+
+        FontSubset subset = FontSubsetter.Subset(face, [1], Pinned(Width100));
+
+        Assert.InRange(Table(subset, "CFF2").Length, 1, 40_000);
+        Assert.Equal(2, subset.ToTypeface().GlyphCount);
+    }
+
+    [Fact]
+    public void SimpleGlyphsSharingTheirDataCountTheirPointsWhenInstanced()
+    {
+        const int Count = 600;
+        // 65,536 points on the curve at one place: the flag and its repeats, 530 bytes.
+        byte[] glyph = Join(U16(1), new byte[8], U16(65535), U16(0), Repeat(256, 0x39, 255), [0, 0]);
+        Dictionary<string, byte[]> tables = TrueType([.. Enumerable.Repeat(Array.Empty<byte>(), Count)]);
+        tables["glyf"] = glyph;
+        // Every even glyph names it.
+        tables["loca"] = Join(Repeat(Count / 2, Join(U32(0), U32(glyph.Length))), U32(glyph.Length));
+        tables["fvar"] = Fvar(1);
+        tables["gvar"] = EmptyGvar(1, Count);
+        Typeface face = Load(tables);
+        ushort[] even = [.. Enumerable.Range(0, Count / 2).Select(i => (ushort)(2 * i))];
+
+        Assert.Throws<CorruptDataException>(() => FontSubsetter.Subset(face, even, new SubsetOptions { Variations = Weight900 }));
+    }
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void TuplesTimesPointsOfAllGlyphsStayInProportionToTheFont()
+    {
+        const int Points = 4000, Tuples = 3900;
+        byte[] glyph = Join(U16(1), new byte[8], U16(Points - 1), U16(0), Repeat(Points / 250, 0x39, 249), [0, 0]);
+        // Deltas for points 0 and 1 only, packed.
+        byte[] data = [2, 1, 0, 1, 0x01, 5, 10, 0x01, 5, 10];
+        byte[] headers = Join([.. Enumerable.Range(0, Tuples).Select(i => Join(U16(data.Length), U16(0xA000), U16(0x4000), U16(1 + i)))]);
+        byte[] store = Join(U16(Tuples), U16(4 + headers.Length), headers, Repeat(Tuples, data));
+        Dictionary<string, byte[]> tables = TrueType([Box(), glyph, glyph]);
+        tables["fvar"] = Fvar(2);
+        tables["gvar"] = Gvar(2, [0, 0, store.Length, 2L * store.Length], Join(store, store));
+        Typeface face = Load(tables);
+        FontVariation[] between = [new FontVariation(new FontTag("wght"), 650)];
+
+        Assert.Throws<CorruptDataException>(() => FontSubsetter.Subset(face, [1, 2], Pinned(between)));
+    }
+
+    [Fact]
+    public void SharedTupleSizesPastAnIntAreRefused()
+    {
+        Dictionary<string, byte[]> tables = Boxes(2);
+        tables["fvar"] = Fvar(2);
+        // 46,341 shared tuples of 46,341 axes.
+        tables["gvar"] = Join(U16(1), U16(0), U16(46341), U16(46341), U32(20), U16(2), U16(1), U32(32), new byte[12]);
+        Typeface face = Load(tables);
+
+        Assert.Throws<CorruptDataException>(() => FontSubsetter.Subset(face, [1], new SubsetOptions { KeepVariations = true }));
+    }
+
     [Fact]
     public void NamedInstancesTooSmallForTheirCoordinatesAreLeftOut()
     {
