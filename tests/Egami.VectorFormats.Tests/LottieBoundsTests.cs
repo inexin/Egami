@@ -362,4 +362,103 @@ public class LottieBoundsTests
         Assert.Contains(Load(Anim(text)).Warnings, w => w.Id == "Lottie.Expression");
         Assert.DoesNotContain(Load(Anim(path.Replace("offset", "cycle"))).Warnings, w => w.Id == "Lottie.Expression");
     }
+
+    // A matte source with an effect of its own, and the layer it shapes.
+    private static string Matted(string more = "") =>
+        Solid(Effect("ADBE Fill", null, null, "[0,0,1,1]", null, null, null, "1"), more: ",\"td\":1") + "," + Solid("", more: ",\"tt\":1" + more);
+
+    private static string Nested(string id, int width, int height, int x = 0, int y = 0, string effects = "", int opacity = 100) =>
+        $$$$"""{"ty":0,"refId":"{{{{id}}}}","w":{{{{width}}}},"h":{{{{height}}}},"ip":0,"op":100,"st":0,"ks":{"p":{{{{Value($"[{x},{y}]")}}}},"o":{{{{Value($"{opacity}")}}}}},"ef":[{{{{effects}}}}]}""";
+
+    private static string Compositions(params (string Id, string Layers)[] all) =>
+        ",\"assets\":[" + string.Join(",", all.Select(c => $$$$"""{"id":"{{{{c.Id}}}}","layers":[{{{{c.Layers}}}}]}""")) + "]";
+
+    [Fact]
+    public void AMatteInsideAShadowedPrecompositionDrawsFarFromTheOrigin()
+    {
+        using Raster<Rgba8> raster = Draw(Anim(Nested("p", 30, 30, 150, 150, Shadow(90, 5)), Compositions(("p", Matted())), 200, 200));
+
+        Assert.Equal(new Rgba8(255, 0, 0, 255), raster.GetPixel(160, 160));
+    }
+
+    [Fact]
+    public void ShadowLayersCountTheirWholeSizeForEveryStep()
+    {
+        // Each of the 32 shadows works over a layer of about 25 million pixels, nearly all of it beside the picture.
+        LottieAnimation animation = Load(Anim(Solid(List(32, _ => Shadow(135, 217)), -6000, -6000, 6070, 6070), width: 64, height: 64));
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero, Guarded()));
+        Assert.Equal("MaxDrawingWork", thrown.LimitName);
+    }
+
+    [Fact]
+    public void AMatteInASmallPrecompositionKeepsTheLimitOfTheWholePicture()
+    {
+        // A shadowed layer the size of the picture, a see-through one and a matted one: more than 64 million pixels at once,
+        // far less than 32 times the picture.
+        string json = Anim(
+            Nested("p", 4800, 4800, effects: Shadow(90, 5)),
+            Compositions(("p", Nested("q", 30, 30, opacity: 50)), ("q", Matted())),
+            4800,
+            4800);
+        using Raster<Rgba8> raster = Draw(json);
+
+        Assert.InRange(raster.GetPixel(2, 10).A, 120, 135);
+    }
+
+    [Fact]
+    public void AMatteCountsWhatItsOwnCanvasHoldsNotTheShadowedLayerAroundIt()
+    {
+        // The shadowed layer is about 16 million pixels, and each of the three layers open in it counts as much; the matte of
+        // the last one is 30 pixels square.
+        string json = Anim(
+            Nested("p", 12600, 1400, -11000, 0, Shadow(90, 10000)),
+            Compositions(
+                ("p", Nested("r", 12600, 1400, opacity: 50) + "," + Solid("", width: 12600, height: 1400)),
+                ("r", Nested("s", 12600, 1400, opacity: 50)),
+                ("s", Nested("q", 30, 30, 11010, 10)),
+                ("q", Matted())),
+            1400,
+            1400);
+        using Raster<Rgba8> raster = Draw(json);
+
+        Assert.Equal(new Rgba8(255, 0, 0, 255), raster.GetPixel(20, 20));
+    }
+
+    [Fact]
+    public void ARadialWipeReachesWhatCastsAShadowFromFarOutside()
+    {
+        // The wipe takes a small slice about a centre in the picture; the layer is 9,000 pixels to its left.
+        string wipe = Effect("ADBE Radial Wipe", "1", "0", "[9050,40]", "1", "0");
+        using Raster<Rgba8> raster = Draw(Anim(Solid(wipe + "," + Shadow(90, 9030), -9000, 10)));
+
+        Assert.Equal(new Rgba8(0, 0, 0, 255), raster.GetPixel(50, 30));
+    }
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void LayersInsideABlurredLayerCountAtItsSize()
+    {
+        // The blurs make the layer about 30 million pixels around a picture of 10,000; each see-through layer in it works over all.
+        string empty = """{"ty":4,"ip":0,"op":100,"st":0,"ks":{"o":{"a":0,"k":50}},"shapes":[]}""";
+        string json = Anim(
+            Nested("p", 8000, 8000, -4000, -4000, List(3, _ => Blur(1000))),
+            Compositions(("p", List(150, _ => empty) + "," + Solid("", width: 8000, height: 8000))));
+        LottieAnimation animation = Load(json);
+
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero));
+        Assert.Equal("MaxLayerPixels", thrown.LimitName);
+    }
+
+    [Fact]
+    public void MeasuringALayerAgainForEachRunOfEffectsCountsAsWork()
+    {
+        // 16 runs of effects apart, each of which looks at all 8,000 paints to size its layer.
+        string half = Effect("ADBE Geometry2", "[0,0]", "[0,0]", "0", "100", "100", "0", "0", "0", "99");
+        string copies = """{"ty":"rp","c":{"a":0,"k":1000},"tr":{}}""";
+        string shapes = List(8, _ => "{\"ty\":\"gr\",\"it\":[" + Box + "," + copies + ",{\"ty\":\"tr\"}]}");
+        LottieAnimation animation = Load(Anim(Shapes(shapes, ",\"ef\":[" + List(16, _ => Blur(10) + "," + half) + "]")));
+
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero, Guarded()));
+        Assert.Equal("MaxDrawingWork", thrown.LimitName);
+    }
 }

@@ -126,16 +126,14 @@ internal sealed partial class Renderer
                         }
                     }
 
-                    double around = _layerArea;
-                    RectF? window = _window;
+                    var around = (_window, _raster, _layerArea, _filtered);
                     if (steps.Count > 0 && !SaveFiltered(canvas, layer, first, count, frame, world, steps))
                     {
                         break;
                     }
 
                     DrawEffects(canvas, layer, first, frame, world);
-                    _layerArea = around;
-                    _window = window;
+                    (_window, _raster, _layerArea, _filtered) = around;
                     break;
                 }
         }
@@ -186,7 +184,8 @@ internal sealed partial class Renderer
 
         Matrix3x2 matrix = canvas.Matrix;
         RectF shown = Shown(canvas), area = shown;
-        // The drawing that follows counts what measuring did, so it is not counted twice; a layer left out keeps it.
+        // The drawing that follows counts what measuring did, so it is not counted twice; a layer left out keeps it. Inside
+        // another layer with effects the measuring is work beside that drawing's, and stays counted.
         long before = _work;
         if (!fills && total is OperationReach reach && Measure(canvas, layer, first, frame, world) is RectF content)
         {
@@ -213,35 +212,43 @@ internal sealed partial class Renderer
             area = RectF.FromEdges(MathF.Floor(grown.X), MathF.Floor(grown.Y), MathF.Ceiling(grown.Right), MathF.Ceiling(grown.Bottom));
         }
 
-        _work = before;
-        double pixels = area.Intersect(shown).Width * (double)area.Intersect(shown).Height;
-
-        // The layer's memory is that of its whole area, what reaches past the clip too, and a shadow works in a buffer of its
-        // own around that.
-        width = (int)Math.Min(area.Width, int.MaxValue);
-        height = (int)Math.Min(area.Height, int.MaxValue);
-        double whole = area.Width * (double)area.Height, buffer = 0;
-        foreach (FilterStep step in steps)
+        if (!_filtered)
         {
-            if (step.Shadow is ShadowStep shadow)
-            {
-                buffer = Math.Max(buffer, shadow.BufferPixels(width, height));
-            }
+            _work = before;
         }
 
-        // What a shadow layer and its buffer take past twice what the clip shows is work of its own.
-        double beyond = buffer > 0 ? Math.Max(0, whole + buffer - (2 * pixels)) : 0;
-        double work = (pixels * steps.Count) + beyond;
-        Count(double.IsFinite(work) ? (long)Math.Min(work / PixelsPerWork, int.MaxValue) : 0);
+        // Every step works over the whole layer, what reaches past the clip too, and a shadow in a buffer of its own around
+        // that, one after another.
+        width = (int)Math.Min(area.Width, int.MaxValue);
+        height = (int)Math.Min(area.Height, int.MaxValue);
+        double whole = area.Width * (double)area.Height, work = 0, buffer = 0;
+        foreach (FilterStep step in steps)
+        {
+            double pixels = whole;
+            if (step.Shadow is ShadowStep shadow)
+            {
+                pixels = shadow.BufferPixels(width, height);
+                buffer = Math.Max(buffer, pixels);
+            }
 
-        _layerArea = Math.Max(pixels, whole);
-        Hold(canvas, _layerArea);
+            work += pixels;
+        }
+
+        _layerArea = whole;
+        _filtered = true;
+        Hold(_layerArea);
 
         // The buffer lives only while the layer is filtered, when the layers inside it are gone again.
-        CheckHeld(canvas, _held + (long)Math.Min(buffer, long.MaxValue / 64));
+        CheckHeld(_held + (long)Math.Min(buffer, long.MaxValue / 64));
+        Count(double.IsFinite(work) ? (long)Math.Min(work / PixelsPerWork, int.MaxValue) : 0);
         if (shadows || _window is not null)
         {
             _window = area;
+        }
+
+        if (_raster is not null || area.X < shown.X || area.Y < shown.Y || area.Right > shown.Right || area.Bottom > shown.Bottom)
+        {
+            _raster = area;
         }
 
         // The bounds are in device pixels, so the layer starts under no transform.
@@ -395,6 +402,12 @@ internal sealed partial class Renderer
         };
         Vector2 center = effect.Point(2, frame);
         RectF shown = canvas.LocalClipBounds;
+        if (_window is RectF window && Matrix3x2.Invert(canvas.Matrix, out Matrix3x2 inverse))
+        {
+            // A layer with a shadow holds what lies past the picture, which the slice has to reach too.
+            shown = shown.Union(OnDevice(inverse, window));
+        }
+
         float radius = (2 * (shown.Width + shown.Height + Vector2.Distance(center, new Vector2(shown.X, shown.Y)))) + 4096;
         if (!float.IsFinite(radius))
         {

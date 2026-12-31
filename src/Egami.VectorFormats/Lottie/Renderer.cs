@@ -50,10 +50,25 @@ internal sealed partial class Renderer(Document document)
     // The device rectangle of the innermost layer that reaches past the clip, as one with a drop shadow does to hold what casts
     // it; the canvas's own clip bounds stay at the picture. Null where no such layer is open.
     private RectF? _window;
+
+    // The device rectangle of the innermost layer's pixels where they reach past the clip, which layers inside it are as large
+    // as; null where the clip's bounds tell it.
+    private RectF? _raster;
+
+    // Whether a layer with effects is being drawn into, so that measuring again is not part of what was measured before.
+    private bool _filtered;
+
+    // The limits of the frame, set from the picture drawn: a mask's canvas may be far smaller.
+    private long _mostHeld, _mostLayerPixels;
     private int _mattes;
     private int _repeaters;
 
-    public void Draw(Canvas canvas, double frame) => DrawComposition(canvas, document.Root, frame);
+    public void Draw(Canvas canvas, double frame)
+    {
+        _mostHeld = Math.Max(MaxHeldPixels, (long)(32.0 * canvas.Width * canvas.Height));
+        _mostLayerPixels = Math.Max(MaxLayerPixels, (long)(1024.0 * canvas.Width * canvas.Height));
+        DrawComposition(canvas, document.Root, frame);
+    }
 
     private void Count(long work)
     {
@@ -71,14 +86,13 @@ internal sealed partial class Renderer(Document document)
             return;
         }
 
-        RectF shown = Shown(canvas);
+        RectF shown = _raster ?? canvas.DeviceClipBounds;
         double pixels = (double)shown.Width * shown.Height;
-        Hold(canvas, Math.Max(pixels, _layerArea));
+        Hold(Math.Max(pixels, _layerArea));
         _layerPixels += pixels >= LeastLayerPixels ? (long)Math.Min(pixels, int.MaxValue) : LeastLayerPixels;
-        long most = Math.Max(MaxLayerPixels, (long)(1024.0 * canvas.Width * canvas.Height));
-        if (_layerPixels > most)
+        if (_layerPixels > _mostLayerPixels)
         {
-            throw new LimitExceededException("MaxLayerPixels", most, _layerPixels);
+            throw new LimitExceededException("MaxLayerPixels", _mostLayerPixels, _layerPixels);
         }
     }
 
@@ -92,20 +106,29 @@ internal sealed partial class Renderer(Document document)
     ]);
 
     // Adds a layer to those open now; the caller takes _held back to what it was once the layer is restored.
-    private void Hold(Canvas canvas, double pixels)
+    private void Hold(double pixels)
     {
         _held += pixels >= LeastLayerPixels ? (long)Math.Min(pixels, long.MaxValue / 64) : LeastLayerPixels;
-        CheckHeld(canvas, _held);
+        CheckHeld(_held);
     }
 
-    private static void CheckHeld(Canvas canvas, long held)
+    private void CheckHeld(long held)
     {
-        long most = Math.Max(MaxHeldPixels, (long)(32.0 * canvas.Width * canvas.Height));
-        if (held > most)
+        if (held > _mostHeld)
         {
-            throw new LimitExceededException("MaxOpenLayerPixels", most, held);
+            throw new LimitExceededException("MaxOpenLayerPixels", _mostHeld, held);
         }
     }
+
+    // A mask is drawn on a canvas of its own, where the layers open around it say nothing of places or sizes.
+    private (RectF? Window, RectF? Raster, double Area) LeaveLayers()
+    {
+        (RectF?, RectF?, double) left = (_window, _raster, _layerArea);
+        (_window, _raster, _layerArea) = (null, null, 0);
+        return left;
+    }
+
+    private void Rejoin((RectF? Window, RectF? Raster, double Area) left) => (_window, _raster, _layerArea) = left;
 
     private static bool InTime(Layer layer, double frame) => frame >= layer.InPoint && frame < layer.OutPoint;
 
@@ -165,8 +188,10 @@ internal sealed partial class Renderer(Document document)
 
                     _mattes++;
                     long held = _held;
+                    var left = LeaveLayers();
                     CountLayer(to);
                     DrawLayer(to, source, frame);
+                    Rejoin(left);
                     _held = held;
                     _mattes--;
                 }
@@ -263,8 +288,12 @@ internal sealed partial class Renderer(Document document)
                         ? remap.Scalar(frame) * (double)document.FrameRate
                         : (frame - layer.StartTime) / layer.Stretch;
                     canvas.ClipRect(new RectF(0, 0, layer.Width, layer.Height));
-                    RectF? window = _window;
-                    _window = window?.Intersect(OnDevice(canvas.Matrix, new RectF(0, 0, layer.Width, layer.Height)));
+                    RectF? window = _window, raster = _raster;
+                    if (window is not null || raster is not null)
+                    {
+                        RectF box = OnDevice(canvas.Matrix, new RectF(0, 0, layer.Width, layer.Height));
+                        (_window, _raster) = (window?.Intersect(box), raster?.Intersect(box));
+                    }
 
                     // Blend modes inside a precomposition mix with its own layers only.
                     if (Array.Exists(content.Layers, l => l.Blend != Operations.BlendMode.SourceOver))
@@ -274,7 +303,7 @@ internal sealed partial class Renderer(Document document)
                     }
 
                     DrawComposition(canvas, content, inner);
-                    _window = window;
+                    (_window, _raster) = (window, raster);
                     break;
                 }
 
@@ -385,7 +414,15 @@ internal sealed partial class Renderer(Document document)
         }
 
         CountLayer(canvas);
-        canvas.SaveLayer(new LayerOptions { Mask = new SoftMask(to => DrawMasks(to, layer.Masks, frame), SoftMaskKind.Alpha) });
+        SoftMask soft = new(
+            to =>
+            {
+                var left = LeaveLayers();
+                DrawMasks(to, layer.Masks, frame);
+                Rejoin(left);
+            },
+            SoftMaskKind.Alpha);
+        canvas.SaveLayer(new LayerOptions { Mask = soft });
     }
 
     private Path MaskPath(Mask mask, double frame)
