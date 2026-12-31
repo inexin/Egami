@@ -25,15 +25,31 @@ internal static class ColorGlyphDrawing
     /// <summary>Draws a blurred color glyph, or a shadow a file cannot hold, into an image, at no more than 1024 pixels a side, and the image onto the canvas.</summary>
     private static void DrawAsImage(Canvas canvas, Font font, Typeface face, ColorGlyph glyph, Vector2 origin, Paint paint, float sigma, Matrix3x2? glyphTransform)
     {
-        // Room for a glyph that overhangs its em, and for the blur around it.
-        float size = font.Size, reach = 3 * sigma;
-        RectF area = RectF.FromEdges(origin.X - (0.5f * size) - reach, origin.Y - (1.5f * size) - reach, origin.X + (2 * size) + reach, origin.Y + (0.75f * size) + reach);
-        if (area.IsEmpty)
+        // The image covers where the glyph lies in the text's coordinates: its box, or where it has none, room for a glyph that
+        // overhangs its em, slanted, turned and squeezed as Draw places it, and the blur around that.
+        float size = font.Size, unit = font.Scale, reach = 3 * sigma;
+        RectF box = Bounds(face, glyph) is GlyphExtents e
+            ? RectF.FromEdges(e.XMin * unit, -e.YMax * unit, e.XMax * unit, -e.YMin * unit)
+            : RectF.FromEdges(-0.5f * size, -1.5f * size, 2 * size, 0.75f * size);
+        Matrix3x2 placed = (font.AppliedSynthesis & FontSynthesis.Italic) != 0 ? new Matrix3x2(1, 0, -Synthesis.Skew, 1, 0, 0) : Matrix3x2.Identity;
+        placed = placed * (glyphTransform ?? Matrix3x2.Identity) * Matrix3x2.CreateTranslation(origin);
+        RectF area = Canvas.MapRect(box, placed);
+        if (box.IsEmpty || area.IsEmpty)
         {
             return;
         }
 
-        float scale = MathF.Min(2, 1024 / MathF.Max(area.Width, area.Height));
+        // A blurred glyph needs no more than two pixels a unit. A sharp shadow has to stay sharp however small the font is: a
+        // picture may be drawn scaled up, so its image is no less than 256 pixels along its longer side.
+        float longer = MathF.Max(area.Width, area.Height) + (2 * reach);
+        float scale = MathF.Min(sigma > 0 ? 2 : MathF.Max(2, 256 / longer), 1022 / longer);
+        float edge = reach + (1 / scale);
+        area = RectF.FromEdges(area.Left - edge, area.Top - edge, area.Right + edge, area.Bottom + edge);
+        if (!area.IsFinite)
+        {
+            return;
+        }
+
         // Not disposed: the recorded call holds it.
         Raster<PremulBgra8> image = Raster.Create<PremulBgra8>((int)MathF.Ceiling(area.Width * scale), (int)MathF.Ceiling(area.Height * scale));
         using (RasterCanvas<PremulBgra8> pixels = image.CreateCanvas())

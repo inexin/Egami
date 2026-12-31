@@ -856,7 +856,7 @@ public abstract partial class Canvas : IDisposable
 
     private static SamplingOptions DefaultSampling { get; } = new();
 
-    private static RectF MapRect(RectF rect, Matrix3x2 matrix)
+    internal static RectF MapRect(RectF rect, Matrix3x2 matrix)
     {
         if (matrix.IsIdentity)
         {

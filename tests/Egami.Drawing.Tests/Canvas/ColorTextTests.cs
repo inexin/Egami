@@ -162,6 +162,49 @@ public class ColorTextTests
         Assert.All(Enumerable.Range(0, 80).SelectMany(y => played.Row(y)[60..].ToArray()), p => Assert.True(p.R >= 127 && (p.R == 128 || p.G > 0), $"{p}"));
     }
 
+    // A shadow kept as an image: one reaching past the em, one of a letter lying on its side, and one of a tiny font that
+    // a scale draws large.
+    [Theory]
+    [InlineData(2900, 20, 1, false, 60)]
+    [InlineData(900, 40, 1, true, 45)]
+    [InlineData(900, 1, 40, false, 1.5f)]
+    public void ASavedSharpShadowOfAddedPartsLiesAndStaysSharpAsItIsDrawn(int right, float size, float zoom, bool vertical, float offset)
+    {
+        byte[] fill = [2, 0, 0, 0x40, 0];
+        Typeface face = SyntheticFont.Build(1000, [SyntheticFont.Box(100, 0, right, 800)], transforms: 0, fill: [32, 0, 0, 8, 12, 0, 0, 13, .. fill, .. fill]);
+        FontCollection fonts = new();
+        fonts.Add(face);
+        TextStyle style = new() { FontFamilies = [fonts.Families[0]], Size = size, Shadows = [new TextShadow(new Vector2(offset, 0), 0, new Rgba8(0, 0, 255, 255))] };
+        ParagraphStyle paragraph = new() { DefaultStyle = style, WritingMode = vertical ? WritingMode.VerticalRl : WritingMode.HorizontalTb };
+        TextLayout layout = Paragraph.Create("C", paragraph).Layout(vertical ? 70 : 100);
+        void Text(Egami.Drawing.Canvas canvas)
+        {
+            canvas.Scale(zoom, zoom);
+            canvas.DrawTextLayout(layout, Vector2.Zero);
+        }
+
+        var recorder = new PictureRecorder(new RectF(0, 0, 130, 80));
+        Text(recorder);
+        using var stream = new MemoryStream();
+        recorder.Finish().Save(stream);
+        stream.Position = 0;
+        using Raster<Rgba8> direct = Raster.Create(130, 80, Rgba8.White), played = Raster.Create(130, 80, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = direct.CreateCanvas())
+        {
+            Text(canvas);
+        }
+
+        using (RasterCanvas<Rgba8> canvas = played.CreateCanvas())
+        {
+            canvas.DrawPicture(Picture.Load(stream));
+        }
+
+        // The shadow is what is blue. Its edge pixels may differ, its place and its size not.
+        static bool Blue(Rgba8 p) => p.B > 128 && p.R < 128;
+        int blue = Pixels(direct).Count(Blue), wrong = Pixels(direct).Zip(Pixels(played)).Count(p => Blue(p.First) != Blue(p.Second));
+        Assert.True(blue > 100 && wrong * 20 < blue, $"{wrong} of {blue} shadow pixels differ.");
+    }
+
     [Theory]
     [MemberData(nameof(Faces))]
     public void AShadowedEmojiOfNoSizeIsSaved(string kind) => Assert.NotEmpty(Saved(ShadowedEmoji(Face(kind), 0)));
