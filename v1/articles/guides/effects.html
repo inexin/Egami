@@ -215,7 +215,8 @@ within a level of the same chain built from Pad, Offset, ColorMatrix, Convolve a
 using Raster pressed = logo.Derive(ops =&gt; ops.InnerShadow(2, 3, 3, new Rgba8(0, 0, 0, 140)), Ct);
 </code></pre>
 <p><code>InnerShadow</code> is the chain written by hand: the color with 1 − alpha, moved by the offset rounded to whole pixels with the
-uncovered strips counted as outside, blurred fast, faded by the color's alpha and drawn source-atop. With glows and drop shadows it
+uncovered strips counted as outside, blurred fast, faded by the color's alpha and drawn source-atop. What the offset moves past
+an edge still takes part in the blur. With glows and drop shadows it
 covers an editor's layer styles, and on a canvas layer it is a <code>LayerOptions.Filter</code>.</p>
 <h2 id="cookbook">Cookbook</h2>
 <h3 id="a-drop-shadow-for-a-logo">A drop shadow for a logo</h3>
