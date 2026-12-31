@@ -1,6 +1,6 @@
-﻿using Egami.Operations;
+﻿using Egami.Metadata;
+using Egami.Operations;
 using Egami.Operations.Compose;
-using Egami.Metadata;
 using Egami.Pixels;
 
 namespace Egami.Tests.Operations;
