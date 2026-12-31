@@ -217,21 +217,25 @@ internal sealed partial class Renderer
             _work = before;
         }
 
-        // Every step works over the whole layer, what reaches past the clip too, and a shadow in a buffer of its own around
-        // that, one after another.
+        // Every step works over the whole layer, and a shadow in a buffer of its own around that, one after another. The work
+        // is that of what the clip shows; what the layer and its shadows' buffers take beside that counts with the layers'
+        // pixels, so that a small layer in a large picture is not charged for the room around it.
         width = (int)Math.Min(area.Width, int.MaxValue);
         height = (int)Math.Min(area.Height, int.MaxValue);
-        double whole = area.Width * (double)area.Height, work = 0, buffer = 0;
+        RectF visible = area.Intersect(shown);
+        double pixels = visible.Width * (double)visible.Height;
+        double whole = area.Width * (double)area.Height, beside = 0, buffer = 0;
         foreach (FilterStep step in steps)
         {
-            double pixels = whole;
+            beside += whole - pixels;
             if (step.Shadow is ShadowStep shadow)
             {
-                pixels = shadow.BufferPixels(width, height);
-                buffer = Math.Max(buffer, pixels);
-            }
+                double plane = shadow.BufferPixels(width, height);
+                buffer = Math.Max(buffer, plane);
 
-            work += pixels;
+                // The buffer holds one channel of the four.
+                beside += (plane - whole) / 4;
+            }
         }
 
         _layerArea = whole;
@@ -240,7 +244,8 @@ internal sealed partial class Renderer
 
         // The buffer lives only while the layer is filtered, when the layers inside it are gone again.
         CheckHeld(_held + (long)Math.Min(buffer, long.MaxValue / 64));
-        Count(double.IsFinite(work) ? (long)Math.Min(work / PixelsPerWork, int.MaxValue) : 0);
+        Count(double.IsFinite(pixels) ? (long)Math.Min(pixels / PixelsPerWork, int.MaxValue) * steps.Count : 0);
+        CountPixels(double.IsFinite(beside) ? (long)Math.Clamp(beside, 0, long.MaxValue / 64) : long.MaxValue / 64);
         if (shadows || _window is not null)
         {
             _window = area;
@@ -258,8 +263,8 @@ internal sealed partial class Renderer
         return true;
     }
 
-    // The device rectangle a layer with drop shadows needs: what the clip shows and, step by step back from it, what each step
-    // reads that has something in it. A shadow that can put nothing where it is needed is taken out of the chain; null where
+    // The device rectangle a layer with drop shadows needs: what of the result the clip shows and, step by step back from it,
+    // what each step reads that has something in it. A shadow that can put nothing where it is needed is taken out of the chain; null where
     // that leaves nothing to show, as of a shadow alone.
     private static RectF? ShadowArea(List<FilterStep> steps, RectF content, RectF shown)
     {
@@ -283,8 +288,9 @@ internal sealed partial class Renderer
                 }
             }
 
+            // The layer starts from what the chain can put inside the clip, not from all the clip shows.
             needed[steps.Count] = shown;
-            RectF area = shown;
+            RectF area = filled[steps.Count].Intersect(shown);
             int idle = -1;
             for (int i = steps.Count - 1; i >= 0; i--)
             {
@@ -316,7 +322,7 @@ internal sealed partial class Renderer
 
             if (idle < 0)
             {
-                return area;
+                return area.IsEmpty ? null : area;
             }
 
             if (steps[idle].Shadow!.Value.Only)

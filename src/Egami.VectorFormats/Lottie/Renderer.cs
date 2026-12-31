@@ -18,8 +18,8 @@ internal sealed partial class Renderer(Document document)
     private static readonly SolidPaint White = new(new RgbaF32(1, 1, 1, 1));
 
     /// <summary>
-    /// How many pixels the layers for opacity, blending, masks and mattes of one frame may cover together, or as many as 1,024
-    /// layers the size of a larger canvas.
+    /// How many pixels the layers for opacity, blending, masks and mattes of one frame may cover together, with what layers
+    /// with effects work over beside what the clip shows, or as many as 1,024 layers the size of a larger canvas.
     /// </summary>
     private const long MaxLayerPixels = 4_000_000_000;
 
@@ -89,8 +89,12 @@ internal sealed partial class Renderer(Document document)
         RectF shown = _raster ?? canvas.DeviceClipBounds;
         double pixels = (double)shown.Width * shown.Height;
         Hold(Math.Max(pixels, _layerArea));
-        _layerPixels += pixels >= LeastLayerPixels ? (long)Math.Min(pixels, int.MaxValue) : LeastLayerPixels;
-        if (_layerPixels > _mostLayerPixels)
+        CountPixels(pixels >= LeastLayerPixels ? (long)Math.Min(pixels, int.MaxValue) : LeastLayerPixels);
+    }
+
+    private void CountPixels(long pixels)
+    {
+        if ((_layerPixels += pixels) > _mostLayerPixels)
         {
             throw new LimitExceededException("MaxLayerPixels", _mostLayerPixels, _layerPixels);
         }

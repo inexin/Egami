@@ -226,8 +226,8 @@ public class LottieBoundsTests
     [Trait("Category", "Slow")]
     public void LayersInsideAShadowedLayerCountAtItsSize()
     {
-        // The shadowed layer is 2100 pixels square; each of the 950 see-through layers inside it works over all of it.
-        string inner = List(950, _ => """{"ty":4,"ip":0,"op":100,"st":0,"ks":{"o":{"a":0,"k":50}},"shapes":[{"ty":"rc","p":{"a":0,"k":[2,2]},"s":{"a":0,"k":[4,4]},"r":{"a":0,"k":0}},{"ty":"fl","c":{"a":0,"k":[1,0,0]},"o":{"a":0,"k":100}}]}""");
+        // The shadowed layer is about 2000 pixels square; each of the 1050 see-through layers inside it works over all of it.
+        string inner = List(1050, _ => """{"ty":4,"ip":0,"op":100,"st":0,"ks":{"o":{"a":0,"k":50}},"shapes":[{"ty":"rc","p":{"a":0,"k":[2,2]},"s":{"a":0,"k":[4,4]},"r":{"a":0,"k":0}},{"ty":"fl","c":{"a":0,"k":[1,0,0]},"o":{"a":0,"k":100}}]}""");
         string outer = """{"ty":0,"refId":"p","w":2100,"h":2100,"ip":0,"op":100,"st":0,"ks":{"p":{"a":0,"k":[-2000,-2000]}},"ef":[""" + Shadow(135, 2828) + "]}";
         LottieAnimation animation = Load(Anim(outer, Precomposition(inner)));
 
@@ -382,12 +382,28 @@ public class LottieBoundsTests
     }
 
     [Fact]
-    public void ShadowLayersCountTheirWholeSizeForEveryStep()
+    [Trait("Category", "Slow")]
+    public void ShadowLayersCountWhatLiesBesideThePictureForEveryStep()
     {
-        // Each of the 32 shadows works over a layer of about 25 million pixels, nearly all of it beside the picture.
-        LottieAnimation animation = Load(Anim(Solid(List(32, _ => Shadow(135, 217)), -6000, -6000, 6070, 6070), width: 64, height: 64));
-        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero, Guarded()));
-        Assert.Equal("MaxDrawingWork", thrown.LimitName);
+        // Each of the 32 shadows of the 5 layers works over about 25 million pixels, nearly all of them beside the picture.
+        string layer = Solid(List(32, _ => Shadow(135, 217)), -6000, -6000, 6070, 6070);
+        LottieAnimation animation = Load(Anim(List(5, _ => layer), width: 64, height: 64));
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero));
+        Assert.Equal("MaxLayerPixels", thrown.LimitName);
+    }
+
+    [Theory]
+    [InlineData(5, 0)]
+    [InlineData(100, 20)]
+    [InlineData(800, 0)]
+    [InlineData(1500, 50)]
+    public void ALargeFrameOfManySmallShadowedLayersDraws(int distance, int softness)
+    {
+        // 384 layers of 40 pixels in rows across a picture of 1920 by 1080.
+        string layers = List(384, i => Solid(Shadow(135, distance, softness), i % 24 * 80, i / 24 * 66));
+        using Raster<Rgba8> raster = Draw(Anim(layers, width: 1920, height: 1080));
+
+        Assert.Equal(new Rgba8(255, 0, 0, 255), raster.GetPixel(20, 20));
     }
 
     [Fact]
