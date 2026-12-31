@@ -22,7 +22,7 @@ internal static class ColorGlyphDrawing
     public static bool IsColor(Font font, Typeface face, ushort glyph)
         => font.ColorGlyphs && (face.ColorFormats & ~ColorGlyphFormats.Svg) != 0 && face.HasColorGlyph(glyph);
 
-    /// <summary>Draws a blurred color glyph into an image, at no more than 1024 pixels a side, and the image onto the canvas.</summary>
+    /// <summary>Draws a blurred color glyph, or a shadow a file cannot hold, into an image, at no more than 1024 pixels a side, and the image onto the canvas.</summary>
     private static void DrawAsImage(Canvas canvas, Font font, Typeface face, ColorGlyph glyph, Vector2 origin, Paint paint, float sigma, Matrix3x2? glyphTransform)
     {
         // Room for a glyph that overhangs its em, and for the blur around it.
@@ -35,7 +35,7 @@ internal static class ColorGlyphDrawing
         {
             pixels.Scale(scale, scale);
             pixels.Translate(-area.X, -area.Y);
-            Draw(pixels, font, face, glyph, origin, paint with { Blur = new MaskBlur(MathF.Min(sigma * scale, MaskBlur.MaxSigma)), BlendMode = BlendMode.SourceOver }, glyphTransform);
+            Draw(pixels, font, face, glyph, origin, paint with { Blur = sigma > 0 ? new MaskBlur(MathF.Min(sigma * scale, MaskBlur.MaxSigma)) : null, BlendMode = BlendMode.SourceOver }, glyphTransform);
         }
 
         canvas.DrawImage(image, new RectF(area.X, area.Y, image.Width / scale, image.Height / scale), paint: new SolidPaint(Rgba8.Black) { BlendMode = paint.BlendMode });
@@ -63,6 +63,25 @@ internal static class ColorGlyphDrawing
             return;
         }
 
+        // A shadow is the glyph's shape in one color. A canvas that keeps pixels recolors them in a layer; another need not
+        // keep what that takes apart, so it shows the color through the shape as a mask.
+        if (silhouette && sigma == 0 && !canvas.DrawsAtOnce)
+        {
+            if (canvas is PictureRecorder { ExpandText: true })
+            {
+                DrawAsImage(canvas, font, face, glyph, origin, paint, sigma, glyphTransform);
+                return;
+            }
+
+            SolidPaint solid = new(foreground);
+            SoftMask shape = new(c => Draw(c, font, face, glyph, origin, solid, glyphTransform), SoftMaskKind.Alpha);
+            int outer = canvas.SaveLayer(new LayerOptions { Opacity = alpha, BlendMode = paint.BlendMode, Mask = shape });
+            canvas.DrawPaint(solid);
+            canvas.RestoreToCount(outer);
+            return;
+        }
+
+        Raster<Rgba8>? decoded = null;
         int count = canvas.Save();
         if (alpha < 1 || paint.BlendMode != BlendMode.SourceOver || sigma > 0 || silhouette)
         {
@@ -106,12 +125,7 @@ internal static class ColorGlyphDrawing
                     GlyphExtents b = bitmap.Bounds;
                     var target = RectF.FromEdges(b.XMin * scale, -b.YMax * scale, b.XMax * scale, -b.YMin * scale);
                     canvas.DrawImage(image, target, target.Width < image.Width ? s_shrinkSampling : s_growSampling);
-
-                    // A recording keeps the image it was given.
-                    if (canvas is not PictureRecorder)
-                    {
-                        image.Dispose();
-                    }
+                    decoded = image;
                 }
 
                 break;
@@ -124,6 +138,12 @@ internal static class ColorGlyphDrawing
         }
 
         canvas.RestoreToCount(count);
+
+        // A recording keeps the image it was given, and so may another canvas until every layer around it is closed.
+        if (canvas.DrawsAtOnce || (canvas is not PictureRecorder && !canvas.HasOpenLayer))
+        {
+            decoded?.Dispose();
+        }
     }
 
     // As Concat, but a product that leaves the float range draws nothing instead of throwing: a paint graph multiplies its

@@ -895,6 +895,12 @@ public abstract partial class Canvas : IDisposable
     /// </summary>
     internal virtual bool DrawsWidthProfiles => false;
 
+    /// <summary>Gets a value indicating whether every call draws into pixels before it returns, so nothing given to it is kept.</summary>
+    internal virtual bool DrawsAtOnce => false;
+
+    /// <summary>Gets a value indicating whether a layer is open, this state's or one saved under it.</summary>
+    internal bool HasOpenLayer => _state.IsLayer || _saved.Any(static state => state.IsLayer);
+
     private bool Outlined(Stroke stroke) => stroke.Widths is { IsOne: false } && !stroke.IsHairline && !DrawsWidthProfiles;
 
     /// <summary>The pen for the line between points <paramref name="i"/> and i + 1: a width per point goes with its point.</summary>
