@@ -25,10 +25,10 @@ internal static class ColorGlyphDrawing
     /// <summary>Draws a blurred color glyph, or a shadow a file cannot hold, into an image, at no more than 1024 pixels a side, and the image onto the canvas.</summary>
     private static void DrawAsImage(Canvas canvas, Font font, Typeface face, ColorGlyph glyph, Vector2 origin, Paint paint, float sigma, Matrix3x2? glyphTransform)
     {
-        // The image covers where the glyph lies in the text's coordinates: its box, or where it has none with an area, room for a
+        // The image covers where the glyph lies in the text's coordinates: the box of its ink, or where that has no area, room for a
         // glyph that overhangs its em, slanted, turned and squeezed as Draw places it, and the blur around that.
         float size = font.Size, unit = font.Scale, reach = 3 * sigma;
-        RectF box = Bounds(face, glyph) is GlyphExtents { IsEmpty: false } e
+        RectF box = Ink(face, glyph) is GlyphExtents { IsEmpty: false } e
             ? RectF.FromEdges(e.XMin * unit, -e.YMax * unit, e.XMax * unit, -e.YMin * unit)
             : RectF.FromEdges(-0.5f * size, -1.5f * size, 2 * size, 0.75f * size);
         Matrix3x2 placed = (font.AppliedSynthesis & FontSynthesis.Italic) != 0 ? new Matrix3x2(1, 0, -Synthesis.Skew, 1, 0, 0) : Matrix3x2.Identity;
@@ -40,9 +40,10 @@ internal static class ColorGlyphDrawing
         }
 
         // A blurred glyph needs no more than two pixels a unit. A sharp shadow has to stay sharp however small the font is: a
-        // picture may be drawn scaled up, so its image is no less than 256 pixels along its longer side.
+        // picture may be drawn scaled up, so its image is no less than 256 pixels along its longer side. A glyph shrunk to under a
+        // 256th of a unit gets no more for that: its scale would not stay a number.
         float longer = MathF.Max(area.Width, area.Height) + (2 * reach);
-        float scale = MathF.Min(sigma > 0 ? 2 : MathF.Max(2, 256 / longer), 1022 / longer);
+        float scale = MathF.Min(sigma > 0 ? 2 : MathF.Max(2, 256 / MathF.Max(longer, 1f / 256)), 1022 / longer);
         float edge = reach + (1 / scale);
         area = RectF.FromEdges(area.Left - edge, area.Top - edge, area.Right + edge, area.Bottom + edge);
         if (!area.IsFinite)
@@ -170,6 +171,27 @@ internal static class ColorGlyphDrawing
         {
             decoded?.Dispose();
         }
+    }
+
+    // Where a glyph's ink lies, in font units with y up, or null where nothing tells: what a paint graph reaches within its clip
+    // box, which may be far larger than the ink, or without an area, and then does not clip.
+    private static GlyphExtents? Ink(Typeface face, ColorGlyph glyph)
+    {
+        if (glyph is not PaintColorGlyph paint)
+        {
+            return Bounds(face, glyph);
+        }
+
+        var reached = new BoundsVisitor(face);
+        paint.Paint.Accept(reached);
+        GlyphExtents box = reached.Box;
+        if (paint.ClipBox is not GlyphExtents { IsEmpty: false } clip)
+        {
+            return reached.Unbounded ? null : box;
+        }
+
+        return reached.Unbounded ? clip : new GlyphExtents(
+            MathF.Max(box.XMin, clip.XMin), MathF.Max(box.YMin, clip.YMin), MathF.Min(box.XMax, clip.XMax), MathF.Min(box.YMax, clip.YMax));
     }
 
     // Whether a paint graph composites with Plus anywhere.
