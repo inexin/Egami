@@ -17,7 +17,8 @@ internal sealed class Cff2Pinner
     private const int VsIndex = 15;
 
     // Charstrings are written with their subroutines inlined, so what a few bytes call is bounded: the operand values (each with
-    // its deltas) one glyph's operators take, and the bytes of all the glyphs written. Both are many times what real fonts hold.
+    // its deltas) and hint mask bytes one glyph's operators take, its operators and operands times the regions each is written
+    // over, and the bytes of all the glyphs written. All are many times what real fonts hold.
     private const int MaxGlyphValues = 4_000_000;
     private const int MaxFontBytes = 256 << 20;
 
@@ -36,7 +37,11 @@ internal sealed class Cff2Pinner
     private bool _blended;
     private int _operators;
     private int _values;
+    private int _slots;
     private long _bytes;
+
+    // Whether an operand varies along the axes left: until one does, nothing is worked out or held region by region.
+    private bool _varies;
 
     public Cff2Pinner(CffFont cff, AxisPins pins, bool dropHints)
     {
@@ -73,6 +78,8 @@ internal sealed class Cff2Pinner
         _stems = 0;
         _operators = 0;
         _values = 0;
+        _slots = 0;
+        _varies = false;
         _vsindexSet = false;
         _blended = false;
         SetVsIndex(_cff.Privates.Length > fd ? _cff.Privates[fd].VsIndex : 0);
@@ -145,7 +152,13 @@ internal sealed class Cff2Pinner
                         throw FontErrors.Corrupt(0, "A CFF2 hint mask runs past the end of its charstring.");
                     }
 
-                    _ops.Add((b0, [], code.Slice(i, bytes).ToArray()));
+                    if (!_dropHints)
+                    {
+                        _values += 1 + bytes;
+                        CheckSize();
+                        _ops.Add((b0, [], code.Slice(i, bytes).ToArray()));
+                    }
+
                     i += bytes;
                     break;
                 case 4 or 5 or 6 or 7 or 8 or 21 or 22 or 24 or 25 or 26 or 27 or 30 or 31:
@@ -251,14 +264,22 @@ internal sealed class Cff2Pinner
             _values += 1 + (operand.Deltas?.Length ?? 0);
         }
 
-        if (_values > MaxGlyphValues)
-        {
-            throw FontErrors.Corrupt(0, "A CFF2 charstring is too large with its subroutines inlined.");
-        }
-
+        _slots += 1 + _stack.Count;
+        CheckSize();
         _ops.Add((op, [.. _stack], null));
         _stack.Clear();
     }
+
+    private void CheckSize()
+    {
+        if (_values > MaxGlyphValues || _slots * (long)(WrittenWidth + 1) > MaxGlyphValues)
+        {
+            throw FontErrors.Corrupt(0, "A CFF2 charstring is too large with its subroutines inlined.");
+        }
+    }
+
+    // The regions each operand is written over.
+    private int WrittenWidth => _varies ? _width : 0;
 
     private void Call(bool global, int fd, int depth)
     {
@@ -309,10 +330,12 @@ internal sealed class Cff2Pinner
             }
 
             blended[j] = new Operand(value, Array.Exists(deltas, d => d != 0) ? deltas : null);
+            _varies |= blended[j].Deltas is not null;
         }
 
         _stack.RemoveRange(start, _stack.Count - start);
         _stack.AddRange(blended);
+        CheckSize();
     }
 
     // ---- Writing ----
@@ -323,7 +346,7 @@ internal sealed class Cff2Pinner
     private byte[] Write()
     {
         var w = new ByteWriter(64);
-        int width = _width;
+        int width = WrittenWidth;
         _x = new double[width + 1];
         _y = new double[width + 1];
         _rx = new double[width + 1];
@@ -368,7 +391,7 @@ internal sealed class Cff2Pinner
     // A stem operator's edges, rounded where each lies from 0.
     private double[][] Stems(Operand[] args)
     {
-        double[] at = new double[_width + 1], rounded = new double[_width + 1];
+        double[] at = new double[WrittenWidth + 1], rounded = new double[WrittenWidth + 1];
         var written = new double[args.Length][];
         for (int i = 0; i < args.Length; i++)
         {
@@ -381,8 +404,8 @@ internal sealed class Cff2Pinner
     // One operand's components moved along an axis: each rounded where the sum lies, written as the step from the last rounded.
     private double[] Step(Operand operand, double[] at, double[] rounded)
     {
-        double[] step = new double[_width + 1];
-        for (int c = 0; c <= _width; c++)
+        double[] step = new double[WrittenWidth + 1];
+        for (int c = 0; c <= WrittenWidth; c++)
         {
             double v = c == 0 ? operand.Value : operand.Deltas?[c - 1] ?? 0;
             if (v == 0)
@@ -518,7 +541,7 @@ internal sealed class Cff2Pinner
             {
                 'x' => Step(args[i], _x, _rx),
                 'y' => Step(args[i], _y, _ry),
-                _ => [args[i].Value, .. args[i].Deltas ?? new double[_width]],
+                _ => [args[i].Value, .. args[i].Deltas ?? new double[WrittenWidth]],
             };
         }
 
@@ -540,7 +563,7 @@ internal sealed class Cff2Pinner
     // Operands as numbers, those that vary as blends, as many in a blend as the stack allows.
     private void Operands(ByteWriter w, double[][] operands)
     {
-        int width = _width, pushed = 0, i = 0;
+        int width = WrittenWidth, pushed = 0, i = 0;
         static bool Varies(double[] v) => v.Length > 1 && v.AsSpan(1).IndexOfAnyExcept(0d) >= 0;
         while (i < operands.Length)
         {
@@ -598,6 +621,9 @@ internal sealed class Cff2Pinner
 
         ReadOnlySpan<byte> dict = _cff.Data.Span.Slice(priv.PrivateOffset, priv.PrivateSize);
         _stack.Clear();
+        _values = 0;
+        _slots = 0;
+        _varies = false;
         SetVsIndex(0);
         int i = 0;
         while (i < dict.Length)
@@ -640,7 +666,7 @@ internal sealed class Cff2Pinner
             }
 
             double[][] written = new double[args.Length][];
-            double[] at = new double[_width + 1], rounded = new double[_width + 1];
+            double[] at = new double[WrittenWidth + 1], rounded = new double[WrittenWidth + 1];
             for (int k = 0; k < args.Length; k++)
             {
                 written[k] = s_deltaArrays.Contains(op) ? Step(args[k], at, rounded)
@@ -666,7 +692,7 @@ internal sealed class Cff2Pinner
     private static readonly HashSet<int> s_deltaArrays = [6, 7, 8, 9, 1212, 1213];
     private static readonly HashSet<int> s_wholeUnits = [10, 11, 1210, 1211];
 
-    private double[] Components(Operand operand) => [operand.Value, .. operand.Deltas ?? new double[_width]];
+    private double[] Components(Operand operand) => [operand.Value, .. operand.Deltas ?? new double[WrittenWidth]];
 
     private int DictNumber(ReadOnlySpan<byte> dict, int i)
     {
@@ -734,7 +760,7 @@ internal sealed class Cff2Pinner
     // DICT operands: numbers, or when one varies, all of them as one blend, as a DICT entry's blend takes every operand it has.
     private void DictOperands(ByteWriter w, double[][] operands)
     {
-        int width = _width;
+        int width = WrittenWidth;
         if (!Array.Exists(operands, v => v.Length > 1 && v.AsSpan(1).IndexOfAnyExcept(0d) >= 0))
         {
             foreach (double[] operand in operands)

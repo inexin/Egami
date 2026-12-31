@@ -283,8 +283,12 @@ internal class CffHintStripper
                         (int Head, int Tail) parts = default;
                         for (int k = first; k < _sp; k++)
                         {
+                            // An earlier blend's results past the first stand for no bytes: they add no part.
                             (int Head, int Tail) own = c2.PartsOf[k];
-                            parts = c2.Join(parts, own.Head == 0 ? c2.Part(_slots[k].At, _slots[k].Length) : own);
+                            if (own.Head != 0 || _slots[k].Length != 0)
+                            {
+                                parts = c2.Join(parts, own.Head == 0 ? c2.Part(_slots[k].At, _slots[k].Length) : own);
+                            }
                         }
 
                         parts = c2.Join(parts, c2.Part(origin + start, i - start));
