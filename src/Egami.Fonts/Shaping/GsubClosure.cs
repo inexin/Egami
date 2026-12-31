@@ -18,6 +18,10 @@ internal sealed class GsubClosure
     private const int MaxLangSys = 2000;
     private const int MaxFeatureIndices = 8000;
     private const int MaxWork = 1 << 26;
+
+    // The glyph sets remembered at once, of the lookups visited and the classes asked for, take at most 16 MB; past that no
+    // more are remembered and they are worked out again, which the visit and work limits still end. Far more than a font needs.
+    private const int MaxRememberedWords = 1 << 21;
     private const uint Invalid = GlyphBitSet.Invalid;
 
     private readonly LayoutTable _gsub;
@@ -34,12 +38,14 @@ internal sealed class GsubClosure
     private int _lookupCount;
     private int _nestingLeft = MaxNestingLevel;
     private int _workLeft = MaxWork;
+    private int _setsLeft;
 
     private GsubClosure(LayoutTable gsub, GlyphBitSet glyphs)
     {
         _gsub = gsub;
         _glyphCount = glyphs.Bound;
         _setWork = 1 + (glyphs.Bound >> 11);
+        _setsLeft = MaxRememberedWords / Math.Max((glyphs.Bound + 63) >> 6, 1);
         _glyphs = glyphs;
         _output = new GlyphBitSet(glyphs.Bound);
     }
@@ -254,24 +260,30 @@ internal sealed class GsubClosure
         _depth = 0;
     }
 
-    private bool ShouldVisitLookup(int index) => Spend(_setWork) && _lookupCount++ <= MaxLookupVisitCount && !IsLookupDone(index);
+    private bool ShouldVisitLookup(int index) =>
+        Spend(_setWork) && _lookupCount++ <= MaxLookupVisitCount && (uint)index < (uint)_gsub.LookupCount && !IsLookupDone(index);
 
     /// <summary>Whether the lookup was already visited with the current glyph set and the active glyphs.</summary>
     private bool IsLookupDone(int index)
     {
         int population = _glyphs.Count;
-        if (!_doneCounts.TryGetValue(index, out int count) || count != population)
+        if (!_doneSets.TryGetValue(index, out GlyphBitSet? covered))
         {
-            _doneCounts[index] = population;
-            if (!_doneSets.TryGetValue(index, out GlyphBitSet? fresh))
+            if (_setsLeft == 0)
             {
-                _doneSets[index] = fresh = new GlyphBitSet(_glyphCount);
+                return false;
             }
 
-            fresh.Clear();
+            _setsLeft--;
+            _doneSets[index] = covered = new GlyphBitSet(_glyphCount);
+            _doneCounts[index] = population;
+        }
+        else if (_doneCounts[index] != population)
+        {
+            _doneCounts[index] = population;
+            covered.Clear();
         }
 
-        GlyphBitSet covered = _doneSets[index];
         GlyphBitSet parent = ParentActive;
         if (parent.IsSubsetOf(covered))
         {
@@ -304,7 +316,7 @@ internal sealed class GsubClosure
     }
 
     /// <summary>A lookup a contextual rule calls at <paramref name="sequenceIndex"/>, as dispatch_closure_recurse_func.</summary>
-    private void Recurse(int index, HashSet<int> coveredSequence, int sequenceIndex, int endIndex)
+    private void Recurse(int index, int sequenceIndex, ref int coveredFrom)
     {
         if (_nestingLeft == 0)
         {
@@ -317,10 +329,7 @@ internal sealed class GsubClosure
             // After a lookup that may change the glyph count, later lookups of the rule see every glyph at those positions.
             if (MayHaveNon1To1(lookup))
             {
-                for (int i = sequenceIndex; i <= endIndex; i++)
-                {
-                    coveredSequence.Add(i);
-                }
+                coveredFrom = Math.Min(coveredFrom, sequenceIndex);
             }
 
             Dispatch(lookup);
@@ -443,6 +452,7 @@ internal sealed class GsubClosure
         GlyphBitSet active = ParentActive;
         if (count > active.Count * 4)
         {
+            Spend(_setWork);
             Spend(active.Count);
             for (uint g = Invalid; active.Next(ref g);)
             {
@@ -659,6 +669,7 @@ internal sealed class GsubClosure
             }
         }
 
+        _setsLeft += context.IntersectedCache.Count;
         PopActive();
     }
 
@@ -705,6 +716,7 @@ internal sealed class GsubClosure
             }
         }
 
+        _setsLeft += context.IntersectedCache.Count;
         PopActive();
     }
 
@@ -838,6 +850,7 @@ internal sealed class GsubClosure
     {
         ReadOnlySpan<byte> d = D;
         HashSet<int> coveredSequence = [];
+        int coveredFrom = int.MaxValue;
         for (int i = 0; i < lookupCount && Spend(1); i++)
         {
             int sequenceIndex = U16(d, records + (i * 4));
@@ -847,7 +860,7 @@ internal sealed class GsubClosure
                 continue;
             }
 
-            bool hasPositionGlyphs = !coveredSequence.Contains(sequenceIndex);
+            bool hasPositionGlyphs = sequenceIndex < coveredFrom && !coveredSequence.Contains(sequenceIndex);
             coveredSequence.Add(sequenceIndex);
             GlyphBitSet parent = ParentActive;
             GlyphBitSet active = PushActive();
@@ -887,8 +900,7 @@ internal sealed class GsubClosure
                 }
             }
 
-            int endIndex = inputCount + (context.Format == ContextFormat.CoverageBased ? 1 : 0);
-            Recurse(lookupIndex, coveredSequence, sequenceIndex, endIndex);
+            Recurse(lookupIndex, sequenceIndex, ref coveredFrom);
             PopActive();
         }
     }
@@ -898,6 +910,13 @@ internal sealed class GsubClosure
     {
         if (!context.IntersectedCache.TryGetValue(klass, out GlyphBitSet? cached))
         {
+            if (_setsLeft == 0)
+            {
+                ClassGlyphs(d, context.InputData, glyphs, klass, result);
+                return;
+            }
+
+            _setsLeft--;
             cached = new GlyphBitSet(_glyphCount);
             ClassGlyphs(d, context.InputData, glyphs, klass, cached);
             context.IntersectedCache[klass] = cached;
@@ -915,6 +934,17 @@ internal sealed class GsubClosure
     {
         _workLeft = Math.Max(_workLeft - work, -1);
         return _workLeft >= 0;
+    }
+
+    // A range costs more than its one record only when it reads many words of a set, counted as _setWork counts a whole set.
+    private bool SpendRange(uint first, uint last) => Spend(_glyphs.WordsIn(first, last) >> 5);
+
+    // GlyphBitSet.Next with the words it reads counted; false too once the work limit is spent.
+    private bool Next(GlyphBitSet set, ref uint glyph)
+    {
+        uint from = glyph + 1;
+        bool found = set.Next(ref glyph);
+        return Spend(set.WordsIn(from, found ? glyph : (uint)set.Bound - 1) >> 5) && found;
     }
 
     private List<uint> ListCoverage(ReadOnlySpan<byte> d, int t, int max)
@@ -1027,9 +1057,18 @@ internal sealed class GsubClosure
                 return true;
             }
 
-            if (format == 2 && glyphs.IntersectsRange(U16(d, t + 4 + (i * 6)), U16(d, t + 6 + (i * 6))))
+            if (format == 2)
             {
-                return true;
+                uint first = U16(d, t + 4 + (i * 6)), last = U16(d, t + 6 + (i * 6));
+                if (!SpendRange(first, last))
+                {
+                    return false;
+                }
+
+                if (glyphs.IntersectsRange(first, last))
+                {
+                    return true;
+                }
             }
         }
 
@@ -1075,6 +1114,11 @@ internal sealed class GsubClosure
                 }
 
                 last = U16(d, r + 2);
+                if (!SpendRange(first, last))
+                {
+                    return;
+                }
+
                 result.AddRange(glyphs, first, last);
             }
         }
@@ -1123,7 +1167,13 @@ internal sealed class GsubClosure
             for (int i = 0; i < ranges; i++)
             {
                 int r = t + 4 + (i * 6);
-                if (glyphs.IntersectsRange(U16(d, r), U16(d, r + 2)))
+                uint first = U16(d, r), last = U16(d, r + 2);
+                if (!SpendRange(first, last))
+                {
+                    break;
+                }
+
+                if (glyphs.IntersectsRange(first, last))
                 {
                     classes.Add(U16(d, r + 4));
                 }
@@ -1152,7 +1202,7 @@ internal sealed class GsubClosure
             if (klass == 0)
             {
                 uint g = Invalid;
-                if (!glyphs.Next(ref g))
+                if (!Next(glyphs, ref g))
                 {
                     return false;
                 }
@@ -1163,7 +1213,7 @@ internal sealed class GsubClosure
                 }
 
                 g = start + (uint)count - 1;
-                if (glyphs.Next(ref g))
+                if (Next(glyphs, ref g))
                 {
                     return true;
                 }
@@ -1197,7 +1247,7 @@ internal sealed class GsubClosure
             uint g = Invalid;
             for (int i = 0; i < ranges; i++)
             {
-                if (!glyphs.Next(ref g))
+                if (!Next(glyphs, ref g))
                 {
                     break;
                 }
@@ -1211,7 +1261,7 @@ internal sealed class GsubClosure
                 g = U16(d, r + 2);
             }
 
-            if (g != Invalid && glyphs.Next(ref g))
+            if (g != Invalid && Next(glyphs, ref g))
             {
                 return true;
             }
@@ -1220,7 +1270,18 @@ internal sealed class GsubClosure
         for (int i = 0; i < ranges; i++)
         {
             int r = t + 4 + (i * 6);
-            if (U16(d, r + 4) == klass && glyphs.IntersectsRange(U16(d, r), U16(d, r + 2)))
+            if (U16(d, r + 4) != klass)
+            {
+                continue;
+            }
+
+            uint first = U16(d, r), last = U16(d, r + 2);
+            if (!SpendRange(first, last))
+            {
+                return false;
+            }
+
+            if (glyphs.IntersectsRange(first, last))
             {
                 return true;
             }
@@ -1253,14 +1314,15 @@ internal sealed class GsubClosure
 
             if (klass == 0)
             {
-                for (uint g = Invalid; glyphs.Next(ref g) && g < start;)
+                // The glyphs before the array and after it.
+                if (start > 0 && SpendRange(0, start - 1))
                 {
-                    result.Add(g);
+                    result.AddRange(glyphs, 0, start - 1);
                 }
 
-                for (uint g = start + (uint)count - 1; glyphs.Next(ref g);)
+                if (SpendRange(start + (uint)count, uint.MaxValue))
                 {
-                    result.Add(g);
+                    result.AddRange(glyphs, start + (uint)count, uint.MaxValue);
                 }
             }
 
@@ -1278,7 +1340,13 @@ internal sealed class GsubClosure
             int r = t + 4 + (i * 6);
             if (U16(d, r + 4) == klass)
             {
-                result.AddRange(glyphs, U16(d, r), U16(d, r + 2));
+                uint first = U16(d, r), last = U16(d, r + 2);
+                if (!SpendRange(first, last))
+                {
+                    return;
+                }
+
+                result.AddRange(glyphs, first, last);
             }
         }
 
@@ -1288,15 +1356,23 @@ internal sealed class GsubClosure
             for (int i = 0; i < ranges; i++)
             {
                 int r = t + 4 + (i * 6);
-                if (!glyphs.Next(ref g))
+                if (!Next(glyphs, ref g))
                 {
                     return;
                 }
 
-                while (g < U16(d, r))
+                // The glyphs before the range that are in none before it.
+                uint first = U16(d, r);
+                if (g < first)
                 {
-                    result.Add(g);
-                    if (!glyphs.Next(ref g))
+                    if (!SpendRange(g, first - 1))
+                    {
+                        return;
+                    }
+
+                    result.AddRange(glyphs, g, first - 1);
+                    g = first - 1;
+                    if (!Next(glyphs, ref g))
                     {
                         return;
                     }
@@ -1305,9 +1381,10 @@ internal sealed class GsubClosure
                 g = U16(d, r + 2);
             }
 
-            while (glyphs.Next(ref g))
+            // All after the last range; before any range, g + 1 is 0.
+            if (SpendRange(g + 1, uint.MaxValue))
             {
-                result.Add(g);
+                result.AddRange(glyphs, g + 1, uint.MaxValue);
             }
         }
     }
