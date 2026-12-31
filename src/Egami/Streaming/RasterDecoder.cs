@@ -83,6 +83,7 @@ public sealed class RasterDecoder : IDisposable
         ReaderOptions options = _options;
         _plan = ReadPlan.Create(source.StoredWidth, source.StoredHeight, options.Region, options.MinimumSize, source.MaxNativeScale, source.NativeScaleStep);
         _context.Limits.CheckPixels(source.DecodedPixels(_plan.Region));
+        source.CheckDecodedBytes(_plan.Region, _context.Limits);
         _source = source;
         _warnings = source.Metadata;
         if (_plan.NativeScale != source.NativeScale)

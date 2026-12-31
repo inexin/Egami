@@ -34,7 +34,7 @@ internal static class TiffBands
         // A planar page's band is a plane of its own, so the other samples are not decoded.
         if (!page.Planar)
         {
-            page.CheckSampleBytes(input.Limits);
+            page.CheckSampleBytes(input.Limits, (long)page.Width * page.Height);
         }
 
         // Nothing is dropped or offset here: those warnings are Load's.

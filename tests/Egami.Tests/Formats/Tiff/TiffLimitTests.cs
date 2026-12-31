@@ -90,6 +90,18 @@ public class TiffLimitTests
     }
 
     [Fact]
+    public void ARegionOfAPlanarPageCountsTheStripsItTouches()
+    {
+        // The same page: a row is 100,000 samples, within the limit, though the whole page is past it.
+        byte[] file = ManySamples(100, 100, samples: 1000, compression: 1, photometric: 1, planar: 2, bits: 8, format: 1, rowsPerStrip: 1);
+        EgamiContext context = new() { Limits = SafetyLimits.Default with { MaxTotalBytes = 1_000_000 } };
+
+        using Raster region = Raster.Load(file, context: context, options: new ReaderOptions { Region = new Rect(0, 0, 100, 1) });
+        Assert.Equal((100, 1), (region.Width, region.Height));
+        Assert.Throws<LimitExceededException>(() => Raster.Load(file, context: context, options: new ReaderOptions { Region = new Rect(0, 0, 1, 11) }).Dispose());
+    }
+
+    [Fact]
     public void AStripTooTallForOneBufferIsALimit()
     {
         // One strip of 16384 x 16384 float pixels is more than an array holds.

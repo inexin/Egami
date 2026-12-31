@@ -87,6 +87,15 @@ internal abstract class RowSource : IDisposable
     public virtual long DecodedPixels(Rect region) => (long)StoredWidth * StoredHeight;
 
     /// <summary>
+    /// Holds what a read of <paramref name="region"/> decodes beyond the pixels it gives, such as samples that are not kept, to
+    /// <paramref name="limits"/>; nothing by default.
+    /// </summary>
+    /// <exception cref="LimitExceededException">It is larger.</exception>
+    public virtual void CheckDecodedBytes(Rect region, SafetyLimits limits)
+    {
+    }
+
+    /// <summary>
     /// Gets whether <see cref="Metadata"/> is complete. Formats can put metadata after the image data (PNG text and eXIf, GIF
     /// comments), which is read only once the last frame is finished.
     /// </summary>
