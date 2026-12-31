@@ -281,7 +281,7 @@ internal sealed partial class Renderer(Document document)
         {
             Path outline = setting.Letters[i].Outline;
             LetterLook look = looks[i];
-            if (outline.IsEmpty || look.Opacity <= 0 || !IsFinite(look.Matrix))
+            if (outline.IsEmpty || look.Opacity <= 0 || !IsFinite(look.Matrix * canvas.Matrix))
             {
                 continue;
             }
@@ -462,7 +462,7 @@ internal sealed partial class Renderer(Document document)
                     {
                         float opacity = item.Transform.OpacityAt(frame);
                         Matrix3x2 matrix = item.Transform.MatrixAt(frame);
-                        if (opacity <= 0 || !IsFinite(matrix))
+                        if (opacity <= 0 || !IsFinite(matrix * canvas.Matrix))
                         {
                             continue;
                         }
@@ -569,7 +569,7 @@ internal sealed partial class Renderer(Document document)
             int copy = repeater.Above ? k : copies - 1 - k;
             float opacity = Modifiers.CopyOpacity(repeater, frame, copy, copies);
             Matrix3x2 matrix = Modifiers.CopyMatrix(repeater, frame, copy);
-            if (opacity <= 0 || !IsFinite(matrix))
+            if (opacity <= 0 || !IsFinite(matrix * canvas.Matrix))
             {
                 continue;
             }

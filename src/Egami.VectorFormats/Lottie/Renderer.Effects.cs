@@ -26,6 +26,12 @@ internal sealed partial class Renderer
     {
         if (count == 0)
         {
+            // A Transform effect may have scaled the canvas until the layer's place on it is past any number.
+            if (world is Matrix3x2 place && !IsFinite(place * canvas.Matrix))
+            {
+                return;
+            }
+
             int body = canvas.Save();
             if (world is Matrix3x2 matrix)
             {
@@ -369,6 +375,11 @@ internal sealed partial class Renderer
 
         // The brush is stamped along the path; stamps further apart than they are wide show as dots.
         float gap = width * effect.Number(9, frame, 15) / 100;
+        if (world is Matrix3x2 place && !IsFinite(place * canvas.Matrix))
+        {
+            return;
+        }
+
         int saved = canvas.Save();
         if (world is Matrix3x2 matrix)
         {

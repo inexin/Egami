@@ -92,6 +92,15 @@ internal sealed class Contour(List<Vector2> points, bool closed)
 
     public void AddTo(PathBuilder builder)
     {
+        // Groups, repeaters and modifiers can carry an outline past the largest number; a path takes none that has gone there.
+        foreach (Vector2 point in Points)
+        {
+            if (!float.IsFinite(point.X) || !float.IsFinite(point.Y))
+            {
+                return;
+            }
+        }
+
         builder.MoveTo(Points[0]);
         for (int i = 1; i + 2 < Points.Count; i += 3)
         {

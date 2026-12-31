@@ -126,6 +126,60 @@ public class LottieBoundsTests
         Assert.Equal("MaxOpenLayerPixels", thrown.LimitName);
     }
 
+    // 100,000 times over. Seven of these, one in another, are still a number; eight are not.
+    private const string Huge = """{"a":0,"k":[1e7,1e7]}""";
+    private const string Box = """{"ty":"rc","p":{"a":0,"k":[50,50]},"s":{"a":0,"k":[10,10]},"r":{"a":0,"k":0}},{"ty":"fl","c":{"a":0,"k":[1,0,0]},"o":{"a":0,"k":100}}""";
+
+    private static string Group(string items, int deep = 1)
+        => deep == 0 ? items : $$$$"""{"ty":"gr","it":[{{{{Group(items, deep - 1)}}}},{"ty":"tr","s":{{{{Huge}}}}}]}""";
+
+    private static string Copies(int count) => $$$$"""{"ty":"rp","c":{"a":0,"k":{{{{count}}}}},"tr":{"s":{{{{Huge}}}}}}""";
+
+    private static string Shapes(string items, string more = "") => $$$$"""{"ty":4,"ip":0,"op":100,"st":0,"ks":{}{{{{more}}}},"shapes":[{{{{items}}}}]}""";
+
+    // Null layers 1 to count, each the next one's parent and each scaled.
+    private static string Parents(int count)
+        => List(count, i => $$$$"""{"ty":3,"ind":{{{{i + 1}}}},{{{{(i == 0 ? "" : $"\"parent\":{i},")}}}}"ip":0,"op":100,"st":0,"ks":{"s":{{{{Huge}}}}}}""");
+
+    public static TheoryData<string> ShapesScaledPastAnyNumber() => new()
+    {
+        Shapes(Group(Box, 8)),
+        Shapes(Group(Box, 1), ",\"parent\":7") + "," + Parents(7),
+        Shapes(Group(Box + "," + Copies(8), 2)),
+        Shapes(Box + "," + Copies(8) + "," + Copies(8)),
+
+        // The style outside the groups and repeaters, which then shape the outline it paints.
+        Shapes(Group("""{"ty":"rc","p":{"a":0,"k":[50,50]},"s":{"a":0,"k":[10,10]},"r":{"a":0,"k":0}}""", 8) + """,{"ty":"fl","c":{"a":0,"k":[1,0,0]},"o":{"a":0,"k":100}}"""),
+        Shapes(Group("""{"ty":"rc","p":{"a":0,"k":[50,50]},"s":{"a":0,"k":[10,10]},"r":{"a":0,"k":0}},""" + Copies(8), 2) + """,{"ty":"st","c":{"a":0,"k":[1,0,0]},"o":{"a":0,"k":100},"w":{"a":0,"k":2}}"""),
+
+        // A Transform effect's scale on top of the layer's place, which its parents have scaled.
+        Shapes(Box, ",\"parent\":7,\"ef\":[" + Effect("ADBE Geometry2", "[0,0]", "[0,0]", "0", "10000000", "10000000", "0", "0", "0", "100") + "]") + "," + Parents(7),
+    };
+
+    [Theory]
+    [MemberData(nameof(ShapesScaledPastAnyNumber))]
+    public void ShapesScaledPastAnyNumberAreLeftOut(string shapes)
+    {
+        using Raster<Rgba8> raster = Draw(Anim(shapes + "," + Solid("")));
+
+        Assert.Equal(255, raster.GetPixel(20, 20).A);
+    }
+
+    [Fact]
+    public void ALetterScaledPastAnyNumberIsLeftOut()
+    {
+        string text = $$$$"""
+            {"ty":5,"parent":7,"ip":0,"op":100,"st":0,"ks":{},"t":{"d":{"k":[{"t":0,"s":{"t":"a","s":10,"f":"T","fc":[0,0,0]}}]},
+             "a":[{"s":{"s":{"a":0,"k":0},"e":{"a":0,"k":100}},"a":{"s":{{{{Huge}}}}}}]}}
+            """;
+        string glyph = """{"ty":"gr","it":[{"ty":"sh","ks":{"a":0,"k":{"c":true,"v":[[0,0],[50,0],[50,-50]],"i":[[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0]]}}}]}""";
+        string fonts = $$$$""","fonts":{"list":[{"fName":"T","fFamily":"Test","fStyle":"Regular","ascent":70}]},"chars":[{"ch":"a","size":100,"style":"Regular","fFamily":"Test","w":50,"data":{"shapes":[{{{{glyph}}}}]}}]""";
+
+        using Raster<Rgba8> raster = Draw(Anim(text + "," + Parents(7) + "," + Solid(""), fonts));
+
+        Assert.Equal(255, raster.GetPixel(20, 20).A);
+    }
+
     [Fact]
     public void ManyLayersWithEffectsOneAfterAnotherDraw()
     {
