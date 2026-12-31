@@ -135,7 +135,7 @@ internal static partial class VariationSubsetter
         int glyphCount = BigEndian.UInt16(d, 12), flags = BigEndian.UInt16(d, 14);
         long dataAt = BigEndian.UInt32(d, 16);
         bool longOffsets = (flags & 1) != 0;
-        long sharedSize = sharedCount * axisCount * 2L;
+        long sharedSize = 2L * sharedCount * axisCount;
         if (sharedAt + sharedSize > d.Length || 20 + ((glyphCount + 1L) * (longOffsets ? 4 : 2)) > d.Length)
         {
             throw FontErrors.Corrupt(fileOffset, "The gvar table is shorter than its header says.");
@@ -830,14 +830,7 @@ internal sealed partial class StoreCut
     /// </summary>
     public (int[] Columns, float[] Scalars, int Width) Blend(int outer)
     {
-        int[] oldRegions = (uint)outer < (uint)_sets.Length ? _sets[outer].Regions : [];
-        (int[] column, int[] regions) = Columns((uint)outer < (uint)_sets.Length ? outer : ZeroSet);
-        float[] scalars = new float[oldRegions.Length];
-        for (int c = 0; c < oldRegions.Length; c++)
-        {
-            scalars[c] = _pin!.Scalars[oldRegions[c]];
-        }
-
+        (int[] column, int[] regions, float[] scalars) = Columns((uint)outer < (uint)_sets.Length ? outer : ZeroSet);
         return (column, scalars, regions.Length);
     }
 
@@ -847,17 +840,15 @@ internal sealed partial class StoreCut
     /// </summary>
     public byte[] WriteBlendRegions()
     {
-        var setRegions = new List<int>[_sets.Length];
+        // Sets at one offset are one set here too: its regions are worked out and written once.
         var used = new bool[_pin!.Regions.Count];
+        var written = new Dictionary<int[], uint>(ReferenceEqualityComparer.Instance);
         for (int s = 0; s < _sets.Length; s++)
         {
-            setRegions[s] = [];
-            foreach (int r in _sets[s].Regions)
+            if (written.TryAdd(_sets[s].Regions, 0))
             {
-                int region = _pin!.Region[r];
-                if (region >= 0 && !setRegions[s].Contains(region))
+                foreach (int region in Columns(s).Regions)
                 {
-                    setRegions[s].Add(region);
                     used[region] = true;
                 }
             }
@@ -894,14 +885,22 @@ internal sealed partial class StoreCut
 
         for (int s = 0; s < _sets.Length; s++)
         {
-            w.PatchU32(8 + (s * 4), (uint)w.Length);
-            w.U16(0);
-            w.U16(0);
-            w.U16(setRegions[s].Count);
-            foreach (int region in setRegions[s])
+            int[] old = _sets[s].Regions;
+            uint at = written[old];
+            if (at == 0)
             {
-                w.U16(regionMap[region]);
+                written[old] = at = (uint)w.Length;
+                int[] left = Columns(s).Regions;
+                w.U16(0);
+                w.U16(0);
+                w.U16(left.Length);
+                foreach (int region in left)
+                {
+                    w.U16(regionMap[region]);
+                }
             }
+
+            w.PatchU32(8 + (s * 4), at);
         }
 
         return w.ToArray();
@@ -933,7 +932,7 @@ internal sealed partial class StoreCut
             return (oldRegions, plain);
         }
 
-        (int[] column, int[] regions) = Columns(outer);
+        (int[] column, int[] regions, _) = Columns(outer);
         int[] raw = new int[width];
         double[] sums = new double[regions.Length];
         var rows = new int[inners.Count][];
@@ -966,11 +965,11 @@ internal sealed partial class StoreCut
 
     // With pins, each old column's new column (where its region over the axes left first appears, -1 for one that drops or
     // folds) and the new columns' regions, worked out once for each old set.
-    private (int[] Column, int[] Regions) Columns(int outer)
+    private (int[] Column, int[] Regions, float[] Scalars) Columns(int outer)
     {
-        if (!_pin!.Columns.TryGetValue(outer, out var columns))
+        int[] oldRegions = outer == ZeroSet ? [] : _sets[outer].Regions;
+        if (!_pin!.Columns.TryGetValue(oldRegions, out var columns))
         {
-            int[] oldRegions = outer == ZeroSet ? [] : _sets[outer].Regions;
             var at = new Dictionary<int, int>();
             var regions = new List<int>();
             int[] column = new int[oldRegions.Length];
@@ -985,7 +984,13 @@ internal sealed partial class StoreCut
                 }
             }
 
-            _pin.Columns[outer] = columns = (column, [.. regions]);
+            float[] scalars = new float[oldRegions.Length];
+            for (int c = 0; c < oldRegions.Length; c++)
+            {
+                scalars[c] = _pin.Scalars[oldRegions[c]];
+            }
+
+            _pin.Columns[oldRegions] = columns = (column, [.. regions], scalars);
         }
 
         return columns;
@@ -1273,6 +1278,7 @@ internal sealed partial class StoreCut
         // Each row's new packed index, by its old one, and each old set's new columns.
         public Dictionary<uint, uint> Added { get; } = [];
 
-        public Dictionary<int, (int[] Column, int[] Regions)> Columns { get; } = [];
+        // By the old set's region array, which sets at one offset share.
+        public Dictionary<int[], (int[] Column, int[] Regions, float[] Scalars)> Columns { get; } = new(ReferenceEqualityComparer.Instance);
     }
 }

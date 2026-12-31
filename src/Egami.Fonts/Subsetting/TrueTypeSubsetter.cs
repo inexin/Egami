@@ -51,7 +51,7 @@ internal static class TrueTypeSubsetter
         int[]? bearings = instance is null ? null : new int[oldIds.Length];
         var glyphs = new ByteWriter();
         var offsets = new uint[oldIds.Length + 1];
-        long expanded = 0;
+        long expanded = 0, simple = 0;
         for (int i = 0; i < oldIds.Length; i++)
         {
             offsets[i] = (uint)glyphs.Length;
@@ -63,7 +63,7 @@ internal static class TrueTypeSubsetter
 
             if (instance is not null)
             {
-                Instancer.StaticGlyph varied = Instancer.Glyph(face, instance, old, map, ref expanded);
+                Instancer.StaticGlyph varied = Instancer.Glyph(face, instance, old, map, ref expanded, ref simple);
                 advances![i] = varied.Advance;
                 bearings![i] = varied.LeftBearing;
                 glyphs.Bytes(options.DropHinting ? WithoutInstructions(varied.Data, 0) : varied.Data);
