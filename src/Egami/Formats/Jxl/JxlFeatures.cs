@@ -391,11 +391,13 @@ internal static class JxlFeatures
         List<SplineSample> drawn = [];
         // The pixels the samples cover, counted before any is drawn: a sample's reach grows with its color, which the level 10
         // estimate takes the logarithm of. At ordinary colors a sample covers up to about seven times what the estimate counts
-        // for it, so eight times the estimate is allowed where that is more than the frame's own allowance.
+        // for it, so eight times the estimate is allowed where that is more than the frame's own allowance, but never more than
+        // four times that allowance: the estimate alone can be large in a small frame.
         long area = 0;
         long pixels = (long)frame.Width * frame.Height;
         ulong estimated = (ulong)UInt128.Min(EstimatedSplineArea(splines, correlationX, correlationB, SplineAreaLimit(pixels)), SplineAreaLimit(pixels));
-        long limit = Math.Max(Math.Min(1L << 42, (256L * pixels) + (1L << 28)), 8 * (long)estimated);
+        long own = Math.Min(1L << 42, (256L * pixels) + (1L << 28));
+        long limit = Math.Clamp(8 * (long)estimated, own, 4 * own);
         foreach (JxlQuantSpline q in splines.Splines)
         {
             float[][] xyb = [new float[32], new float[32], new float[32]];
