@@ -25,16 +25,16 @@ internal static class ColorGlyphDrawing
     /// <summary>Draws a blurred color glyph, or a shadow a file cannot hold, into an image, at no more than 1024 pixels a side, and the image onto the canvas.</summary>
     private static void DrawAsImage(Canvas canvas, Font font, Typeface face, ColorGlyph glyph, Vector2 origin, Paint paint, float sigma, Matrix3x2? glyphTransform)
     {
-        // The image covers where the glyph lies in the text's coordinates: its box, or where it has none, room for a glyph that
-        // overhangs its em, slanted, turned and squeezed as Draw places it, and the blur around that.
+        // The image covers where the glyph lies in the text's coordinates: its box, or where it has none with an area, room for a
+        // glyph that overhangs its em, slanted, turned and squeezed as Draw places it, and the blur around that.
         float size = font.Size, unit = font.Scale, reach = 3 * sigma;
-        RectF box = Bounds(face, glyph) is GlyphExtents e
+        RectF box = Bounds(face, glyph) is GlyphExtents { IsEmpty: false } e
             ? RectF.FromEdges(e.XMin * unit, -e.YMax * unit, e.XMax * unit, -e.YMin * unit)
             : RectF.FromEdges(-0.5f * size, -1.5f * size, 2 * size, 0.75f * size);
         Matrix3x2 placed = (font.AppliedSynthesis & FontSynthesis.Italic) != 0 ? new Matrix3x2(1, 0, -Synthesis.Skew, 1, 0, 0) : Matrix3x2.Identity;
         placed = placed * (glyphTransform ?? Matrix3x2.Identity) * Matrix3x2.CreateTranslation(origin);
         RectF area = Canvas.MapRect(box, placed);
-        if (box.IsEmpty || area.IsEmpty)
+        if (area.IsEmpty)
         {
             return;
         }

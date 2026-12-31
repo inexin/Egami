@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 
 using Egami.Fonts;
 
@@ -15,9 +16,9 @@ internal static class SyntheticFont
     /// A face whose glyph 1 draws <paramref name="contours"/> and is mapped from each of <paramref name="chars"/>. With
     /// <paramref name="transforms"/>, glyph 2, mapped from 'C', is a color glyph: that many nested scales by
     /// <paramref name="scale"/> around glyph 1 filled red, or filled with the COLR paint table <paramref name="fill"/>. The
-    /// palette is red, then blue.
+    /// palette is red, then blue. With <paramref name="emptyClipBox"/> the color glyph has a clip box with no area.
     /// </summary>
-    public static Typeface Build(int unitsPerEm, (short X, short Y)[][] contours, string chars = "A", int? transforms = null, int scale = 1, byte[]? fill = null)
+    public static Typeface Build(int unitsPerEm, (short X, short Y)[][] contours, string chars = "A", int? transforms = null, int scale = 1, byte[]? fill = null, bool emptyClipBox = false)
     {
         byte[] glyph = Glyph(contours);
         int glyphs = transforms is null ? 2 : 3;
@@ -33,7 +34,7 @@ internal static class SyntheticFont
         };
         if (transforms is int n)
         {
-            tables["COLR"] = Colr(n, scale, fill ?? Solid(0));
+            tables["COLR"] = Colr(n, scale, fill ?? Solid(0), emptyClipBox);
             tables["CPAL"] = Join([], U16(0), U16(2), U16(1), U16(2), U32(14), U16(0), [0, 0, 255, 255, 255, 0, 0, 255]);
         }
 
@@ -134,7 +135,7 @@ internal static class SyntheticFont
         return Join([], U16(0), U16(1), U16(3), U16(1), U32(12), table);
     }
 
-    private static byte[] Colr(int transforms, int scale, byte[] fill)
+    private static byte[] Colr(int transforms, int scale, byte[] fill, bool emptyClipBox)
     {
         // Header, then a base glyph list of one record whose paint follows it.
         var bytes = new List<byte>(Join([], U16(1), U16(0), U32(0), U32(0), U16(0), U32(34), U32(0), U32(0), U32(0), U32(0)));
@@ -147,6 +148,13 @@ internal static class SyntheticFont
 
         bytes.AddRange([10, 0, 0, 6, .. U16(1)]);
         bytes.AddRange(fill);
+        if (emptyClipBox)
+        {
+            // A ClipList of one record, glyph 2, its ClipBox of four zeros right after it.
+            U32(bytes.Count).CopyTo(CollectionsMarshal.AsSpan(bytes)[22..]);
+            bytes.AddRange([1, .. U32(1), .. U16(2), .. U16(2), 0, 0, 12, 1, .. new byte[8]]);
+        }
+
         return [.. bytes];
     }
 

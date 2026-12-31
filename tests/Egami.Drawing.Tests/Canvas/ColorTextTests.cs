@@ -206,6 +206,26 @@ public class ColorTextTests
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void AShadowOfAGlyphWithAnEmptyClipBoxIsSaved(float blur)
+    {
+        byte[] fill = [2, 0, 0, 0x40, 0];
+        Typeface face = SyntheticFont.Build(1000, [SyntheticFont.Box(100, 0, 900, 800)], transforms: 0, fill: [32, 0, 0, 8, 12, 0, 0, 13, .. fill, .. fill], emptyClipBox: true);
+        FontCollection fonts = new();
+        fonts.Add(face);
+        TextStyle style = new() { FontFamilies = [fonts.Families[0]], Size = 40, Shadows = [new TextShadow(new Vector2(60, 0), blur, new Rgba8(0, 0, 255, 255))] };
+        using var stream = new MemoryStream(Saved(Paragraph.Create("C", new ParagraphStyle { DefaultStyle = style }).Layout(100)));
+        using Raster<Rgba8> played = Raster.Create(130, 80, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = played.CreateCanvas())
+        {
+            canvas.DrawPicture(Picture.Load(stream));
+        }
+
+        Assert.Contains(Pixels(played), p => p.B > 200 && p.R < 100);
+    }
+
+    [Theory]
     [MemberData(nameof(Faces))]
     public void AShadowedEmojiOfNoSizeIsSaved(string kind) => Assert.NotEmpty(Saved(ShadowedEmoji(Face(kind), 0)));
 
