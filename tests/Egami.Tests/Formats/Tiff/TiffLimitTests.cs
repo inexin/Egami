@@ -80,6 +80,53 @@ public class TiffLimitTests
     }
 
     [Fact]
+    public void APlanarPageOfManySamplesIsHeldToTheTotalLimit()
+    {
+        // Ten million samples in a page of one row a strip, of which the file holds the first.
+        byte[] file = ManySamples(100, 100, samples: 1000, compression: 1, photometric: 1, planar: 2, bits: 8, format: 1, rowsPerStrip: 1);
+        EgamiContext context = new() { Limits = SafetyLimits.Default with { MaxTotalBytes = 1_000_000 } };
+
+        Assert.Throws<LimitExceededException>(() => Raster.Load(file, context: context).Dispose());
+    }
+
+    [Fact]
+    public void AStripTooTallForOneBufferIsALimit()
+    {
+        // One strip of 16384 x 16384 float pixels is more than an array holds.
+        byte[] file = ManySamples(16384, 16384, samples: 4, compression: 50002, photometric: 2, planar: 1, bits: 32, format: 3, rowsPerStrip: 16384);
+
+        Assert.Throws<LimitExceededException>(() => Raster.Load(file).Dispose());
+    }
+
+    // A page with one strip of data, every sample alike in size and kind, two bytes long.
+    private static byte[] ManySamples(int width, int height, int samples, int compression, int photometric, int planar, int bits, int format, int rowsPerStrip)
+    {
+        const int Data = 8;
+        (int Tag, int Type, int Value)[] entries =
+        [
+            (256, Long, width), (257, Long, height), (258, Short, bits), (259, Short, compression), (262, Short, photometric),
+            (273, Long, Data), (277, Short, samples), (278, Long, rowsPerStrip), (279, Long, 2), (284, Short, planar), (339, Short, format),
+        ];
+        using MemoryStream file = new();
+        BinaryWriter writer = new(file);
+        writer.Write("II*\0"u8);
+        writer.Write(Data + 2);
+        writer.Write((ushort)0x0AFF);
+        writer.Write((ushort)entries.Length);
+        foreach ((int tag, int type, int value) in entries)
+        {
+            writer.Write((ushort)tag);
+            writer.Write((ushort)type);
+            writer.Write(1);
+            writer.Write(value);
+        }
+
+        writer.Write(0);
+        writer.Flush();
+        return file.ToArray();
+    }
+
+    [Fact]
     public void GdalItemsWithoutSpaceBetweenThemAreAllRead()
     {
         byte[] xml = Encoding.UTF8.GetBytes("<GDALMetadata><Item name=\"A\">1</Item><Item name=\"B\">2</Item><Item name=\"E\"/><Item name=\"C\">3</Item></GDALMetadata>\0");

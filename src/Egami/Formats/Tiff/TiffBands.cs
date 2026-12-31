@@ -30,7 +30,12 @@ internal static class TiffBands
         }
 
         input.Limits.CheckFrameSize(page.Width, page.Height);
-        page.CheckSampleBytes(input.Limits);
+
+        // A planar page's band is a plane of its own, so the other samples are not decoded.
+        if (!page.Planar)
+        {
+            page.CheckSampleBytes(input.Limits);
+        }
 
         // Nothing is dropped or offset here: those warnings are Load's.
         Drop(page.Warnings, "Tiff.ExtraSamplesDropped");

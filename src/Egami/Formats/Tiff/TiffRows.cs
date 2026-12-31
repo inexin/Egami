@@ -70,7 +70,7 @@ internal sealed partial class TiffRows<TNatural> : RowSource
         {
             if (Banded(page))
             {
-                _band = input.RentScratch(checked(_stride * page.UnitHeight), ClearMode.Zero);
+                _band = input.RentScratch(TiffPage.ArrayLength((long)page.Width * TNatural.Layout.BytesPerPixel * page.UnitHeight), ClearMode.Zero);
             }
 
             if (_inPlace)
@@ -86,7 +86,7 @@ internal sealed partial class TiffRows<TNatural> : RowSource
             {
                 if (page.Planar)
                 {
-                    _chunky = new byte[(int)((((long)page.UnitWidth * page.Samples * page.Bits) + 7) / 8)];
+                    _chunky = new byte[TiffPage.ArrayLength((((long)page.UnitWidth * page.Samples * page.Bits) + 7) / 8)];
                 }
 
                 if (!page.Subsampled && !_convert.IsDirect)
