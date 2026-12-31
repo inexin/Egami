@@ -9,7 +9,8 @@ namespace Egami.Barcodes.Reading;
 /// </summary>
 internal static class LinearScanner
 {
-    // The longest list of candidates of one content that is searched through rather than indexed.
+    // The longest list of candidates that is searched through rather than indexed, and the most that wait for a second read
+    // without the lines read being remembered.
     private const int SearchedList = 32;
 
     /// <summary>
@@ -46,18 +47,20 @@ internal static class LinearScanner
         }
 
         // A symbol read on one line only: the lines next to it, where small or glary symbols often read, get a look before it
-        // is given up (the scan lines can be further apart than such a symbol is tall). A line is read once however many symbols
-        // are waiting next to it: reading it reads all of them.
+        // is given up (the scan lines can be further apart than such a symbol is tall). With many symbols waiting, a line is read
+        // once however many of them are next to it: reading it reads all of them.
         foreach (Reads reads in swapped is null ? [normal] : (Reads[])[normal, swapped])
         {
-            HashSet<(Vector2 Start, Vector2 Step, int Length)> looked = [];
-            foreach (Candidate candidate in reads.Votes.Values.SelectMany(v => v).Where(c => !c.Reported).ToList())
+            List<Candidate> waiting = reads.Votes.Values.SelectMany(v => v).Where(c => !c.Reported).ToList();
+            // A few are cheaper to read again than to remember the lines for.
+            HashSet<(Vector2 Start, Vector2 Step, int Length)>? looked = waiting.Count > SearchedList ? [] : null;
+            foreach (Candidate candidate in waiting)
             {
                 var across = new Vector2(-candidate.LineStep.Y, candidate.LineStep.X);
                 for (int d = 1; d <= 16 && !candidate.Reported; d++)
                 {
                     Vector2 start = candidate.LineStart + (across * ((d + 1) / 2 * (d % 2 == 0 ? -1 : 1)));
-                    if (start.X < 0 || start.Y < 0 || start.X >= image.Width || start.Y >= image.Height || !looked.Add((start, candidate.LineStep, candidate.LineLength)))
+                    if (start.X < 0 || start.Y < 0 || start.X >= image.Width || start.Y >= image.Height || looked?.Add((start, candidate.LineStep, candidate.LineLength)) == false)
                     {
                         continue;
                     }
