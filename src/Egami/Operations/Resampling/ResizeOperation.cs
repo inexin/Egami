@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 using Egami.Operations.Geometry;
 using Egami.Pixels;
@@ -761,26 +762,41 @@ internal readonly record struct RowRange(bool Opaque, float Low = 0, float High 
     /// <summary>Reads the colors of working pixels.</summary>
     internal static RowRange Of(ReadOnlySpan<float> pixels, bool opaque)
     {
-        // Four pixels a turn. The native operations keep the second operand for a value that is not a number.
+        // Four pixels a turn. A value that is not a number is passed over.
         ReadOnlySpan<Vector256<float>> pairs = MemoryMarshal.Cast<float, Vector256<float>>(pixels);
         Vector256<float> lows = Vector256<float>.Zero, highs = Vector256<float>.Zero;
         int i = 0;
         for (; i + 1 < pairs.Length; i += 2)
         {
             Vector256<float> first = pairs[i], second = pairs[i + 1];
-            lows = Vector256.MinNative(second, Vector256.MinNative(first, lows));
-            highs = Vector256.MaxNative(second, Vector256.MaxNative(first, highs));
+            lows = Least(second, Least(first, lows));
+            highs = Greatest(second, Greatest(first, highs));
         }
 
+        // Neither holds anything but numbers here, so the native operations will do.
         Vector128<float> low = Vector128.MinNative(lows.GetLower(), lows.GetUpper()), high = Vector128.MaxNative(highs.GetLower(), highs.GetUpper());
         foreach (Vector128<float> pixel in MemoryMarshal.Cast<float, Vector128<float>>(pixels[(i * 8)..]))
         {
-            low = Vector128.MinNative(pixel, low);
-            high = Vector128.MaxNative(pixel, high);
+            low = Least(pixel, low);
+            high = Greatest(pixel, high);
         }
 
         return new(opaque, MathF.Min(low[0], MathF.Min(low[1], low[2])), MathF.Max(high[0], MathF.Max(high[1], high[2])));
     }
+
+    // x86's minimum and maximum give the second operand where the first is not a number, in one instruction. Elsewhere they give
+    // not a number, and the IEEE 754 minimumNumber and maximumNumber give the number.
+    private static Vector256<float> Least(Vector256<float> value, Vector256<float> kept) =>
+        Sse.IsSupported ? Vector256.MinNative(value, kept) : Vector256.MinNumber(value, kept);
+
+    private static Vector256<float> Greatest(Vector256<float> value, Vector256<float> kept) =>
+        Sse.IsSupported ? Vector256.MaxNative(value, kept) : Vector256.MaxNumber(value, kept);
+
+    private static Vector128<float> Least(Vector128<float> value, Vector128<float> kept) =>
+        Sse.IsSupported ? Vector128.MinNative(value, kept) : Vector128.MinNumber(value, kept);
+
+    private static Vector128<float> Greatest(Vector128<float> value, Vector128<float> kept) =>
+        Sse.IsSupported ? Vector128.MaxNative(value, kept) : Vector128.MaxNumber(value, kept);
 
     internal RowRange With(in RowRange other) => new(Opaque && other.Opaque, MathF.Min(Low, other.Low), MathF.Max(High, other.High));
 }
