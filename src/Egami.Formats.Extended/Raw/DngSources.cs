@@ -300,8 +300,8 @@ internal static class DngSources
         (frame.Opcodes1, frame.Opcodes2, frame.Opcodes3) = (details.Opcodes1, details.Opcodes2, details.Opcodes3);
         if (RawCameraTable.Find(details.Make, details.Model) is RawCameraEntry camera)
         {
-            frame.Profile = camera.Profile;
-            frame.BaselineExposure = details.BaselineExposure != 0 ? details.BaselineExposure : camera.Profile.BaselineExposure;
+            frame.Profile = camera.ProfileFor(raster.Width, raster.Height);
+            frame.BaselineExposure = details.BaselineExposure != 0 ? details.BaselineExposure : frame.Profile.BaselineExposure;
         }
         else if (details.CameraToXyz.Count == 9)
         {

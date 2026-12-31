@@ -151,7 +151,8 @@ internal static class MakerParser
             : null;
 
         // Hasselblad also sold Sony's cameras under its own name; their files are Sony's ARW.
-        if (kind == RawKind.Hasselblad && Ascii(header, bigEndian, first, RawTags.Model) is string model && IsSonyBuilt(model))
+        if (kind == RawKind.Hasselblad && Ascii(header, bigEndian, first, RawTags.Model) is string model && IsSonyBuilt(model)
+            && !IsPlainPicture(header, bigEndian, first))
         {
             return RawKind.Arw;
         }

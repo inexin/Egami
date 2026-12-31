@@ -136,7 +136,11 @@ public class RawOlderFormatsTests
     [InlineData("SEIKO EPSON CORP.", true)]
     [InlineData("Mamiya", false)]
     [InlineData("Hasselblad", true)]
-    public void AnOrdinaryTiffFromTheseMakersStaysATiff(string make, bool namesItsSubfileType)
+    [InlineData("Hasselblad", true, "Lunar")]
+    [InlineData("HASSELBLAD", false, "Stellar")]
+    [InlineData("Hasselblad", true, "HV")]
+    [InlineData("Hasselblad", false, "Lusso")]
+    public void AnOrdinaryTiffFromTheseMakersStaysATiff(string make, bool namesItsSubfileType, string? model = null)
     {
         TiffBuilder.Ifd picture = new();
         picture.Tags.AddRange([TiffTag.Long(256, 4), TiffTag.Long(257, 2), TiffTag.Short(258, 8, 8, 8), TiffTag.Short(259, 1),
@@ -144,6 +148,11 @@ public class RawOlderFormatsTests
         if (namesItsSubfileType)
         {
             picture.Tags.Add(TiffTag.Long(254, 0));
+        }
+
+        if (model is not null)
+        {
+            picture.Tags.Add(TiffTag.Ascii(272, model));
         }
 
         picture.Units.Add([.. Enumerable.Range(0, 24).Select(i => (byte)(i * 10))]);
@@ -324,10 +333,35 @@ public class RawOlderFormatsTests
         const int Width = 340, Height = 260;
         ushort[] image = ColourImage(Width, Height, 1064, 2064, 1564);
         byte[] damaged = Jpeg(320, 240, (200, 120, 80), repaired: false);
-        damaged.AsSpan(20, damaged.Length - 40).Fill(0xFF);
+
+        // The frame header stays, so the preview has its size; the scan asks for Huffman tables that were never given.
+        int scan = damaged.AsSpan().IndexOf([(byte)0xFF, (byte)0xDA]);
+        Assert.True(scan > 0);
+        damaged[scan + 6] = 0x33;
         byte[] file = Erf(Width, Height, EpsonBlocks(image, Width, Height), black: [64, 64, 64, 64], picture: (320, 240), preview: damaged);
         using Raster raster = Raster.Load(file, Context, new RawReaderOptions { ColorNoiseReduction = 0, LensCorrections = false });
+        RawDetails details = Assert.IsType<RawDetails>(raster.Metadata.FormatDetails);
+        Assert.Contains(details.Previews, p => (p.Width, p.Height) == (320, 240));
         Assert.Contains(raster.Metadata.Warnings, w => w.Id == "Raw.WhiteBalanceDaylight");
+    }
+
+    [Fact]
+    public void ADngSavedFromAMosaicKeepsTheColourOfItsBacksSize()
+    {
+        const int Width = 7224, Height = 5420;
+        byte[] file = Hasselblad("Hasselblad H3D", Width, Height, 1, new byte[Width * Height * 2]);
+        using MemoryStream saved = new();
+        using (Raster<Gray16> mosaic = Raster.Load<Gray16>(file, Context, Mosaic))
+        {
+            Assert.Equal("Hasselblad 39-Coated", Assert.IsType<RawDetails>(mosaic.Metadata.FormatDetails).ProfileName);
+            mosaic.Save(saved, RawFormat.Info, new DngWriterOptions { Preview = DngPreview.None });
+        }
+
+        byte[] dng = saved.ToArray();
+        Assert.True(RawTiff.TryHeader(dng, out bool bigEndian, out _, out uint first));
+        RawIfd written = new RawTiff(new RawSource(dng, dng.Length), bigEndian).ReadIfd(first)!;
+        double[] own = RawCameraTable.Find("Hasselblad", "Hasselblad H3D")!.ProfileFor(Width, Height).ColorMatrix1!;
+        Assert.Equal(own.Select(v => Math.Round(v, 3)), written.Doubles(RawTags.ColorMatrix1, 12)!.Select(v => Math.Round(v, 3)));
     }
 
     [Fact]
