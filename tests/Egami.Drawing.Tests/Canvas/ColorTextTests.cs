@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using Egami.Fonts;
+using Egami.Fonts.Layout;
 using Egami.Pixels;
 
 namespace Egami.Drawing.Tests.Canvas;
@@ -105,6 +106,56 @@ public class ColorTextTests
         int[] diffs = [.. Pixels(a).Zip(Pixels(b)).Select(p => Math.Max(Math.Abs(p.First.A - p.Second.A), Math.Abs((p.First.R * p.First.A / 255) - (p.Second.R * p.Second.A / 255))))];
         Assert.True(diffs.Average() < 1, $"The mean difference is {diffs.Average()} levels.");
         Assert.True(diffs.Max() <= 64, $"The largest difference is {diffs.Max()} levels.");
+    }
+
+    [Theory]
+    [MemberData(nameof(Faces))]
+    public void ASavedSharpShadowPlaysAsItIsDrawn(string kind)
+    {
+        TextLayout layout = ShadowedEmoji(Face(kind), 40);
+        using Raster<Rgba8> direct = Raster.Create(130, 80, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = direct.CreateCanvas())
+        {
+            canvas.DrawTextLayout(layout, Vector2.Zero);
+        }
+
+        byte[] file = Saved(layout);
+        using var stream = new MemoryStream(file);
+        using Raster<Rgba8> played = Raster.Create(130, 80, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = played.CreateCanvas())
+        {
+            canvas.DrawPicture(Picture.Load(stream));
+        }
+
+        Assert.Contains(Pixels(played), p => p.B > 240 && p.R < 10);
+        Assert.True(Pixels(direct).Zip(Pixels(played)).Average(p => Math.Abs(p.First.R - p.Second.R) + Math.Abs(p.First.B - p.Second.B)) < 2);
+
+        // A glyph of outlines stays outlines: no image is kept for its shadow.
+        if (kind.StartsWith("colr", StringComparison.Ordinal))
+        {
+            Assert.Equal(-1, file.AsSpan().IndexOf("IMAG"u8));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Faces))]
+    public void AShadowedEmojiOfNoSizeIsSaved(string kind) => Assert.NotEmpty(Saved(ShadowedEmoji(Face(kind), 0)));
+
+    private static TextLayout ShadowedEmoji(Typeface face, float size)
+    {
+        FontCollection fonts = new();
+        fonts.Add(face);
+        TextStyle style = new() { FontFamilies = [fonts.Families[0]], Size = size, Shadows = [new TextShadow(new Vector2(60, 0), 0, new Rgba8(0, 0, 255, 255))] };
+        return Paragraph.Create("\U0001F600", new ParagraphStyle { DefaultStyle = style }).Layout(100);
+    }
+
+    private static byte[] Saved(TextLayout layout)
+    {
+        var recorder = new PictureRecorder(new RectF(0, 0, 130, 80));
+        recorder.DrawTextLayout(layout, Vector2.Zero);
+        using var stream = new MemoryStream();
+        recorder.Finish().Save(stream);
+        return stream.ToArray();
     }
 
     [Fact]

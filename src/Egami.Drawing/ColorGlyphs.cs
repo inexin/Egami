@@ -63,16 +63,13 @@ internal static class ColorGlyphDrawing
             return;
         }
 
-        // A shadow is the glyph's shape in one color. A canvas that keeps pixels recolors them in a layer; another need not
-        // keep what that takes apart, so it shows the color through the shape as a mask.
+        // A shadow is the glyph's shape in one color. A picture being saved takes the glyph with every fill in that color, which
+        // stays vector and needs nothing special of the canvas it is played on. A canvas that keeps pixels recolors them in a
+        // layer; another need not keep what that takes apart, so it shows the color through the shape as a mask.
+        bool flat = silhouette && sigma == 0 && canvas is PictureRecorder { ExpandText: true };
+        silhouette &= !flat;
         if (silhouette && sigma == 0 && !canvas.DrawsAtOnce)
         {
-            if (canvas is PictureRecorder { ExpandText: true })
-            {
-                DrawAsImage(canvas, font, face, glyph, origin, paint, sigma, glyphTransform);
-                return;
-            }
-
             DrawThroughShape(canvas, font, face, glyph, origin, new SolidPaint(foreground), alpha, paint.BlendMode, glyphTransform);
             return;
         }
@@ -113,11 +110,16 @@ internal static class ColorGlyphDrawing
                     canvas.ClipRect(RectF.FromEdges(box.XMin, box.YMin, box.XMax, box.YMax));
                 }
 
-                paintGlyph.Paint.Accept(new Visitor(canvas, face, foreground, foregroundPaint, text));
+                paintGlyph.Paint.Accept(new Visitor(canvas, face, foreground, foregroundPaint, text, flat));
                 break;
             case BitmapColorGlyph bitmap:
                 if (Decode(bitmap) is Raster<Rgba8> image)
                 {
+                    if (flat)
+                    {
+                        Fill(image, foreground);
+                    }
+
                     GlyphExtents b = bitmap.Bounds;
                     var target = RectF.FromEdges(b.XMin * scale, -b.YMax * scale, b.XMax * scale, -b.YMin * scale);
                     canvas.DrawImage(image, target, target.Width < image.Width ? s_shrinkSampling : s_growSampling);
@@ -140,6 +142,21 @@ internal static class ColorGlyphDrawing
         {
             decoded?.Dispose();
         }
+    }
+
+    // Gives every pixel of a decoded glyph the color, and leaves its alpha.
+    private static void Fill(Raster<Rgba8> image, RgbaF32 color)
+    {
+        byte r = Byte(color.R), g = Byte(color.G), b = Byte(color.B);
+        for (int y = 0; y < image.Height; y++)
+        {
+            foreach (ref Rgba8 pixel in image.Row(y))
+            {
+                pixel = new Rgba8(r, g, b, pixel.A);
+            }
+        }
+
+        static byte Byte(float c) => (byte)MathF.Round(Math.Clamp(c, 0, 1) * 255);
     }
 
     // A method of its own, so that only a shadow drawn this way pays for what the mask's drawing captures.
@@ -232,7 +249,7 @@ internal static class ColorGlyphDrawing
     };
 
     /// <summary>A color line's stops brought into 0 to 1, with the fraction of the original line they span.</summary>
-    private static (GradientStop[] Stops, float Start, float End) Normalize(ColorLine line, RgbaF32 foreground)
+    private static (GradientStop[] Stops, float Start, float End) Normalize(ColorLine line, RgbaF32 foreground, bool flat)
     {
         if (line.Stops.Count == 0)
         {
@@ -251,10 +268,17 @@ internal static class ColorGlyphDrawing
         {
             ColorStop stop = line.Stops[i];
             float t = Math.Clamp((stop.Offset - min) / (max - min), 0, 1);
-            stops[i] = new GradientStop(t, Clamp(stop.Color.Resolve(foreground)));
+            stops[i] = new GradientStop(t, Resolve(stop.Color, foreground, flat));
         }
 
         return (stops, min, max);
+    }
+
+    // The color a fill or a stop takes: in a flat shadow the foreground, the shadow's color, as strong as the glyph's own.
+    private static RgbaF32 Resolve(GlyphColor value, RgbaF32 foreground, bool flat)
+    {
+        RgbaF32 color = Clamp(value.Resolve(foreground));
+        return flat ? foreground with { A = color.A } : color;
     }
 
     private static RgbaF32 Clamp(RgbaF32 c) => new(Math.Clamp(c.R, 0, 1), Math.Clamp(c.G, 0, 1), Math.Clamp(c.B, 0, 1), Math.Clamp(c.A, 0, 1));
@@ -356,7 +380,7 @@ internal static class ColorGlyphDrawing
     }
 
     /// <summary>Walks a paint graph, drawing each node with canvas calls in font units, y up.</summary>
-    private sealed class Visitor(Canvas canvas, Typeface face, RgbaF32 foreground, Paint? foregroundPaint, Matrix3x2 text) : IColorPaintVisitor
+    private sealed class Visitor(Canvas canvas, Typeface face, RgbaF32 foreground, Paint? foregroundPaint, Matrix3x2 text, bool flat) : IColorPaintVisitor
     {
         public void VisitLayers(ColorLayersPaint paint)
         {
@@ -378,7 +402,7 @@ internal static class ColorGlyphDrawing
                 return;
             }
 
-            canvas.DrawPaint(new SolidPaint(Clamp(paint.Color.Resolve(foreground))));
+            canvas.DrawPaint(new SolidPaint(Resolve(paint.Color, foreground, flat)));
         }
 
         public void VisitLinearGradient(ColorLinearGradientPaint paint)
@@ -392,7 +416,7 @@ internal static class ColorGlyphDrawing
                 p1 = p0 + (n * Vector2.Dot(paint.P1 - p0, n));
             }
 
-            (GradientStop[] stops, float start, float end) = Normalize(paint.Line, foreground);
+            (GradientStop[] stops, float start, float end) = Normalize(paint.Line, foreground, flat);
             Vector2 a = Vector2.Lerp(p0, p1, start), b = Vector2.Lerp(p0, p1, end);
             if (a == b)
             {
@@ -404,7 +428,7 @@ internal static class ColorGlyphDrawing
 
         public void VisitRadialGradient(ColorRadialGradientPaint paint)
         {
-            (GradientStop[] stops, float start, float end) = Normalize(paint.Line, foreground);
+            (GradientStop[] stops, float start, float end) = Normalize(paint.Line, foreground, flat);
             Vector2 c0 = Vector2.Lerp(paint.Center0, paint.Center1, start), c1 = Vector2.Lerp(paint.Center0, paint.Center1, end);
             float r0 = paint.Radius0 + ((paint.Radius1 - paint.Radius0) * start), r1 = paint.Radius0 + ((paint.Radius1 - paint.Radius0) * end);
             if ((r0 < 0 || r1 < 0) && !KeepPositiveRadii(paint.Line.Extend, ref stops, ref c0, ref r0, ref c1, ref r1))
@@ -417,7 +441,7 @@ internal static class ColorGlyphDrawing
 
         public void VisitSweepGradient(ColorSweepGradientPaint paint)
         {
-            (GradientStop[] stops, float start, float end) = Normalize(paint.Line, foreground);
+            (GradientStop[] stops, float start, float end) = Normalize(paint.Line, foreground, flat);
             float a0 = paint.StartAngle + ((paint.EndAngle - paint.StartAngle) * start), a1 = paint.StartAngle + ((paint.EndAngle - paint.StartAngle) * end);
             if (a1 == a0)
             {
@@ -470,10 +494,18 @@ internal static class ColorGlyphDrawing
         {
             int count = canvas.SaveLayer();
             paint.Backdrop.Accept(this);
-            canvas.SaveLayer(new LayerOptions { BlendMode = paint.Mode });
+            canvas.SaveLayer(new LayerOptions { BlendMode = flat ? Coverage(paint.Mode) : paint.Mode });
             paint.Source.Accept(this);
             canvas.RestoreToCount(count);
         }
+
+        // With one color everywhere only the alpha a mode gives matters; the modes that mix colors would change the color.
+        private static BlendMode Coverage(BlendMode mode) => mode switch
+        {
+            BlendMode.Modulate => BlendMode.DestinationIn,
+            >= BlendMode.Plus => BlendMode.SourceOver,
+            _ => mode,
+        };
     }
 
     /// <summary>The box a paint graph can paint: the union of its glyph clips, transformed; unbounded when a fill has no clip.</summary>

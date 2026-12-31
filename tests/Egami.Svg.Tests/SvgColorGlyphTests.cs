@@ -43,6 +43,26 @@ public class SvgColorGlyphTests
         Assert.Contains(Pixels(image, 0), p => p.R > 150 && p.B < 100);
     }
 
+    [Theory]
+    [MemberData(nameof(Faces))]
+    public void ASavedPicturesColorGlyphShadowKeepsItsShapeOnAnSvg(string kind)
+    {
+        FontCollection fonts = new();
+        fonts.Add(Face(kind));
+        TextStyle style = new() { FontFamilies = [fonts.Families[0]], Size = 40, Shadows = [new TextShadow(new Vector2(60, 0), 0, new Rgba8(0, 0, 255, 255))] };
+        var recorder = new PictureRecorder(new RectF(0, 0, 130, 80));
+        recorder.DrawTextLayout(Paragraph.Create("\U0001F600", new ParagraphStyle { DefaultStyle = style }).Layout(100), Vector2.Zero);
+        using var stream = new MemoryStream();
+        recorder.Finish().Save(stream);
+        stream.Position = 0;
+        Picture loaded = Picture.Load(stream);
+        (_, SvgDocument doc) = SvgCanvasTests.Write(c => c.DrawPicture(loaded), width: 130, height: 80);
+
+        using Raster<Rgba8> image = Render(doc, 130, 80);
+        Assert.Contains(Pixels(image, 60), p => p.R < 10 && p.B > 240);
+        Assert.Equal(Rgba8.White, image.Row(0)[129]);
+    }
+
     private static Raster<Rgba8> Render(SvgDocument doc, int width, int height)
     {
         Raster<Rgba8> image = Raster.Create(width, height, Rgba8.White);
