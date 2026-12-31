@@ -335,7 +335,7 @@ public class RawOlderFormatsTests
     {
         const int Width = 340, Height = 260;
         ushort[] image = ColourImage(Width, Height, 1064, 2064, 1564);
-        byte[] file = Erf(Width, Height, EpsonBlocks(image, Width, Height), black: [64, 64, 64, 64], picture: (320, 240), preview: GrayRamp(320, 240));
+        byte[] file = Erf(Width, Height, EpsonBlocks(image, Width, Height), black: [64, 64, 64, 64], picture: (320, 240), preview: GrayRamp(160, 120));
         using Raster raster = Raster.Load(file, Context, new RawReaderOptions { ColorNoiseReduction = 0, LensCorrections = false });
         Assert.Contains(raster.Metadata.Warnings, w => w.Id == "Raw.WhiteBalanceDaylight");
     }
