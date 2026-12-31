@@ -210,38 +210,106 @@ internal static class JxlFilters
         int outWidth = width * factor;
         int outHeight = height * factor;
         float[] output = new float[(long)outWidth * outHeight];
-        parallel.For(outHeight, y =>
+
+        // The weights of each of the factor² output places of one input sample, in the order of its 5 × 5 window.
+        float[] taps = ArrayPool<float>.Shared.Rent(factor * factor * 25);
+        for (int place = 0; place < factor * factor; place++)
         {
-            int refY = y / factor;
-            int my = Math.Min(y % factor, factor - (y % factor) - 1);
-            bool flipV = y % factor >= matN;
-            for (int x = 0; x < outWidth; x++)
+            int oy = place / factor;
+            int ox = place % factor;
+            int kernel = ((Math.Min(oy, factor - oy - 1) * matN) + Math.Min(ox, factor - ox - 1)) * 25;
+            for (int i = 0; i < 25; i++)
             {
-                int refX = x / factor;
-                int mx = Math.Min(x % factor, factor - (x % factor) - 1);
-                bool flipH = x % factor >= matN;
-                int kernel = ((my * matN) + mx) * 25;
-                float sum = 0;
-                float min = float.PositiveInfinity;
-                float max = float.NegativeInfinity;
-                for (int iy = 0; iy < 5; iy++)
+                int ky = oy >= matN ? 4 - (i / 5) : i / 5;
+                int kx = ox >= matN ? 4 - (i % 5) : i % 5;
+                taps[(place * 25) + i] = kernels[kernel + (ky * 5) + kx];
+            }
+        }
+
+        // A file a few dozen bytes long can ask for millions of pixels of this (#777), so a vector of input samples is worked
+        // at a time, from a copy of the band's rows with their mirrored edges, and their window's range is found once for all
+        // of their output places.
+        int lanes = Vector<float>.Count;
+        int padded = (width + lanes - 1) / lanes * lanes;
+        int rowLength = padded + 4;
+        parallel.Rows(height, (top, bottom) =>
+        {
+            ArrayPool<float> pool = ArrayPool<float>.Shared;
+            float[] window = pool.Rent((bottom - top + 4) * rowLength);
+            float[] low = pool.Rent(padded);
+            float[] high = pool.Rent(padded);
+            float[] values = pool.Rent(padded);
+            try
+            {
+                for (int y = top - 2; y < bottom + 2; y++)
                 {
-                    int ky = flipV ? 4 - iy : iy;
-                    int sy = Mirror(refY + iy - 2, height) * stride;
-                    for (int ix = 0; ix < 5; ix++)
+                    Span<float> row = window.AsSpan((y - top + 2) * rowLength, rowLength);
+                    ReadOnlySpan<float> source = plane.AsSpan(Mirror(y, height) * stride, width);
+                    source.CopyTo(row[2..]);
+                    row[0] = source[Mirror(-2, width)];
+                    row[1] = source[Mirror(-1, width)];
+                    for (int x = width; x < rowLength - 2; x++)
                     {
-                        int kx = flipH ? 4 - ix : ix;
-                        float sample = plane[sy + Mirror(refX + ix - 2, width)];
-                        sum += kernels[kernel + (ky * 5) + kx] * sample;
-                        min = MathF.Min(min, sample);
-                        max = MathF.Max(max, sample);
+                        row[x + 2] = source[Mirror(x, width)];
                     }
                 }
 
-                output[((long)y * outWidth) + x] = float.IsFinite(min) ? Math.Clamp(sum, min, max) : float.NaN;
-            }
-        }, minimumPerThread: 16);
+                for (int y = top; y < bottom; y++)
+                {
+                    int first = (y - top) * rowLength;
+                    for (int x = 0; x < padded; x += lanes)
+                    {
+                        Vector<float> min = new(float.PositiveInfinity);
+                        Vector<float> max = new(float.NegativeInfinity);
+                        for (int i = 0; i < 25; i++)
+                        {
+                            Vector<float> sample = new(window, first + (i / 5 * rowLength) + x + (i % 5));
+                            min = Vector.Min(min, sample);
+                            max = Vector.Max(max, sample);
+                        }
 
+                        min.CopyTo(low, x);
+                        max.CopyTo(high, x);
+                    }
+
+                    for (int place = 0; place < factor * factor; place++)
+                    {
+                        ReadOnlySpan<float> weights = taps.AsSpan(place * 25, 25);
+                        for (int x = 0; x < padded; x += lanes)
+                        {
+                            Vector<float> sum = Vector<float>.Zero;
+                            for (int i = 0; i < 25; i++)
+                            {
+                                sum += new Vector<float>(window, first + (i / 5 * rowLength) + x + (i % 5)) * weights[i];
+                            }
+
+                            // Clamped to the window's range, or NaN where the window's minimum is not finite.
+                            Vector<float> min = new(low, x);
+                            Vector<float> max = new(high, x);
+                            Vector<float> clamped = Vector.ConditionalSelect(Vector.LessThan(sum, min), min,
+                                Vector.ConditionalSelect(Vector.GreaterThan(sum, max), max, sum));
+                            Vector<int> finite = Vector.LessThan(Vector.Abs(min), new Vector<float>(float.PositiveInfinity));
+                            Vector.ConditionalSelect(finite, clamped, new Vector<float>(float.NaN)).CopyTo(values, x);
+                        }
+
+                        long at = ((((long)y * factor) + (place / factor)) * outWidth) + (place % factor);
+                        for (int x = 0; x < width; x++)
+                        {
+                            output[at + ((long)x * factor)] = values[x];
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                pool.Return(window);
+                pool.Return(low);
+                pool.Return(high);
+                pool.Return(values);
+            }
+        }, band: 16);
+
+        ArrayPool<float>.Shared.Return(taps);
         return output;
     }
 
