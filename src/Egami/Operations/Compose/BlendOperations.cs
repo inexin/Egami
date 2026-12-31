@@ -54,7 +54,7 @@ internal sealed class BlendColorOperation(
 internal sealed class DrawArithmeticOperation(Raster image, Point position, float k1, float k2, float k3, float k4, bool clamp)
     : IRasterOperation, Scopes.IAreaTranslatable, IHoldsBuffers, IReadsRaster
 {
-    private SelfCopy _self;
+    private SelfCopy _self = new();
 
     public Raster? Reads => image;
 
@@ -62,7 +62,7 @@ internal sealed class DrawArithmeticOperation(Raster image, Point position, floa
 
     public IRasterOperation? InArea(Rect area)
     {
-        return new DrawArithmeticOperation(image, new Point(position.X - area.X, position.Y - area.Y), k1, k2, k3, k4, clamp);
+        return new DrawArithmeticOperation(image, new Point(position.X - area.X, position.Y - area.Y), k1, k2, k3, k4, clamp) { _self = _self };
     }
 
     public Size OutputSize(Size input)

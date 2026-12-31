@@ -11,7 +11,7 @@ namespace Egami.Operations.Compose;
 /// <summary>Sets alpha to a mask's coverage and keeps the straight color, as ImageMagick's CopyOpacity composite does.</summary>
 internal sealed class CopyAlphaOperation(Mask mask) : IRasterOperation, IAreaTranslatable, IHoldsBuffers, IReadsRaster
 {
-    private SelfCopy _self;
+    private SelfCopy _self = new();
 
     public Raster? Reads => mask.Source;
 
@@ -24,7 +24,7 @@ internal sealed class CopyAlphaOperation(Mask mask) : IRasterOperation, IAreaTra
 
     public IRasterOperation? InArea(Rect area)
     {
-        return new CopyAlphaOperation(mask with { Offset = new Point(mask.Offset.X - area.X, mask.Offset.Y - area.Y) });
+        return new CopyAlphaOperation(mask with { Offset = new Point(mask.Offset.X - area.X, mask.Offset.Y - area.Y) }) { _self = _self };
     }
 
     public void Run<TPixel>(OperationInput<TPixel> input)

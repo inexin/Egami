@@ -19,9 +19,9 @@ internal interface IReadsRaster
 
 /// <summary>
 /// The copy a step reads when the raster it takes pixels from is the one being changed. It is made while the first frame runs and
-/// kept for the frames after it, so every frame reads the same pixels. A mutable struct: hold it in a field that is not readonly.
+/// kept for the frames after it, so every frame reads the same pixels. A step and the steps a scope makes from it share one.
 /// </summary>
-internal struct SelfCopy
+internal sealed class SelfCopy
 {
     private Raster? _copy;
 

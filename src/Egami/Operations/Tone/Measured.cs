@@ -467,6 +467,8 @@ internal sealed class MeasuredScopeOperation(IMeasuredScope scope) : IMeasuredSt
             }
 
             List<PixelPlane<TPixel>> copies = [];
+            Raster<TPixel>? changing = null;
+            PixelPlane<TPixel>[]? own = null;
             try
             {
                 for (int f = 0; k > 0 && f < frames.Count; f++)
@@ -477,8 +479,15 @@ internal sealed class MeasuredScopeOperation(IMeasuredScope scope) : IMeasuredSt
                     {
                         frames[f].Row(y).CopyTo(copy.Row(y));
                     }
+                }
 
-                    ScopeRunner.Run(resolved.GetRange(0, k), new OperationInput<TPixel>(copy, copy, context, f, cancellationToken), area);
+                // Where a step reads the very raster these frames are, the copies stand in for its frames until the step is
+                // measured, so it reads the pixels as the steps before have left them, as it will when the chain runs.
+                changing = k > 0 ? Changing(resolved, k + 1, frames[0]) : null;
+                own = changing?.ExchangePlanes(copies);
+                for (int f = 0; f < copies.Count; f++)
+                {
+                    ScopeRunner.Run(resolved.GetRange(0, k), new OperationInput<TPixel>(copies[f], copies[f], context, f, cancellationToken), area);
                 }
 
                 IReadOnlyList<PixelPlane<TPixel>> measured = k > 0 ? copies : frames;
@@ -488,6 +497,11 @@ internal sealed class MeasuredScopeOperation(IMeasuredScope scope) : IMeasuredSt
             }
             finally
             {
+                if (own is not null)
+                {
+                    changing!.ExchangePlanes(own);
+                }
+
                 foreach (PixelPlane<TPixel> copy in copies)
                 {
                     copy.Dispose();
@@ -496,6 +510,27 @@ internal sealed class MeasuredScopeOperation(IMeasuredScope scope) : IMeasuredSt
         }
 
         return resolved;
+    }
+
+    /// <summary>The raster that one of the first <paramref name="count"/> steps reads and that <paramref name="frame"/> is of.</summary>
+    private static Raster<TPixel>? Changing<TPixel>(IReadOnlyList<IRasterOperation> steps, int count, PixelPlane<TPixel> frame)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        for (int i = 0; i < count; i++)
+        {
+            object step = steps[i] is MeasuredScopeOperation measured ? measured.Scope : steps[i];
+            if (step is IReadsRaster { Reads: Raster<TPixel> read } && read.HasPlane(frame))
+            {
+                return read;
+            }
+
+            if (step is IScope scope && Changing(scope.Steps, scope.Steps.Count, frame) is { } inner)
+            {
+                return inner;
+            }
+        }
+
+        return null;
     }
 }
 

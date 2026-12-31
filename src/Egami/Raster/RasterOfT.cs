@@ -296,6 +296,9 @@ public sealed class Raster<TPixel> : Raster
         {
             // Planes of a new size wait here until every frame has one.
             PixelPlane<TPixel>?[] resized = new PixelPlane<TPixel>?[_frames.Count];
+
+            // A step that reads this raster reads its first frame, which therefore takes its new plane only when every frame has run.
+            PixelPlane<TPixel>? first = null;
             try
             {
                 for (int i = 0; i < _frames.Count; i++)
@@ -309,6 +312,12 @@ public sealed class Raster<TPixel> : Raster
 
                     if (result.Width == frame.Plane.Width && result.Height == frame.Plane.Height)
                     {
+                        if (i == 0 && plan.ReadsChanging && _frames.Count > 1)
+                        {
+                            first = result;
+                            continue;
+                        }
+
                         PixelPlane<TPixel> old = frame.Plane;
                         frame.Plane = result;
                         old.Dispose();
@@ -332,12 +341,32 @@ public sealed class Raster<TPixel> : Raster
             }
             finally
             {
+                if (first is not null)
+                {
+                    PixelPlane<TPixel> old = _frames[0].Plane;
+                    _frames[0].Plane = first;
+                    old.Dispose();
+                }
+
                 foreach (PixelPlane<TPixel>? left in resized)
                 {
                     left?.Dispose();
                 }
             }
         }
+    }
+
+    /// <summary>Gives the frames the planes in <paramref name="planes"/>, in order, without taking or disposing any.</summary>
+    /// <returns>The planes the frames had.</returns>
+    internal PixelPlane<TPixel>[] ExchangePlanes(IReadOnlyList<PixelPlane<TPixel>> planes)
+    {
+        PixelPlane<TPixel>[] had = [.. _frames.Select(frame => frame.Plane)];
+        for (int i = 0; i < _frames.Count && i < planes.Count; i++)
+        {
+            _frames[i].Plane = planes[i];
+        }
+
+        return had;
     }
 
     /// <summary>

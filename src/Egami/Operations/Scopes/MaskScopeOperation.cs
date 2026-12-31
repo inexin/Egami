@@ -20,7 +20,7 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
     private readonly Mask _mask;
     private readonly IReadOnlyList<IRasterOperation> _steps;
     private readonly MaskCoverage? _coverage;
-    private SelfCopy _self;
+    private readonly SelfCopy _self = new();
     private MaskCoverage? _ofCopy;
 
     // The mask is the raster the chain changes: earlier steps may change it where it lies, with no copy taken.
@@ -34,6 +34,8 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
     }
 
     public Raster? Reads => _mask.Source;
+
+    public IReadOnlyList<IRasterOperation> Steps => _steps;
 
     public void ReadsChanging() => _ofChanging = true;
 

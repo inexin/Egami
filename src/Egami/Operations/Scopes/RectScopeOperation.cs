@@ -7,14 +7,22 @@ namespace Egami.Operations.Scopes;
 /// Within(rect): runs a sub-chain so that only pixels inside the rectangle change. Filters read the real pixels around it, so the
 /// result inside equals the whole-image result there; flips mirror the rectangle itself.
 /// </summary>
-internal sealed class RectScopeOperation(Rect rect, IReadOnlyList<IRasterOperation> steps) : IRasterOperation, IAreaStep, IScope, Tone.IMeasuredScope
+internal sealed class RectScopeOperation(Rect rect, IReadOnlyList<IRasterOperation> steps) : IRasterOperation, IAreaStep, IScope, Tone.IMeasuredScope, Geometry.IHoldsBuffers
 {
     /// <summary>Gets the sub-chain: recorded until bound, planned after.</summary>
-    internal IReadOnlyList<IRasterOperation> Steps => steps;
+    public IReadOnlyList<IRasterOperation> Steps => steps;
 
     public Size OutputSize(Size input)
     {
         return input;
+    }
+
+    public void ReleaseBuffers()
+    {
+        foreach (IRasterOperation step in steps)
+        {
+            (step as Geometry.IHoldsBuffers)?.ReleaseBuffers();
+        }
     }
 
     public IRasterOperation Bind(Func<Colors.LinearCurve?> curve)
