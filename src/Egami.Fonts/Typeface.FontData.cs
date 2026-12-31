@@ -166,17 +166,19 @@ public sealed partial class Typeface
             // more text than the String INDEX holds: once the long ones pass that, the font's own strings are read no more.
             Dictionary<int, string>? longNames = null;
             long longText = 0;
+            bool overlong = false;
             for (int g = 0; g < names.Length && g < cff.Charset.Length; g++)
             {
                 int sid = cff.Charset[g];
                 if (longNames is null || !longNames.TryGetValue(sid, out string? name))
                 {
-                    name = longText > cff.StringDataLength && sid >= CffStandard.StandardStringCount ? null : cff.TryGetString(sid);
+                    name = overlong && sid >= CffStandard.StandardStringCount ? null : cff.TryGetString(sid);
                     if (name?.Length > 127)
                     {
                         longText += name.Length;
                         if (longText > cff.StringDataLength)
                         {
+                            overlong = true;
                             name = null;
                         }
                         else
