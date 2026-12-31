@@ -62,6 +62,12 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         MaskCoverage coverage = _coverage ?? new MaskCoverage(_mask);
+        // What is measured in the scope covers the same box as what is applied: the mask's as it is now.
+        if (_ofChanging)
+        {
+            coverage = coverage.Scanned(coverage.Source);
+        }
+
         Tone.MeasureScope inner = outer.WithMask(coverage);
         return new MaskScopeOperation(_mask, Tone.MeasuredScopeOperation.ResolveSteps(_steps, frames, inner.Area, inner, context, cancellationToken), coverage) { _ofChanging = _ofChanging };
     }

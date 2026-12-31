@@ -258,6 +258,35 @@ public class DrawImageTests
     }
 
     [Fact]
+    public void AStepMeasuredInTheScopeOfTheRastersOwnMaskMeasuresWhereItApplies()
+    {
+        // Black on the left and light ramps on the right: inverted where they lie, the mask covers far more than it did.
+        static Raster<Gray8> Halves()
+        {
+            Raster<Gray8> made = Raster.Create(100, 100, new Gray8(0));
+            for (int y = 0; y < 100; y++)
+            {
+                for (int x = 50; x < 100; x++)
+                {
+                    made.Row(y)[x] = new Gray8((byte)(150 + x));
+                }
+            }
+
+            return made;
+        }
+
+        using Raster<Gray8> raster = Halves();
+        using Raster<Gray8> expected = Halves();
+        using Raster<Gray8> inverted = Halves();
+        inverted.Apply(o => o.Invert(), Ct);
+
+        raster.Apply(o => o.Invert().Within(new Mask(raster), inner => inner.AutoLevel()), Ct);
+        expected.Apply(o => o.Invert().Within(new Mask(inverted), inner => inner.AutoLevel()), Ct);
+
+        Filters.FilterAssert.Same(expected, raster);
+    }
+
+    [Fact]
     public void ARasterDrawnOntoItselfAfterAMeasuredStepIsDrawnAsItWas()
     {
         using Raster<Rgba8> raster = Dotted();
