@@ -1133,9 +1133,10 @@ internal sealed class GsubClosure
         return classes;
     }
 
-    /// <summary>ClassDef::intersects_class: whether a glyph of the set is in the class (class 0: any glyph the table leaves out).</summary>
+    /// <summary>The entries of a class definition table: its glyphs in format 1, its ranges in format 2.</summary>
     private static int ClassRecords(ReadOnlySpan<byte> d, int t) => U16(d, t) == 1 ? U16(d, t + 4) : U16(d, t + 2);
 
+    /// <summary>ClassDef::intersects_class: whether a glyph of the set is in the class (class 0: any glyph the table leaves out).</summary>
     private bool ClassIntersects(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs, int klass)
     {
         if (t == 0 || !Spend(ClassRecords(d, t)))
