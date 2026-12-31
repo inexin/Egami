@@ -105,7 +105,7 @@ not a four-channel Bayer image throws `NotSupportedException`; a damaged one lea
 These four are TIFF files found by the Make in IFD0, as the other maker formats are (some big-endian FFF files put IFD0 after
 their thumbnail, far from the file's start, and are found by the maker's name in the first 2 KB instead).
 These makers' names are also in ordinary TIFFs, such as scans. A file whose IFD0 is a full-size picture with no SubIFD under it
-reads as a TIFF.
+reads as a TIFF. The Lunar, Stellar, HV and Lusso, which Hasselblad sold on Sony's cameras, write Sony's ARW and are read as it.
 
 - **ERF** (Epson R-D1, R-D1s and R-D1x): the raw IFD holds 12-bit samples in 16-byte blocks, ten samples in 15 bytes and a pad
   byte. The maker note gives the four black levels and the picture's size; the picture starts at column 20, row 12 of the
@@ -113,18 +113,20 @@ reads as a TIFF.
   on the R-D1 and R-D1s and at 23, 15 on the R-D1x). The preview is a JPEG whose first byte the file stores as 0xEE; Egami reads it
   as the JPEG it is.
 - **MEF** (Mamiya ZD): uncompressed 12-bit data in TIFF's own packing, beside uncompressed RGB previews; the picture is the
-  largest preview's size times its ratio to the sensor, centred. The orientation is the raw IFD's. No CC0 MEF file was
+  largest preview's size times its ratio to the sensor, centred. The orientation, the loaded picture's EXIF one too, is the raw
+  IFD's. No CC0 MEF file was
   available: the reader is tested on files built in code from this layout, not on a camera file.
 - **3FR and FFF** (Hasselblad): TIFF files that keep DNG's tags (black and white levels, default crop, AsShotNeutral) in a
   full-size SubIFD without a DNGVersion and without a CFAPattern, which is RGGB from the sensor's origin. The data are
   uncompressed or lossless JPEG with selection value 8, which T.81 does not define: 32-bit little-endian words read from the
   top bit, no byte stuffing, samples coded in pairs. The white level is 96% of full scale for 16-bit data whose tag says 65535,
   as Adobe DNG Converter has it. An FFF carries its original 3FR header in IFD0's private tag 0xC51B and takes its colour from
-  it for a camera the table does not have.
+  it for a camera the table does not have. A digital back is found in the table under any shutter mode its model names, and the
+  two backs that are both called H3D take the colour of their own size.
 
 ERF and MEF files record no white balance. The develop measures one from the embedded preview: the mean of each colour of the
-mosaic under the preview's neutral pixels, as AsShotNeutral. Without neutral pixels in the preview it uses daylight (D65) and
-warns (`Raw.WhiteBalanceDaylight`). On the three ERF samples the estimate is within 5% of Adobe's for two and 61% off for the
+mosaic under the preview's neutral pixels, as AsShotNeutral. Without neutral pixels in the preview, or with a black and white
+preview, it uses daylight (D65) and warns (`Raw.WhiteBalanceDaylight`). On the three ERF samples the estimate is within 5% of Adobe's for two and 61% off for the
 third (a preview lit by tungsten that the camera did not balance); a fixed daylight is 5%, 23% and 56% off.
 The H3D's and H4D's 3FR files give no black level, and Adobe's DNGs of them are corrected by amounts the files do not hold
 (1% to 2% of the range, per colour): those two bodies develop with black 0.
