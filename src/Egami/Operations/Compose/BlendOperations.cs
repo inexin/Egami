@@ -52,9 +52,11 @@ internal sealed class BlendColorOperation(
 /// Only the overlap changes, as with DrawImage. The source is read as <see cref="RgbaF32"/>, so its full precision takes part.
 /// </summary>
 internal sealed class DrawArithmeticOperation(Raster image, Point position, float k1, float k2, float k3, float k4, bool clamp)
-    : IRasterOperation, Scopes.IAreaTranslatable, IHoldsBuffers
+    : IRasterOperation, Scopes.IAreaTranslatable, IHoldsBuffers, IReadsRaster
 {
     private SelfCopy _self;
+
+    public Raster? Reads => image;
 
     public void ReleaseBuffers() => _self.Release();
 

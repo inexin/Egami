@@ -413,6 +413,8 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
 
     internal override bool DrawsWidthProfiles => true;
 
+    internal override bool DrawsAtOnce => true;
+
     /// <inheritdoc/>
     protected override void OnDrawPath(Path path, Stroke? stroke, Paint paint)
     {

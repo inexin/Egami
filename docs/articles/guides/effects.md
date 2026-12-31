@@ -82,7 +82,8 @@ gives the same pixels on any machine, at any thread count and inside a scope.
 [!code-csharp[](../../../tests/Egami.DocSamples/FilterEffects.cs#inner-shadow)]
 
 `InnerShadow` is the chain written by hand: the color with 1 − alpha, moved by the offset rounded to whole pixels with the
-uncovered strips counted as outside, blurred fast, faded by the color's alpha and drawn source-atop. With glows and drop shadows it
+uncovered strips counted as outside, blurred fast, faded by the color's alpha and drawn source-atop. What the offset moves past
+an edge still takes part in the blur. With glows and drop shadows it
 covers an editor's layer styles, and on a canvas layer it is a `LayerOptions.Filter`.
 
 ## Cookbook

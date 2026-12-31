@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using Egami.Fonts;
+using Egami.Fonts.Layout;
 using Egami.Pixels;
 
 namespace Egami.Drawing.Tests.Canvas;
@@ -105,6 +106,184 @@ public class ColorTextTests
         int[] diffs = [.. Pixels(a).Zip(Pixels(b)).Select(p => Math.Max(Math.Abs(p.First.A - p.Second.A), Math.Abs((p.First.R * p.First.A / 255) - (p.Second.R * p.Second.A / 255))))];
         Assert.True(diffs.Average() < 1, $"The mean difference is {diffs.Average()} levels.");
         Assert.True(diffs.Max() <= 64, $"The largest difference is {diffs.Max()} levels.");
+    }
+
+    [Theory]
+    [MemberData(nameof(Faces))]
+    public void ASavedSharpShadowPlaysAsItIsDrawn(string kind)
+    {
+        TextLayout layout = ShadowedEmoji(Face(kind), 40);
+        using Raster<Rgba8> direct = Raster.Create(130, 80, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = direct.CreateCanvas())
+        {
+            canvas.DrawTextLayout(layout, Vector2.Zero);
+        }
+
+        byte[] file = Saved(layout);
+        using var stream = new MemoryStream(file);
+        using Raster<Rgba8> played = Raster.Create(130, 80, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = played.CreateCanvas())
+        {
+            canvas.DrawPicture(Picture.Load(stream));
+        }
+
+        Assert.Contains(Pixels(played), p => p.B > 240 && p.R < 10);
+        Assert.True(Pixels(direct).Zip(Pixels(played)).Average(p => Math.Abs(p.First.R - p.Second.R) + Math.Abs(p.First.B - p.Second.B)) < 2);
+
+        // A glyph of outlines stays outlines: no image is kept for its shadow.
+        if (kind.StartsWith("colr", StringComparison.Ordinal))
+        {
+            Assert.Equal(-1, file.AsSpan().IndexOf("IMAG"u8));
+        }
+    }
+
+    [Theory]
+    [InlineData(0x2000)]
+    [InlineData(0x4000)]
+    public void ASavedSharpShadowOfPartsThatAreAddedIsItsShapeInItsColor(int alpha)
+    {
+        // PaintComposite of two fills in mode Plus: half-clear ones together cover the glyph fully, and opaque ones add up
+        // past full color.
+        byte[] fill = [2, 0, 0, (byte)(alpha >> 8), 0];
+        Typeface face = SyntheticFont.Build(1000, [SyntheticFont.Box(100, 0, 900, 800)], transforms: 0, fill: [32, 0, 0, 8, 12, 0, 0, 13, .. fill, .. fill]);
+        FontCollection fonts = new();
+        fonts.Add(face);
+        TextStyle style = new() { FontFamilies = [fonts.Families[0]], Size = 40, Shadows = [new TextShadow(new Vector2(60, 0), 0, new Rgba8(128, 0, 0, 255))] };
+        byte[] file = Saved(Paragraph.Create("C", new ParagraphStyle { DefaultStyle = style }).Layout(100));
+
+        using var stream = new MemoryStream(file);
+        using Raster<Rgba8> played = Raster.Create(130, 80, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = played.CreateCanvas())
+        {
+            canvas.DrawPicture(Picture.Load(stream));
+        }
+
+        Assert.Contains(Pixels(played), p => p == new Rgba8(128, 0, 0, 255));
+        Assert.All(Enumerable.Range(0, 80).SelectMany(y => played.Row(y)[60..].ToArray()), p => Assert.True(p.R >= 127 && (p.R == 128 || p.G > 0), $"{p}"));
+    }
+
+    // A shadow kept as an image: one reaching past the em, one of a letter lying on its side, one of a tiny font that a scale
+    // draws large, ones of glyphs whose clip box has no area or is far larger than the glyph, and one whose glyf box is wrong.
+    [Theory]
+    [InlineData(2900, 20, 1, false, 60)]
+    [InlineData(900, 40, 1, true, 45)]
+    [InlineData(900, 1, 40, false, 1.5f)]
+    [InlineData(2900, 20, 1, false, 60, 0)]
+    [InlineData(900, 1, 40, false, 1.5f, 32000)]
+    [InlineData(900, 40, 1, false, 45, null, 200)]
+    public void ASavedSharpShadowOfAddedPartsLiesAndStaysSharpAsItIsDrawn(int right, float size, float zoom, bool vertical, float offset, int? clip = null, int? header = null)
+    {
+        byte[] fill = [2, 0, 0, 0x40, 0];
+        Typeface face = SyntheticFont.Build(1000, [SyntheticFont.Box(100, 0, right, 800)], transforms: 0, fill: [32, 0, 0, 8, 12, 0, 0, 13, .. fill, .. fill], clip: clip, header: header);
+        FontCollection fonts = new();
+        fonts.Add(face);
+        TextStyle style = new() { FontFamilies = [fonts.Families[0]], Size = size, Shadows = [new TextShadow(new Vector2(offset, 0), 0, new Rgba8(0, 0, 255, 255))] };
+        ParagraphStyle paragraph = new() { DefaultStyle = style, WritingMode = vertical ? WritingMode.VerticalRl : WritingMode.HorizontalTb };
+        TextLayout layout = Paragraph.Create("C", paragraph).Layout(vertical ? 70 : 100);
+        void Text(Egami.Drawing.Canvas canvas)
+        {
+            canvas.Scale(zoom, zoom);
+            canvas.DrawTextLayout(layout, Vector2.Zero);
+        }
+
+        var recorder = new PictureRecorder(new RectF(0, 0, 130, 80));
+        Text(recorder);
+        using var stream = new MemoryStream();
+        recorder.Finish().Save(stream);
+        stream.Position = 0;
+        using Raster<Rgba8> direct = Raster.Create(130, 80, Rgba8.White), played = Raster.Create(130, 80, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = direct.CreateCanvas())
+        {
+            Text(canvas);
+        }
+
+        using (RasterCanvas<Rgba8> canvas = played.CreateCanvas())
+        {
+            canvas.DrawPicture(Picture.Load(stream));
+        }
+
+        // The shadow is what is blue. Its edge pixels may differ, its place and its size not.
+        static bool Blue(Rgba8 p) => p.B > 128 && p.R < 128;
+        int blue = Pixels(direct).Count(Blue), wrong = Pixels(direct).Zip(Pixels(played)).Count(p => Blue(p.First) != Blue(p.Second));
+        Assert.True(blue > 100 && wrong * 20 < blue, $"{wrong} of {blue} shadow pixels differ.");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void AShadowOfAGlyphWithAnEmptyClipBoxIsSaved(float blur)
+    {
+        byte[] fill = [2, 0, 0, 0x40, 0];
+        Typeface face = SyntheticFont.Build(1000, [SyntheticFont.Box(100, 0, 900, 800)], transforms: 0, fill: [32, 0, 0, 8, 12, 0, 0, 13, .. fill, .. fill], clip: 0);
+        FontCollection fonts = new();
+        fonts.Add(face);
+        TextStyle style = new() { FontFamilies = [fonts.Families[0]], Size = 40, Shadows = [new TextShadow(new Vector2(60, 0), blur, new Rgba8(0, 0, 255, 255))] };
+        using var stream = new MemoryStream(Saved(Paragraph.Create("C", new ParagraphStyle { DefaultStyle = style }).Layout(100)));
+        using Raster<Rgba8> played = Raster.Create(130, 80, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = played.CreateCanvas())
+        {
+            canvas.DrawPicture(Picture.Load(stream));
+        }
+
+        Assert.Contains(Pixels(played), p => p.B > 200 && p.R < 100);
+    }
+
+    [Fact]
+    public void ASavedSharpShadowOfATaggedBitmapGlyphNamesNoColorSpaceOfItsOwn()
+    {
+        using Raster<Rgba8> red = Raster.Create(4, 4, new Rgba8(255, 0, 0, 255));
+        red.Metadata.IccProfile = Egami.Colors.ColorProfile.DisplayP3.ToIcc();
+        using var png = new MemoryStream();
+        red.Save(png, "png");
+        BitmapColorGlyph glyph = new(1, ColorGlyphFormats.Sbix, png.ToArray(), BitmapGlyphEncoding.Png, 4, 4, 4, new GlyphExtents(0, 0, 800, 800));
+        var recorder = new PictureRecorder(new RectF(0, 0, 40, 40)) { ExpandText = true };
+
+        ColorGlyphDrawing.Draw(recorder, new Font(ColrV1.Value, 40), ColrV1.Value, glyph, new Vector2(0, 40), new SolidPaint(new Rgba8(0, 0, 255, 255)) { Silhouette = true });
+
+        Raster image = Assert.Single(recorder.Finish().Calls.ToArray().OfType<Egami.Drawing.Recording.DrawImageCall>()).Image;
+        Assert.True(image.Metadata.IccProfile.IsEmpty);
+        Assert.Null(image.Metadata.CodePoints);
+        Assert.Equal(new Rgba8(0, 0, 255, 255), ((Raster<Rgba8>)image).Row(0)[0]);
+    }
+
+    [Fact]
+    public void ASharpShadowOfAGlyphOfAlmostNoSizeIsSaved()
+    {
+        byte[] fill = [2, 0, 0, 0x40, 0];
+        // Eight transforms, each to a 65536th, on a glyph at the picture's corner: what is left of it is under 1e-36 units.
+        Typeface face = SyntheticFont.Build(1000, [SyntheticFont.Box(100, 0, 900, 800)], transforms: 8, scale: 1.0 / 65536, fill: [32, 0, 0, 8, 12, 0, 0, 13, .. fill, .. fill]);
+        FontCollection fonts = new();
+        fonts.Add(face);
+        TextStyle style = new() { FontFamilies = [fonts.Families[0]], Size = 40, Shadows = [new TextShadow(default, 0, new Rgba8(0, 0, 255, 255))] };
+        TextLayout layout = Paragraph.Create("C", new ParagraphStyle { DefaultStyle = style }).Layout(100);
+        var recorder = new PictureRecorder(new RectF(0, 0, 130, 80));
+
+        recorder.DrawTextLayout(layout, new Vector2(0, -layout.FirstBaseline));
+
+        using var stream = new MemoryStream();
+        recorder.Finish().Save(stream);
+        Assert.NotEmpty(stream.ToArray());
+    }
+
+    [Theory]
+    [MemberData(nameof(Faces))]
+    public void AShadowedEmojiOfNoSizeIsSaved(string kind) => Assert.NotEmpty(Saved(ShadowedEmoji(Face(kind), 0)));
+
+    private static TextLayout ShadowedEmoji(Typeface face, float size)
+    {
+        FontCollection fonts = new();
+        fonts.Add(face);
+        TextStyle style = new() { FontFamilies = [fonts.Families[0]], Size = size, Shadows = [new TextShadow(new Vector2(60, 0), 0, new Rgba8(0, 0, 255, 255))] };
+        return Paragraph.Create("\U0001F600", new ParagraphStyle { DefaultStyle = style }).Layout(100);
+    }
+
+    private static byte[] Saved(TextLayout layout)
+    {
+        var recorder = new PictureRecorder(new RectF(0, 0, 130, 80));
+        recorder.DrawTextLayout(layout, Vector2.Zero);
+        using var stream = new MemoryStream();
+        recorder.Finish().Save(stream);
+        return stream.ToArray();
     }
 
     [Fact]

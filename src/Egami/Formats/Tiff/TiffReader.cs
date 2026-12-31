@@ -118,6 +118,7 @@ internal sealed partial class TiffReader : IFormatReader, IRowSourceReader, IMul
     {
         input.Limits.CheckFrameSize(page.Width, page.Height);
         using RowSource rows = page.WithNaturalType(new OpenRows(input, image, page, options, ownsInput: false));
+        rows.CheckDecodedBytes(new Rect(0, 0, page.Width, page.Height), input.Limits);
         Raster<TPixel> raster = input.CreateRaster<TPixel>(page.Width, page.Height);
         try
         {

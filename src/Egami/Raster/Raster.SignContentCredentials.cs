@@ -484,10 +484,7 @@ public abstract partial class Raster
             updateLabels = found?.Update is { } earlier ? [.. C2paManifestStore.Parse(earlier, used).Manifests.Select(m => m.Label)] : [];
         }
 
-        if (options.RequireValidParent && parentCheck is { IsAssetValid: false })
-        {
-            throw new CorruptDataException("C2PA", 0, "The file's Content Credentials do not verify, and the options refuse to sign a file like that.");
-        }
+        RequireValid(options, parentCheck);
 
         if (update && parentCheck is not { Store.Manifests.Count: > 0 })
         {
@@ -502,6 +499,7 @@ public abstract partial class Raster
                 ? beside.VerifySignatures(validation)
                 : await beside.VerifySignaturesAsync(validation, cancellationToken).ConfigureAwait(false);
             parentCheck = Verified(beside, signatures, null, parentStream, sidecarOf, validation, used);
+            RequireValid(options, parentCheck);
         }
 
         parentStream.Position = parentStart;
@@ -731,6 +729,15 @@ public abstract partial class Raster
 
         made.Position = 0;
         made.CopyTo(destination);
+    }
+
+    // RequireValidParent, held to wherever the parent's check came from: the file's own store or the sidecar beside it.
+    private static void RequireValid(C2paSigningOptions options, C2paVerification? parent)
+    {
+        if (options.RequireValidParent && parent is { IsAssetValid: false })
+        {
+            throw new CorruptDataException("C2PA", 0, "The file's Content Credentials do not verify, and the options refuse to sign a file like that.");
+        }
     }
 
     // The file's own Content Credentials as the check finds them, and where it found them.

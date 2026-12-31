@@ -166,6 +166,9 @@ public sealed class InkCanvas : Canvas
     }
 
     /// <inheritdoc/>
+    internal override bool DrawsAtOnce => true;
+
+    /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
         if (disposing)

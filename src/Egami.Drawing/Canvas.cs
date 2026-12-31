@@ -856,7 +856,7 @@ public abstract partial class Canvas : IDisposable
 
     private static SamplingOptions DefaultSampling { get; } = new();
 
-    private static RectF MapRect(RectF rect, Matrix3x2 matrix)
+    internal static RectF MapRect(RectF rect, Matrix3x2 matrix)
     {
         if (matrix.IsIdentity)
         {
@@ -894,6 +894,31 @@ public abstract partial class Canvas : IDisposable
     /// its outline as a fill.
     /// </summary>
     internal virtual bool DrawsWidthProfiles => false;
+
+    /// <summary>Gets a value indicating whether every call draws into pixels before it returns, so nothing given to it is kept.</summary>
+    internal virtual bool DrawsAtOnce => false;
+
+    /// <summary>Gets a value indicating whether a layer is open, this state's or one saved under it.</summary>
+    internal bool HasOpenLayer
+    {
+        get
+        {
+            if (_state.IsLayer)
+            {
+                return true;
+            }
+
+            foreach (State state in _saved)
+            {
+                if (state.IsLayer)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
 
     private bool Outlined(Stroke stroke) => stroke.Widths is { IsOne: false } && !stroke.IsHairline && !DrawsWidthProfiles;
 

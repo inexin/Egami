@@ -114,7 +114,7 @@ public sealed class Raster<TPixel> : Raster
     private void ApplyChain(Action<RasterOps> build, TraceSpan span, CancellationToken cancellationToken)
     {
         Size input = new(Width, Height);
-        using OperationPipeline.Plan plan = OperationPipeline.Build(build, input, Metadata, Context.Reports(DiagnosticLevel.Info));
+        using OperationPipeline.Plan plan = OperationPipeline.Build(build, input, Metadata, Context.Reports(DiagnosticLevel.Info), changing: this);
         if (plan.Notes is string notes)
         {
             DiagnosticReporter? diagnostics = null;
@@ -201,6 +201,39 @@ public sealed class Raster<TPixel> : Raster
 
     // Runs a planned chain on the frames. Every frame takes a new size or none does.
     private void RunInPlace(OperationPipeline.Plan plan, BudgetedMemorySource memory, CancellationToken cancellationToken)
+    {
+        // These runs free a frame's plane as soon as a new one stands for it, before the raster takes the new one. A step that
+        // reads this raster goes on finding its planes, so they are freed after the chain.
+        PixelPlane<TPixel>[]? held = plan.ReadsChanging && (plan.HasFrameSteps || plan.HasMeasuredSteps) ? [.. _frames.Select(frame => frame.Plane)] : null;
+        if (held is null)
+        {
+            RunPlan(plan, memory, cancellationToken);
+            return;
+        }
+
+        foreach (PixelPlane<TPixel> plane in held)
+        {
+            plane.Held = true;
+        }
+
+        try
+        {
+            RunPlan(plan, memory, cancellationToken);
+        }
+        finally
+        {
+            foreach (PixelPlane<TPixel> plane in held)
+            {
+                plane.Held = false;
+                if (!HasPlane(plane))
+                {
+                    plane.Dispose();
+                }
+            }
+        }
+    }
+
+    private void RunPlan(OperationPipeline.Plan plan, BudgetedMemorySource memory, CancellationToken cancellationToken)
     {
         if (plan.HasFrameSteps)
         {

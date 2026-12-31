@@ -1,4 +1,4 @@
-using System.Buffers;
+﻿using System.Buffers;
 
 using Egami.Pixels;
 
@@ -54,6 +54,26 @@ public class YuvRasterTests
         yuv.Dispose();
         Assert.Equal(0, source.Usage.LiveBlocks);
         Assert.Throws<ObjectDisposedException>(() => yuv.Y.Row(0));
+    }
+
+    [Fact]
+    public void ASaveThatCannotStartLeavesTheFileThatIsThere()
+    {
+        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".jpg");
+        File.WriteAllBytes(path, [1, 2, 3]);
+        try
+        {
+            YuvRaster<byte> yuv = YuvRaster.Create(16, 16, ChromaFormat.Yuv420, YuvColor.Bt601Limited);
+            yuv.Dispose();
+
+            Assert.Throws<ObjectDisposedException>(() => yuv.Save(path));
+
+            Assert.Equal([1, 2, 3], File.ReadAllBytes(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

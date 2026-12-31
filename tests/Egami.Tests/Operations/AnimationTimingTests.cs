@@ -33,6 +33,22 @@ public class AnimationTimingTests
         Assert.Equal([5e10, 5e10], Delays(animation));
     }
 
+    [Fact]
+    [Trait("Category", "Timing")]
+    public async Task RetimeEndsOnTheLongestDelays()
+    {
+        using Raster<Rgba8> animation = Animation(new double[200]);
+        for (int i = 0; i < 199; i++)
+        {
+            animation.Frames[i].Metadata.Delay = TimeSpan.MaxValue;
+        }
+
+        await Task.Run(() => animation.Apply(o => o.Retime(50), Ct), Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        Assert.InRange(animation.FrameCount, 1, 200);
+        Assert.All(Enumerable.Range(0, animation.FrameCount), i => Assert.True(animation.FrameMetadataAt(i).Delay >= TimeSpan.Zero));
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(3)]

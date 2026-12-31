@@ -814,18 +814,18 @@ internal sealed class TiffPage
     public TiffUnitContext? JpegBound { get; set; }
 
     /// <summary>
-    /// Holds what a chunky page of more than 32 samples decodes to, which is every sample whichever are kept, to
-    /// <see cref="SafetyLimits.MaxTotalBytes"/>: its samples can be far more than the raster's size says.
+    /// Holds what <paramref name="pixels"/> pixels of a page of more than 32 samples decode to, which is every sample whichever
+    /// are kept, to <see cref="SafetyLimits.MaxTotalBytes"/>: the samples can be far more than the raster's size says.
     /// </summary>
     /// <exception cref="LimitExceededException">It is larger.</exception>
-    public void CheckSampleBytes(SafetyLimits limits)
+    public void CheckSampleBytes(SafetyLimits limits, long pixels)
     {
-        if (Planar || Samples <= 32)
+        if (Samples <= 32)
         {
             return;
         }
 
-        double bytes = (double)Width * Height * Samples * ((Bits + 7) / 8);
+        double bytes = (double)pixels * Samples * ((Bits + 7) / 8);
         if (bytes > limits.MaxTotalBytes)
         {
             throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limits.MaxTotalBytes, (long)Math.Min(bytes, long.MaxValue / 2));
@@ -836,11 +836,12 @@ internal sealed class TiffPage
     /// Returns the length of one buffer for <paramref name="units"/> units' decoded bytes.
     /// </summary>
     /// <exception cref="LimitExceededException">No buffer is that long.</exception>
-    public int BufferBytes(long units)
-    {
-        long bytes = UnitBytes * units;
-        return bytes <= Array.MaxLength ? (int)bytes : throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), Array.MaxLength, bytes);
-    }
+    public int BufferBytes(long units) => ArrayLength(UnitBytes * units);
+
+    /// <summary>Returns <paramref name="bytes"/> as the length of one buffer.</summary>
+    /// <exception cref="LimitExceededException">No buffer is that long.</exception>
+    public static int ArrayLength(long bytes)
+        => bytes <= Array.MaxLength ? (int)bytes : throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), Array.MaxLength, bytes);
 
     /// <summary>Returns the bytes of <paramref name="rows"/> rows of a unit of subsampled 8-bit YCbCr: blocks of luma samples, Cb and Cr.</summary>
     public long SubsampledBytes(int rows) => (long)((UnitWidth + SubH - 1) / SubH) * ((rows + SubV - 1) / SubV) * ((SubH * SubV) + 2);

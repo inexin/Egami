@@ -1,3 +1,4 @@
+﻿using Egami.Metadata;
 using Egami.Operations;
 using Egami.Operations.Compose;
 using Egami.Pixels;
@@ -231,5 +232,113 @@ public class DrawImageTests
         }
 
         return [.. bytes];
+    }
+
+    // A border around one red pixel, so a trim has something to cut.
+    private static Raster<Rgba8> Dotted()
+    {
+        Raster<Rgba8> raster = Raster.Create(100, 100, new Rgba8(255, 255, 255, 255));
+        raster.SetPixel(50, 50, new Rgba8(255, 0, 0, 255));
+        return raster;
+    }
+
+    [Fact]
+    public void AScopeMaskedByTheRasterBeingChangedFindsItsPixelsWhereTheyLie()
+    {
+        // Black with a white corner: the inversion, made where the pixels lie, turns the mask's coverage inside out.
+        using Raster<Gray8> raster = Raster.Create(100, 100, new Gray8(0));
+        for (int y = 0; y < 10; y++)
+        {
+            raster.Row(y)[..10].Fill(new Gray8(255));
+        }
+
+        raster.Apply(o => o.Invert().Resize(50, 50).Trim().Within(new Mask(raster), inner => inner.Invert()), Ct);
+
+        Assert.Equal(0, raster.GetPixel(raster.Width - 1, raster.Height - 1).L);
+    }
+
+    [Fact]
+    public void AStepMeasuredInTheScopeOfTheRastersOwnMaskMeasuresWhereItApplies()
+    {
+        // Black on the left and light ramps on the right: inverted where they lie, the mask covers far more than it did.
+        static Raster<Gray8> Halves()
+        {
+            Raster<Gray8> made = Raster.Create(100, 100, new Gray8(0));
+            for (int y = 0; y < 100; y++)
+            {
+                for (int x = 50; x < 100; x++)
+                {
+                    made.Row(y)[x] = new Gray8((byte)(150 + x));
+                }
+            }
+
+            return made;
+        }
+
+        using Raster<Gray8> raster = Halves();
+        using Raster<Gray8> expected = Halves();
+        using Raster<Gray8> inverted = Halves();
+        inverted.Apply(o => o.Invert(), Ct);
+
+        raster.Apply(o => o.Invert().Within(new Mask(raster), inner => inner.AutoLevel()), Ct);
+        expected.Apply(o => o.Invert().Within(new Mask(inverted), inner => inner.AutoLevel()), Ct);
+
+        Filters.FilterAssert.Same(expected, raster);
+    }
+
+    [Fact]
+    public void ARasterDrawnOntoItselfAfterAMeasuredStepIsDrawnAsItWas()
+    {
+        using Raster<Rgba8> raster = Dotted();
+        using Raster<Rgba8> before = Dotted();
+        using Raster<Rgba8> expected = Dotted();
+
+        raster.Apply(o => o.Resize(50, 50).Trim().DrawImage(raster, new Point(0, 0), 0.5f), Ct);
+        expected.Apply(o => o.Resize(50, 50).Trim().DrawImage(before, new Point(0, 0), 0.5f), Ct);
+
+        Filters.FilterAssert.Same(expected, raster);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void AnAnimationReadingItselfAfterAWholeAnimationStepReadsWhatItWas(int kind)
+    {
+        using Raster<Rgba8> raster = TwoFrames();
+        using Raster<Rgba8> before = TwoFrames();
+        using Raster<Rgba8> expected = TwoFrames();
+
+        raster.Apply(o => Read(o.Resize(20, 20).Reverse(), raster), Ct);
+        expected.Apply(o => Read(o.Resize(20, 20).Reverse(), before), Ct);
+
+        Assert.Equal(expected.FrameCount, raster.FrameCount);
+        for (int frame = 0; frame < 2; frame++)
+        {
+            for (int y = 0; y < 20; y++)
+            {
+                Assert.Equal(expected.Frames[frame].Row(y).ToArray(), raster.Frames[frame].Row(y).ToArray());
+            }
+        }
+
+        void Read(RasterOps ops, Raster<Rgba8> other)
+        {
+            switch (kind)
+            {
+                case 0: ops.DrawImage(other, new Point(0, 0), 0.5f); break;
+                case 1: ops.CopyAlpha(new Mask(other)); break;
+                case 2: ops.DrawArithmetic(other, new Point(0, 0), 0, 1, 1, 0); break;
+                default: ops.DrawAnimation(other, new Point(0, 0)); break;
+            }
+        }
+
+        static Raster<Rgba8> TwoFrames()
+        {
+            Raster<Rgba8> raster = Raster.Create(40, 40, new Rgba8(200, 40, 10, 255));
+            using Raster<Rgba8> second = Raster.Create(40, 40, new Rgba8(10, 60, 180, 128));
+            raster.Frames.Add(new Frame<Rgba8>(second.Frames[0].Plane, new FrameMetadata()));
+            return raster;
+        }
     }
 }

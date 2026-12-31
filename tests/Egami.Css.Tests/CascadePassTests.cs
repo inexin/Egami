@@ -85,6 +85,7 @@ public sealed class CascadePassTests
     [InlineData("g:nth-of-type(3n)")]
     [InlineData("g:nth-last-of-type(3n)")]
     [InlineData("g:nth-child(2n of .a)")]
+    [InlineData("g:nth-last-child(3n of .a, rect)")]
     [InlineData("g:first-of-type")]
     [InlineData("g:last-of-type")]
     [InlineData("g:only-of-type")]
@@ -125,6 +126,24 @@ public sealed class CascadePassTests
 
     [Fact]
     public void APassFindsAloneNamesOfTheirTypeOnce() => AssertLinear(":last-of-type", Siblings(20_000, i => "n" + i));
+
+    [Fact]
+    public void APassKeepsLittleForEachOfList()
+    {
+        const int Count = 3_000;
+        const int Rules = 200;
+        List<Node> children = Siblings(Count, _ => "g");
+        string css = string.Concat(Enumerable.Repeat("g:not(:nth-child(n of *)) { fill: red }", Rules));
+        CssCascadePass pass = new(new CssCascade([(CssStyleSheet.Parse(css), CssOrigin.Author)]));
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        foreach (Node node in children)
+        {
+            pass.Cascade(node);
+        }
+
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 8_000_000);
+    }
 
     private static void AssertLinear(string selector, List<Node> children)
     {

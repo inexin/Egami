@@ -54,7 +54,18 @@ internal sealed partial class TiffRows<TNatural> : RowSource
         _input = input;
         _image = image;
         _page = page;
-        page.CheckSampleBytes(input.Limits);
+        // A chunky page decodes every sample of every pixel. A planar one is held to what a read touches (CheckDecodedBytes),
+        // and here to one unit, which every read decodes and the row buffer below is sized for. Planar JPEG, WebP and JPEG XL
+        // streams decode the color and alpha planes alone.
+        if (!page.Planar)
+        {
+            page.CheckSampleBytes(input.Limits, (long)page.Width * page.Height);
+        }
+        else if (!page.Encoded)
+        {
+            page.CheckSampleBytes(input.Limits, (long)Math.Min(page.UnitWidth, page.Width) * Math.Min(page.UnitHeight, page.Height));
+        }
+
         _ownsInput = ownsInput;
         _strict = options.Recovery == RecoveryMode.Strict;
         Metadata = image.Metadata(pyramid?.Page ?? page, options);
@@ -70,7 +81,7 @@ internal sealed partial class TiffRows<TNatural> : RowSource
         {
             if (Banded(page))
             {
-                _band = input.RentScratch(checked(_stride * page.UnitHeight), ClearMode.Zero);
+                _band = input.RentScratch(TiffPage.ArrayLength((long)page.Width * TNatural.Layout.BytesPerPixel * page.UnitHeight), ClearMode.Zero);
             }
 
             if (_inPlace)
@@ -86,7 +97,7 @@ internal sealed partial class TiffRows<TNatural> : RowSource
             {
                 if (page.Planar)
                 {
-                    _chunky = new byte[(int)((((long)page.UnitWidth * page.Samples * page.Bits) + 7) / 8)];
+                    _chunky = new byte[TiffPage.ArrayLength((((long)page.UnitWidth * page.Samples * page.Bits) + 7) / 8)];
                 }
 
                 if (!page.Subsampled && !_convert.IsDirect)
@@ -123,6 +134,15 @@ internal sealed partial class TiffRows<TNatural> : RowSource
         long width = Math.Min((long)((right + page.UnitWidth - 1) / page.UnitWidth) * page.UnitWidth, page.Width) - (left / page.UnitWidth * (long)page.UnitWidth);
         long height = Math.Min((long)((bottom + page.UnitHeight - 1) / page.UnitHeight) * page.UnitHeight, page.Height) - (top / page.UnitHeight * (long)page.UnitHeight);
         return width * height;
+    }
+
+    /// <summary>Holds every sample of the strips or tiles a read of a planar page touches to the total limit.</summary>
+    public override void CheckDecodedBytes(Rect region, SafetyLimits limits)
+    {
+        if (_page.Planar && !Encoded)
+        {
+            _page.CheckSampleBytes(limits, DecodedPixels(region));
+        }
     }
 
     /// <summary>Gets whether units are whole JPEG, WebP or JPEG XL streams, decoded by their own readers.</summary>

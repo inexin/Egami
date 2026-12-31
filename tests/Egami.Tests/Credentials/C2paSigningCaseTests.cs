@@ -675,6 +675,30 @@ public class C2paSigningCaseTests
     }
 
     [Fact]
+    public void ARequiredValidParentAlsoHoldsForASidecar()
+    {
+        string folder = Folder();
+        try
+        {
+            string path = Path.Combine(folder, "photo.png");
+            byte[] source = Image(false);
+            File.WriteAllBytes(path, source);
+            C2paSigningOptions strict = new() { Time = Pki.Now, Sidecar = true, Validation = Options(), RequireValidParent = true };
+            Raster.SignContentCredentials(path, EcSigner(), options: strict);
+            File.WriteAllBytes(path, Changed(source, source.Length - 4));
+            byte[] sidecar = File.ReadAllBytes(path + ".c2pa");
+
+            Assert.Throws<CorruptDataException>(() => Raster.SignContentCredentials(path, EcSigner(), options: strict));
+
+            Assert.Equal(sidecar, File.ReadAllBytes(path + ".c2pa"));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ASidecarSignsAnyFormat()
     {
         using Raster<Egami.Pixels.Rgb8> image = Raster.Create<Egami.Pixels.Rgb8>(8, 8);

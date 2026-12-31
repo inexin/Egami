@@ -17,7 +17,7 @@ namespace Egami.Operations.Compose;
 /// </summary>
 internal sealed class DrawImageOperation(
     Raster image, Rect sourceArea, Point position, float opacity, BlendMode mode = BlendMode.SourceOver, bool linear = false, Colors.LinearCurve? curve = null)
-    : IRasterOperation, ILinearLight, Scopes.IAreaTranslatable, IHoldsBuffers
+    : IRasterOperation, ILinearLight, Scopes.IAreaTranslatable, IHoldsBuffers, IReadsRaster
 {
     private SelfCopy _self;
 
@@ -29,6 +29,8 @@ internal sealed class DrawImageOperation(
 
     /// <summary>Gets the mode.</summary>
     internal BlendMode Mode => mode;
+
+    public Raster? Reads => image;
 
     public bool UsesLinearLight => linear;
 
