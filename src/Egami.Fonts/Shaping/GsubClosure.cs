@@ -22,6 +22,9 @@ internal sealed class GsubClosure
 
     private readonly LayoutTable _gsub;
     private readonly int _glyphCount;
+
+    // The work of clearing, copying or comparing a glyph set, which is much cheaper a word than a rule is.
+    private readonly int _setWork;
     private readonly GlyphBitSet _glyphs;
     private readonly GlyphBitSet _output;
     private readonly List<GlyphBitSet> _stack = [];
@@ -36,6 +39,7 @@ internal sealed class GsubClosure
     {
         _gsub = gsub;
         _glyphCount = glyphs.Bound;
+        _setWork = 1 + (glyphs.Bound >> 11);
         _glyphs = glyphs;
         _output = new GlyphBitSet(glyphs.Bound);
     }
@@ -250,7 +254,7 @@ internal sealed class GsubClosure
         _depth = 0;
     }
 
-    private bool ShouldVisitLookup(int index) => _lookupCount++ <= MaxLookupVisitCount && !IsLookupDone(index);
+    private bool ShouldVisitLookup(int index) => Spend(_setWork) && _lookupCount++ <= MaxLookupVisitCount && !IsLookupDone(index);
 
     /// <summary>Whether the lookup was already visited with the current glyph set and the active glyphs.</summary>
     private bool IsLookupDone(int index)
@@ -286,6 +290,7 @@ internal sealed class GsubClosure
         }
 
         GlyphBitSet set = _stack[_depth++];
+        Spend(_setWork);
         set.Clear();
         return set;
     }
@@ -327,6 +332,7 @@ internal sealed class GsubClosure
     private bool MayHaveNon1To1(LayoutLookup lookup)
     {
         ReadOnlySpan<byte> d = D;
+        Spend(lookup.Subtables.Length);
         for (int i = 0; i < lookup.Subtables.Length; i++)
         {
             int format = U16(d, lookup.Subtables[i]);
@@ -408,6 +414,7 @@ internal sealed class GsubClosure
         }
 
         GlyphBitSet intersection = new(_glyphCount);
+        Spend(_setWork);
         IntersectCoverage(d, coverage, ParentActive, intersection);
 
         // In degenerate fonts this can add new glyphs every round: no closure over a range mapped onto an overlapping range.
@@ -436,6 +443,7 @@ internal sealed class GsubClosure
         GlyphBitSet active = ParentActive;
         if (count > active.Count * 4)
         {
+            Spend(active.Count);
             for (uint g = Invalid; active.Next(ref g);)
             {
                 int i = Coverage(d, coverage, g);
@@ -615,7 +623,7 @@ internal sealed class GsubClosure
         RuleContext context = new(ContextFormat.Simple, 0, 0, 0);
         int count = U16(d, s + 4);
         List<uint> glyphs = ListCoverage(d, coverage, count);
-        for (int i = 0; i < glyphs.Count; i++)
+        for (int i = 0; i < glyphs.Count && Spend(1); i++)
         {
             if (previous.Contains(glyphs[i]))
             {
@@ -642,7 +650,7 @@ internal sealed class GsubClosure
         RuleContext context = new(ContextFormat.ClassBased, classDef, classDef, classDef);
         int count = U16(d, s + 6);
         HashSet<int>? listed = null;
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < count && Spend(1); i++)
         {
             int set = Off16(d, s, s + 8 + (i * 2));
             if (set != 0 && ClassIntersects(d, classDef, active, i, count, ref listed))
@@ -688,7 +696,7 @@ internal sealed class GsubClosure
         RuleContext context = new(ContextFormat.ClassBased, Off16(d, s, s + 4), input, Off16(d, s, s + 8));
         int count = U16(d, s + 10);
         HashSet<int>? listed = null;
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < count && Spend(1); i++)
         {
             int set = Off16(d, s, s + 12 + (i * 2));
             if (set != 0 && ClassIntersects(d, input, active, i, count, ref listed))
@@ -732,7 +740,7 @@ internal sealed class GsubClosure
 
         ReadOnlySpan<byte> d = D;
         int count = U16(d, set);
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < count && Spend(1); i++)
         {
             int rule = Off16(d, set, set + 2 + (i * 2));
             if (rule == 0 || LookupLimitExceeded)
@@ -776,7 +784,8 @@ internal sealed class GsubClosure
         RuleContext context)
     {
         ReadOnlySpan<byte> d = D;
-        if (!AllIntersect(d, backtrackCount, backtrack, context.BacktrackData, context, 0) ||
+        if (!Spend(backtrackCount + inputCount + lookaheadCount + lookupCount) ||
+            !AllIntersect(d, backtrackCount, backtrack, context.BacktrackData, context, 0) ||
             !AllIntersect(d, Math.Max(inputCount - 1, 0), input, context.InputData, context, 1) ||
             !AllIntersect(d, lookaheadCount, lookahead, context.LookaheadData, context, 2))
         {
@@ -829,7 +838,7 @@ internal sealed class GsubClosure
     {
         ReadOnlySpan<byte> d = D;
         HashSet<int> coveredSequence = [];
-        for (int i = 0; i < lookupCount; i++)
+        for (int i = 0; i < lookupCount && Spend(1); i++)
         {
             int sequenceIndex = U16(d, records + (i * 4));
             int lookupIndex = U16(d, records + (i * 4) + 2);
@@ -970,7 +979,7 @@ internal sealed class GsubClosure
         return glyphs;
     }
 
-    private static uint CoveragePopulation(ReadOnlySpan<byte> d, int t)
+    private uint CoveragePopulation(ReadOnlySpan<byte> d, int t)
     {
         if (t == 0)
         {
@@ -984,6 +993,8 @@ internal sealed class GsubClosure
             return (uint)count;
         }
 
+        Spend(count);
+
         long total = 0;
         for (int i = 0; format == 2 && i < count; i++)
         {
@@ -995,7 +1006,7 @@ internal sealed class GsubClosure
         return (uint)total;
     }
 
-    private static bool CoverageIntersects(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs)
+    private bool CoverageIntersects(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs)
     {
         if (t == 0)
         {
@@ -1004,6 +1015,11 @@ internal sealed class GsubClosure
 
         int format = U16(d, t);
         int count = U16(d, t + 2);
+        if (!Spend(count))
+        {
+            return false;
+        }
+
         for (int i = 0; i < count; i++)
         {
             if (format == 1 && glyphs.Contains(U16(d, t + 4 + (i * 2))))
@@ -1021,7 +1037,7 @@ internal sealed class GsubClosure
     }
 
     /// <summary>Adds the coverage's glyphs that are in <paramref name="glyphs"/>; ranges stop at one that overlaps the last.</summary>
-    private static void IntersectCoverage(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs, GlyphBitSet result)
+    private void IntersectCoverage(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs, GlyphBitSet result)
     {
         if (t == 0)
         {
@@ -1030,6 +1046,11 @@ internal sealed class GsubClosure
 
         int format = U16(d, t);
         int count = U16(d, t + 2);
+        if (!Spend(count))
+        {
+            return;
+        }
+
         if (format == 1)
         {
             for (int i = 0; i < count; i++)
@@ -1063,7 +1084,7 @@ internal sealed class GsubClosure
     /// <see cref="ClassIntersects(ReadOnlySpan{byte}, int, GlyphBitSet, int)"/> for one of many classes: past a few, the classes
     /// the table lists for the set's glyphs are collected once, so a table is not read through for every class asked about.
     /// </summary>
-    private static bool ClassIntersects(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs, int klass, int asked, ref HashSet<int>? listed)
+    private bool ClassIntersects(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs, int klass, int asked, ref HashSet<int>? listed)
     {
         if (klass == 0 || asked <= 64)
         {
@@ -1074,7 +1095,7 @@ internal sealed class GsubClosure
         return listed.Contains(klass);
     }
 
-    private static HashSet<int> ListedClasses(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs)
+    private HashSet<int> ListedClasses(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs)
     {
         HashSet<int> classes = [];
         if (t == 0)
@@ -1083,6 +1104,7 @@ internal sealed class GsubClosure
         }
 
         int format = U16(d, t);
+        Spend(ClassRecords(d, t));
         if (format == 1)
         {
             uint start = U16(d, t + 2);
@@ -1112,9 +1134,11 @@ internal sealed class GsubClosure
     }
 
     /// <summary>ClassDef::intersects_class: whether a glyph of the set is in the class (class 0: any glyph the table leaves out).</summary>
-    private static bool ClassIntersects(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs, int klass)
+    private static int ClassRecords(ReadOnlySpan<byte> d, int t) => U16(d, t) == 1 ? U16(d, t + 4) : U16(d, t + 2);
+
+    private bool ClassIntersects(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs, int klass)
     {
-        if (t == 0)
+        if (t == 0 || !Spend(ClassRecords(d, t)))
         {
             return false;
         }
@@ -1206,9 +1230,9 @@ internal sealed class GsubClosure
 
     /// <summary>ClassDef::intersected_class_glyphs: adds the set's glyphs that are in the class. Unlike HarfBuzz, class 0 takes the
     /// glyphs the table lists with that class as well as those it leaves out, so the closure holds what shaping can reach.</summary>
-    private static void ClassGlyphs(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs, int klass, GlyphBitSet result)
+    private void ClassGlyphs(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs, int klass, GlyphBitSet result)
     {
-        if (t == 0)
+        if (t == 0 || !Spend(ClassRecords(d, t)))
         {
             return;
         }

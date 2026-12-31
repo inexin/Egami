@@ -129,6 +129,7 @@ internal sealed class Kerning
         // Offsets may be shared, so what lies at one is read once, and everything read shares one budget, a few times the table's size.
         long budget = (gpos.Length * 4L) + 65536;
         var subtablesAt = new Dictionary<int, PairSubtable?>();
+        var tables = new SharedTables();
         var lookupsAt = new Dictionary<int, PairLookup?>();
         var lookups = new List<PairLookup>();
         int lookupCount = BigEndian.UInt16(gpos, lookupList);
@@ -171,7 +172,7 @@ internal sealed class Kerning
 
                 if (!subtablesAt.TryGetValue(subtable, out PairSubtable? pair))
                 {
-                    subtablesAt[subtable] = pair = PairSubtable.Read(gpos, subtable, ref budget, deltas);
+                    subtablesAt[subtable] = pair = PairSubtable.Read(gpos, subtable, ref budget, tables, deltas);
                 }
 
                 if (pair is not null)
@@ -189,6 +190,35 @@ internal sealed class Kerning
         }
 
         return [.. lookups];
+    }
+
+    /// <summary>The coverage and class definition tables read, by offset: subtables may share them.</summary>
+    internal sealed class SharedTables
+    {
+        private readonly Dictionary<int, Coverage> _coverages = [];
+        private readonly Dictionary<int, ClassDef> _classes = [];
+
+        public Coverage Coverage(ReadOnlySpan<byte> data, int at, ref long budget)
+        {
+            if (!_coverages.TryGetValue(at, out Coverage? read))
+            {
+                Charge(ref budget, BigEndian.UInt16(data, at + 2), at);
+                _coverages[at] = read = Layout.Coverage.Read(data, at);
+            }
+
+            return read;
+        }
+
+        public ClassDef Classes(ReadOnlySpan<byte> data, int at, ref long budget)
+        {
+            if (!_classes.TryGetValue(at, out ClassDef? read))
+            {
+                Charge(ref budget, BigEndian.UInt16(data, BigEndian.UInt16(data, at) == 1 ? at + 4 : at + 2), at);
+                _classes[at] = read = ClassDef.Read(data, at);
+            }
+
+            return read;
+        }
     }
 
     internal static void Charge(ref long budget, long entries, long offset)
@@ -294,10 +324,10 @@ internal sealed class PairSubtable
         return true;
     }
 
-    public static PairSubtable? Read(ReadOnlySpan<byte> data, int offset, ref long budget, DeviceDeltaReader? deltas = null)
+    public static PairSubtable? Read(ReadOnlySpan<byte> data, int offset, ref long budget, Kerning.SharedTables tables, DeviceDeltaReader? deltas = null)
     {
         int format = BigEndian.UInt16(data, offset);
-        var coverage = Coverage.Read(data, offset + BigEndian.UInt16(data, offset + 2));
+        Coverage coverage = tables.Coverage(data, offset + BigEndian.UInt16(data, offset + 2), ref budget);
         int format1 = BigEndian.UInt16(data, offset + 4);
         int format2 = BigEndian.UInt16(data, offset + 6);
         int size1 = ValueSize(format1), size2 = ValueSize(format2);
@@ -345,8 +375,8 @@ internal sealed class PairSubtable
 
         if (format == 2)
         {
-            var classes1 = ClassDef.Read(data, offset + BigEndian.UInt16(data, offset + 8));
-            var classes2 = ClassDef.Read(data, offset + BigEndian.UInt16(data, offset + 10));
+            ClassDef classes1 = tables.Classes(data, offset + BigEndian.UInt16(data, offset + 8), ref budget);
+            ClassDef classes2 = tables.Classes(data, offset + BigEndian.UInt16(data, offset + 10), ref budget);
             int class1Count = BigEndian.UInt16(data, offset + 12);
             int class2Count = BigEndian.UInt16(data, offset + 14);
             int recordSize = size1 + size2;

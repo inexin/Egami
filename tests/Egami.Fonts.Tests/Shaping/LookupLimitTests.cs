@@ -72,6 +72,89 @@ public class LookupLimitTests
         Assert.Equal(4, offset);
     }
 
+    [Fact]
+    public void TheClosureCountsEveryContextualRuleAgainstItsWorkLimit()
+    {
+        // Lookup 0 gives 200 glyphs for glyph 1; lookup 1 calls lookup 2 once with each of them; each call reads 100 subtables of
+        // 4,000 rules; lookup 3 turns glyph 5 into glyph 6, after the work limit is spent.
+        const int Alternates = 200, Subtables = 100, Rules = 4000;
+        var alternates = new Be().U16(1).U16(8).U16(1).U16(14).U16(1).U16(1).U16(1).U16(Alternates);
+        for (int i = 0; i < Alternates; i++)
+        {
+            alternates.U16(100 + i);
+        }
+
+        var caller = new Be().U16(1).U16(6 + (2 * Alternates)).U16(Alternates);
+        for (int i = 0; i < Alternates; i++)
+        {
+            caller.U16(6 + (2 * Alternates) + 10);
+        }
+
+        caller.U16(2).U16(1).U16(100).U16(100 + Alternates - 1).U16(0);
+        caller.U16(1).U16(4).U16(1).U16(1).U16(0).U16(2);
+
+        var rules = new Be().U16(2).U16(12).U16(22).U16(1).U16(26).U16(0);
+        rules.U16(2).U16(1).U16(0).U16(0xFFFF).U16(0).U16(2).U16(0).U16(0).U16(0).U16(0).U16(0).U16(0);
+        var subtable = new Be().U16(2).U16(10).U16(20).U16(1).U16(24)
+            .U16(2).U16(1).U16(0).U16(0xFFFF).U16(0)
+            .U16(2).U16(0)
+            .U16(Rules);
+        for (int i = 0; i < Rules; i++)
+        {
+            subtable.U16(2 + (2 * Rules));
+        }
+
+        subtable.U16(1).U16(0);
+        var called = new Be().U16(5).U16(0).U16(Subtables);
+        for (int i = 0; i < Subtables; i++)
+        {
+            called.U16(6 + (2 * Subtables));
+        }
+
+        called.Add(subtable.ToArray());
+        byte[] single = new Be().U16(2).U16(8).U16(1).U16(6).U16(1).U16(1).U16(5).ToArray();
+        var table = new LayoutTable(
+            Gsub([0, 1, 3], [OneSubtable(3, alternates.ToArray()), OneSubtable(5, caller.ToArray()), called.ToArray(), OneSubtable(1, single)]), false);
+        var glyphs = new GlyphBitSet(400);
+        glyphs.Add(1);
+        glyphs.Add(5);
+
+        GsubClosure.Close(table, new HashSet<uint> { 0x63636D70 }, glyphs);
+
+        Assert.True(glyphs.Contains(100));
+        Assert.False(glyphs.Contains(6));
+    }
+
+    private static byte[] OneSubtable(int type, byte[] subtable) => new Be().U16(type).U16(0).U16(1).U16(8).Add(subtable).ToArray();
+
+    // A GSUB table of the lookups given, padded as a large font, with one 'ccmp' feature over those named.
+    private static byte[] Gsub(int[] feature, byte[][] lookups)
+    {
+        var scripts = new Be().U16(1).Tag("DFLT").U16(8).U16(4).U16(0).U16(0).U16(0xFFFF).U16(1).U16(0);
+        var features = new Be().U16(1).Tag("ccmp").U16(8).U16(0).U16(feature.Length);
+        foreach (int index in feature)
+        {
+            features.U16(index);
+        }
+
+        var list = new Be().U16(lookups.Length);
+        int at = 2 + (2 * lookups.Length);
+        foreach (byte[] lookup in lookups)
+        {
+            list.U16(at);
+            at += lookup.Length;
+        }
+
+        foreach (byte[] lookup in lookups)
+        {
+            list.Add(lookup);
+        }
+
+        int featureAt = 10 + scripts.Length;
+        var header = new Be().U32(0x00010000).U16(10).U16(featureAt).U16(featureAt + features.Length);
+        return Be.Join(header.ToArray(), scripts.ToArray(), features.ToArray(), list.ToArray(), new byte[1 << 20]);
+    }
+
     // A coverage table of format 2 whose ranges each list every glyph.
     private static byte[] Coverage(int ranges)
     {

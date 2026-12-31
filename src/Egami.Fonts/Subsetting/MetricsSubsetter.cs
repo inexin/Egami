@@ -122,8 +122,9 @@ internal static class MetricsSubsetter
         int at = apple ? 8 : 4;
         List<byte[]> subtables = [];
 
-        // A subtable is read by its counts, not its length, so many can name the same bytes: what they read is counted together.
-        // Far above what a font needs, whose pairs are read once and whose class subtables are few.
+        // A subtable is read by its counts, not its length, so many can name the same bytes: what they read is counted together,
+        // pairs, the glyphs looked up in class tables and the class values alike. Far above what a font needs, whose pairs are read
+        // once and whose class subtables are few.
         long read = 0, budget = Math.Max(1 << 24, 4L * d.Length);
         for (long i = 0; i < count && at + headerSize <= d.Length; i++)
         {
@@ -139,10 +140,7 @@ internal static class MetricsSubsetter
                 read += map.Count;
             }
 
-            if (read > budget)
-            {
-                throw FontErrors.Corrupt(at, "The kern table's subtables overlap.");
-            }
+            CheckRead(read, budget, at);
 
             if (format == 0)
             {
@@ -153,7 +151,7 @@ internal static class MetricsSubsetter
             }
             else if (format == 2 && !retain)
             {
-                if (Format2(d, at, headerSize, map, apple) is byte[] classes)
+                if (Format2(d, at, headerSize, map, apple, ref read, budget) is byte[] classes)
                 {
                     subtables.Add(classes);
                 }
@@ -190,6 +188,14 @@ internal static class MetricsSubsetter
 
         subtables.ForEach(s => w.Bytes(s));
         return w.ToArray();
+    }
+
+    private static void CheckRead(long read, long budget, int at)
+    {
+        if (read > budget)
+        {
+            throw FontErrors.Corrupt(at, "The kern table's subtables overlap.");
+        }
     }
 
     private static byte[]? Format0(ReadOnlySpan<byte> d, int subtable, int headerSize, Dictionary<ushort, ushort> map, bool apple)
@@ -258,7 +264,7 @@ internal static class MetricsSubsetter
     /// tables over the new glyph ids. Each value is the one the shaper reads for the old glyphs (0 for a missing class or an offset
     /// before the array); null when no kept pair kerns or the offsets would not fit.
     /// </summary>
-    private static byte[]? Format2(ReadOnlySpan<byte> d, int subtable, int headerSize, Dictionary<ushort, ushort> map, bool apple)
+    private static byte[]? Format2(ReadOnlySpan<byte> d, int subtable, int headerSize, Dictionary<ushort, ushort> map, bool apple, ref long read, long budget)
     {
         int body = subtable + headerSize;
         int leftTable = subtable + U16(d, body + 2), rightTable = subtable + U16(d, body + 4), array = subtable + U16(d, body + 6);
@@ -292,6 +298,8 @@ internal static class MetricsSubsetter
             return null;
         }
 
+        read += (long)rowValues.Length * columnValues.Length;
+        CheckRead(read, budget, subtable);
         short[] values = new short[rowValues.Length * columnValues.Length];
         bool any = false;
         for (int i = 0; i < rowValues.Length; i++)
