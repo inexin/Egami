@@ -146,7 +146,9 @@ internal static class ColorGlyphDrawing
                 {
                     if (flat)
                     {
-                        Fill(image, foreground);
+                        Raster<Rgba8> shadow = Filled(image, foreground);
+                        image.Dispose();
+                        image = shadow;
                     }
 
                     GlyphExtents b = bitmap.Bounds;
@@ -206,17 +208,22 @@ internal static class ColorGlyphDrawing
         _ => false,
     };
 
-    // Gives every pixel of a decoded glyph the color, and leaves its alpha.
-    private static void Fill(Raster<Rgba8> image, RgbaF32 color)
+    // The color wherever a decoded glyph has pixels, with its alpha. In a raster of its own: the glyph's image can name a color
+    // space, which the shadow's color is not in.
+    private static Raster<Rgba8> Filled(Raster<Rgba8> image, RgbaF32 color)
     {
         byte r = Byte(color.R), g = Byte(color.G), b = Byte(color.B);
+        Raster<Rgba8> filled = Raster.Create<Rgba8>(image.Width, image.Height);
         for (int y = 0; y < image.Height; y++)
         {
-            foreach (ref Rgba8 pixel in image.Row(y))
+            Span<Rgba8> from = image.Row(y), to = filled.Row(y);
+            for (int x = 0; x < from.Length; x++)
             {
-                pixel = new Rgba8(r, g, b, pixel.A);
+                to[x] = new Rgba8(r, g, b, from[x].A);
             }
         }
+
+        return filled;
 
         static byte Byte(float c) => (byte)MathF.Round(Math.Clamp(c, 0, 1) * 255);
     }

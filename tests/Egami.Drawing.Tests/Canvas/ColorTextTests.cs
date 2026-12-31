@@ -229,6 +229,24 @@ public class ColorTextTests
     }
 
     [Fact]
+    public void ASavedSharpShadowOfATaggedBitmapGlyphNamesNoColorSpaceOfItsOwn()
+    {
+        using Raster<Rgba8> red = Raster.Create(4, 4, new Rgba8(255, 0, 0, 255));
+        red.Metadata.IccProfile = Egami.Colors.ColorProfile.DisplayP3.ToIcc();
+        using var png = new MemoryStream();
+        red.Save(png, "png");
+        BitmapColorGlyph glyph = new(1, ColorGlyphFormats.Sbix, png.ToArray(), BitmapGlyphEncoding.Png, 4, 4, 4, new GlyphExtents(0, 0, 800, 800));
+        var recorder = new PictureRecorder(new RectF(0, 0, 40, 40)) { ExpandText = true };
+
+        ColorGlyphDrawing.Draw(recorder, new Font(ColrV1.Value, 40), ColrV1.Value, glyph, new Vector2(0, 40), new SolidPaint(new Rgba8(0, 0, 255, 255)) { Silhouette = true });
+
+        Raster image = Assert.Single(recorder.Finish().Calls.ToArray().OfType<Egami.Drawing.Recording.DrawImageCall>()).Image;
+        Assert.True(image.Metadata.IccProfile.IsEmpty);
+        Assert.Null(image.Metadata.CodePoints);
+        Assert.Equal(new Rgba8(0, 0, 255, 255), ((Raster<Rgba8>)image).Row(0)[0]);
+    }
+
+    [Fact]
     public void ASharpShadowOfAGlyphOfAlmostNoSizeIsSaved()
     {
         byte[] fill = [2, 0, 0, 0x40, 0];
