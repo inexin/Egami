@@ -499,11 +499,12 @@ internal static class ColorGlyphDrawing
             canvas.RestoreToCount(count);
         }
 
-        // With one color everywhere only the alpha a mode gives matters; the modes that mix colors would change the color.
+        // With one color everywhere only the alpha a mode gives matters; the modes that mix colors would change the color. Plus
+        // stays, for its alpha is its own.
         private static BlendMode Coverage(BlendMode mode) => mode switch
         {
             BlendMode.Modulate => BlendMode.DestinationIn,
-            >= BlendMode.Plus => BlendMode.SourceOver,
+            > BlendMode.Plus => BlendMode.SourceOver,
             _ => mode,
         };
     }
