@@ -9,9 +9,11 @@ using Egami.Pixels;
 namespace Egami.Operations.Compose;
 
 /// <summary>Sets alpha to a mask's coverage and keeps the straight color, as ImageMagick's CopyOpacity composite does.</summary>
-internal sealed class CopyAlphaOperation(Mask mask) : IRasterOperation, IAreaTranslatable, IHoldsBuffers
+internal sealed class CopyAlphaOperation(Mask mask) : IRasterOperation, IAreaTranslatable, IHoldsBuffers, IReadsRaster
 {
     private SelfCopy _self;
+
+    public Raster? Reads => mask.Source;
 
     public void ReleaseBuffers() => _self.Release();
 

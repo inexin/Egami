@@ -15,7 +15,7 @@ namespace Egami.Operations.Scopes;
 /// others keep the original area in a scratch plane counted against MaxTotalBytes. 8-bit targets mix with 8-bit coverage, the
 /// others with float coverage.
 /// </summary>
-internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, Tone.IMeasuredScope, Geometry.IHoldsBuffers
+internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, Tone.IMeasuredScope, Geometry.IHoldsBuffers, IReadsRaster
 {
     private readonly Mask _mask;
     private readonly IReadOnlyList<IRasterOperation> _steps;
@@ -29,6 +29,8 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
         _steps = steps;
         _coverage = coverage;
     }
+
+    public Raster? Reads => _mask.Source;
 
     public void ReleaseBuffers()
     {

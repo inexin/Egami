@@ -95,6 +95,9 @@ public sealed class PixelPlane<TPixel>
     /// <summary>Gets a value indicating whether the plane owns its memory and frees it on dispose.</summary>
     internal bool OwnsMemory => _wrapped.IsEmpty && _wrappedBytes.IsEmpty && _parent is null && _views is null;
 
+    /// <summary>Gets or sets whether <see cref="Dispose"/> does nothing for now, while a chain's step may still read the plane.</summary>
+    internal bool Held { get; set; }
+
     /// <summary>Gets the plane this one is a view of, or this plane.</summary>
     internal PixelPlane<TPixel> Root => _parent?.Root ?? this;
 
@@ -175,6 +178,11 @@ public sealed class PixelPlane<TPixel>
     /// <summary>Returns the plane's memory to its source. Wrapped memory is left alone. Calling it again does nothing.</summary>
     internal void Dispose()
     {
+        if (Held)
+        {
+            return;
+        }
+
         _disposed = true;
         Interlocked.Exchange(ref _owner, null)?.Dispose();
         IMemoryOwner<byte>[]? blocks = Interlocked.Exchange(ref _blocks, null);

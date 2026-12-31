@@ -21,8 +21,34 @@ public sealed partial class RasterOps
 {
     private readonly List<IRasterOperation> _operations = [];
 
+    // While a chain is recorded to change a raster in place: that raster, and whether a step added to any builder of the
+    // chain, a scope's or a layer's included, reads it.
+    [ThreadStatic]
+    private static Raster? t_changing;
+
+    [ThreadStatic]
+    private static bool t_readsChanging;
+
     internal RasterOps()
     {
+    }
+
+    /// <summary>
+    /// Runs <paramref name="build"/> on this builder and returns whether a step of the chain reads <paramref name="changing"/>.
+    /// </summary>
+    internal bool Record(Action<RasterOps> build, Raster? changing)
+    {
+        (Raster? outer, bool outerReads) = (t_changing, t_readsChanging);
+        (t_changing, t_readsChanging) = (changing, false);
+        try
+        {
+            build(this);
+            return t_readsChanging;
+        }
+        finally
+        {
+            (t_changing, t_readsChanging) = (outer, outerReads);
+        }
     }
 
     /// <summary>Gets the recorded steps, in order.</summary>
@@ -36,6 +62,11 @@ public sealed partial class RasterOps
     {
         ArgumentNullException.ThrowIfNull(operation);
         _operations.Add(operation);
+        if (t_changing is { } changing && operation is IReadsRaster reader && ReferenceEquals(reader.Reads, changing))
+        {
+            t_readsChanging = true;
+        }
+
         return this;
     }
 

@@ -1,5 +1,6 @@
-using Egami.Operations;
+﻿using Egami.Operations;
 using Egami.Operations.Compose;
+using Egami.Metadata;
 using Egami.Pixels;
 
 namespace Egami.Tests.Operations;
@@ -231,5 +232,69 @@ public class DrawImageTests
         }
 
         return [.. bytes];
+    }
+
+    // A border around one red pixel, so a trim has something to cut.
+    private static Raster<Rgba8> Dotted()
+    {
+        Raster<Rgba8> raster = Raster.Create(100, 100, new Rgba8(255, 255, 255, 255));
+        raster.SetPixel(50, 50, new Rgba8(255, 0, 0, 255));
+        return raster;
+    }
+
+    [Fact]
+    public void ARasterDrawnOntoItselfAfterAMeasuredStepIsDrawnAsItWas()
+    {
+        using Raster<Rgba8> raster = Dotted();
+        using Raster<Rgba8> before = Dotted();
+        using Raster<Rgba8> expected = Dotted();
+
+        raster.Apply(o => o.Resize(50, 50).Trim().DrawImage(raster, new Point(0, 0), 0.5f), Ct);
+        expected.Apply(o => o.Resize(50, 50).Trim().DrawImage(before, new Point(0, 0), 0.5f), Ct);
+
+        Filters.FilterAssert.Same(expected, raster);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void AnAnimationReadingItselfAfterAWholeAnimationStepReadsWhatItWas(int kind)
+    {
+        using Raster<Rgba8> raster = TwoFrames();
+        using Raster<Rgba8> before = TwoFrames();
+        using Raster<Rgba8> expected = TwoFrames();
+
+        raster.Apply(o => Read(o.Resize(20, 20).Reverse(), raster), Ct);
+        expected.Apply(o => Read(o.Resize(20, 20).Reverse(), before), Ct);
+
+        Assert.Equal(expected.FrameCount, raster.FrameCount);
+        for (int frame = 0; frame < 2; frame++)
+        {
+            for (int y = 0; y < 20; y++)
+            {
+                Assert.Equal(expected.Frames[frame].Row(y).ToArray(), raster.Frames[frame].Row(y).ToArray());
+            }
+        }
+
+        void Read(RasterOps ops, Raster<Rgba8> other)
+        {
+            switch (kind)
+            {
+                case 0: ops.DrawImage(other, new Point(0, 0), 0.5f); break;
+                case 1: ops.CopyAlpha(new Mask(other)); break;
+                case 2: ops.DrawArithmetic(other, new Point(0, 0), 0, 1, 1, 0); break;
+                default: ops.DrawAnimation(other, new Point(0, 0)); break;
+            }
+        }
+
+        static Raster<Rgba8> TwoFrames()
+        {
+            Raster<Rgba8> raster = Raster.Create(40, 40, new Rgba8(200, 40, 10, 255));
+            using Raster<Rgba8> second = Raster.Create(40, 40, new Rgba8(10, 60, 180, 128));
+            raster.Frames.Add(new Frame<Rgba8>(second.Frames[0].Plane, new FrameMetadata()));
+            return raster;
+        }
     }
 }

@@ -18,7 +18,7 @@ namespace Egami.Operations.Filters;
 /// and level (the paper's dir, dst and lev). Filled values are mixed with the originals by the mask's coverage and written
 /// last. Inside a scope it runs on the whole image, the mask moving with it, and only the scope's area is kept.
 /// </summary>
-internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, INeighbourhoodStep, Geometry.IHoldsBuffers
+internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, INeighbourhoodStep, Geometry.IHoldsBuffers, IReadsRaster
 {
     /// <summary>The largest radius.</summary>
     internal const int MaxRadius = 50;
@@ -45,6 +45,8 @@ internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, IN
     public (int X, int Y)? Reach => null;
 
     public void ReleaseBuffers() => _self.Release();
+
+    public Raster? Reads => _mask.Source;
 
     public Size OutputSize(Size input) => input;
 

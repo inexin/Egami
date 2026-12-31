@@ -14,22 +14,26 @@ internal static class OperationPipeline
 {
     /// <summary>Records the chain from the caller's lambda and plans it, for an image with <paramref name="metadata"/>.</summary>
     /// <returns>The planned steps and the size after each one.</returns>
-    internal static Plan Build(Action<RasterOps> build, Size size, RasterMetadata? metadata = null, bool describe = false)
+    internal static Plan Build(Action<RasterOps> build, Size size, RasterMetadata? metadata = null, bool describe = false, Raster? changing = null)
     {
-        return Build(build, size, metadata?.Exif?.Orientation ?? ImageOrientation.Normal, metadata is null ? null : metadata.GetColorProfile, metadata?.Hdr, describe);
+        return Build(build, size, metadata?.Exif?.Orientation ?? ImageOrientation.Normal, metadata is null ? null : metadata.GetColorProfile, metadata?.Hdr, describe, changing);
     }
 
     /// <summary>
     /// Records and plans the chain for an image stored with <paramref name="orientation"/>, whose pixels are in the encoding
     /// <paramref name="colorProfile"/> returns (sRGB when <see langword="null"/>); it is asked only if the chain converts color.
     /// </summary>
-    /// <remarks>With <paramref name="describe"/>, <see cref="Plan.Notes"/> says what the planner changed, for an Info event.</remarks>
+    /// <remarks>
+    /// With <paramref name="describe"/>, <see cref="Plan.Notes"/> says what the planner changed, for an Info event.
+    /// <paramref name="changing"/> is the raster the chain changes in place, if it does.
+    /// </remarks>
     internal static Plan Build(
-        Action<RasterOps> build, Size size, ImageOrientation orientation, Func<Colors.ColorProfile>? colorProfile = null, Colors.HdrMetadata? hdr = null, bool describe = false)
+        Action<RasterOps> build, Size size, ImageOrientation orientation, Func<Colors.ColorProfile>? colorProfile = null, Colors.HdrMetadata? hdr = null, bool describe = false,
+        Raster? changing = null)
     {
         ArgumentNullException.ThrowIfNull(build);
         RasterOps ops = new();
-        build(ops);
+        bool readsChanging = ops.Record(build, changing);
         List<string>? notes = describe ? [] : null;
         List<IRasterOperation> steps = Planner.Plan(ops.Steps, orientation, notes);
         Colors.ColorProfile? current = null;
@@ -65,7 +69,7 @@ internal static class OperationPipeline
             }
         }
 
-        Plan plan = new(steps, new Size[steps.Count]) { Input = size, Notes = notes is { Count: > 0 } ? $"The chain of {ops.Steps.Count} steps runs as {steps.Count}: {string.Join(" ", notes)}" : null };
+        Plan plan = new(steps, new Size[steps.Count]) { Input = size, ReadsChanging = readsChanging, Notes = notes is { Count: > 0 } ? $"The chain of {ops.Steps.Count} steps runs as {steps.Count}: {string.Join(" ", notes)}" : null };
         plan.ComputeSizes(0);
         return plan;
     }
@@ -322,6 +326,9 @@ internal static class OperationPipeline
     {
         /// <summary>Gets the frame size before the first step.</summary>
         internal Size Input { get; init; }
+
+        /// <summary>Gets whether a step reads the raster the chain changes in place.</summary>
+        internal bool ReadsChanging { get; init; }
 
         /// <summary>Gets what the planner changed in the chain, when asked to describe it and it changed something.</summary>
         internal string? Notes { get; init; }

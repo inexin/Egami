@@ -222,14 +222,15 @@ internal sealed class RetimeStep(double framesPerSecond) : FrameStep
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // The first tick at or after the frame's start, which shows it if it comes before the frame ends.
+            // The first tick at or after the frame's start, which shows it if it comes before the frame ends. The division
+            // is at most one tick off; past 2^53 ticks a double no longer counts by ones, so each correction is made once.
             double k = Math.Ceiling(start[i] / tick);
-            while (k > 0 && (k - 1) * tick >= start[i])
+            if (k > 0 && (k - 1) * tick >= start[i])
             {
                 k--;
             }
 
-            while (k * tick < start[i])
+            if (k * tick < start[i])
             {
                 k++;
             }
@@ -247,7 +248,9 @@ internal sealed class RetimeStep(double framesPerSecond) : FrameStep
         {
             FrameSlot<TPixel> slot = frames[shown[i].Frame];
             double end = i + 1 < shown.Count ? shown[i + 1].Start : total;
-            slot.Metadata.Delay = Milliseconds(end - shown[i].Start);
+            // A frame that lasted as long as a TimeSpan holds may round to a little more.
+            double length = end - shown[i].Start;
+            slot.Metadata.Delay = length < TimeSpan.MaxValue.TotalMilliseconds ? Milliseconds(length) : TimeSpan.MaxValue;
             result.Add(slot);
         }
 
@@ -269,9 +272,11 @@ internal sealed class RetimeStep(double framesPerSecond) : FrameStep
 /// the overlay frame of that moment drawn on it; pieces showing the same pair merge. By index, base frame i takes overlay frame i,
 /// as ImageMagick's -layers Composite. The output frame count is checked against MaxFrames and MaxTotalBytes before anything is drawn.
 /// </summary>
-internal sealed class DrawAnimationStep(Raster overlay, Point position, AnimationOverlayOptions options) : FrameStep
+internal sealed class DrawAnimationStep(Raster overlay, Point position, AnimationOverlayOptions options) : FrameStep, IReadsRaster
 {
     private const long Snap = 10 * TimeSpan.TicksPerMillisecond;
+
+    public Raster? Reads => overlay;
 
     /// <summary>
     /// The cuts looked at for each frame MaxFrames allows. Cuts that show the same pair merge, so there may be more cuts than

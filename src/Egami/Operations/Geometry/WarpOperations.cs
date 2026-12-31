@@ -12,8 +12,10 @@ namespace Egami.Operations.Geometry;
 /// each axis the closer mapped one is used, so a seam where the mapping tears (Polar's) does not blur.
 /// </summary>
 internal sealed class WarpOperation(IWarp warp, SamplingOptions options, Colors.LinearCurve? curve = null)
-    : IRasterOperation, INeedsNewPlane, IUpdatesMetadata, ILinearLight
+    : IRasterOperation, INeedsNewPlane, IUpdatesMetadata, ILinearLight, IReadsRaster
 {
+    public Raster? Reads => (warp as DisplaceWarp)?.Source;
+
     /// <summary>Gets the warp.</summary>
     internal IWarp Warp => warp;
 
@@ -136,6 +138,9 @@ internal sealed class WarpOperation(IWarp warp, SamplingOptions options, Colors.
 /// <summary>Each pixel samples from its own position moved by a displacement map's channels, as Skia's DisplacementMap does.</summary>
 internal sealed class DisplaceWarp(Raster map, float scaleX, float scaleY, ColorChannel xChannel, ColorChannel yChannel) : IWarp
 {
+    /// <summary>Gets the displacement map.</summary>
+    internal Raster Source => map;
+
     public Size OutputSize(Size input)
     {
         if (map.Width != input.Width || map.Height != input.Height)
