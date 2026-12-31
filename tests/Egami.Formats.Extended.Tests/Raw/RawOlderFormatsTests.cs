@@ -423,6 +423,23 @@ public class RawOlderFormatsTests
         Assert.ThrowsAny<InvalidDataException>(() => LosslessJpeg.Open(jpeg, 0, jpeg.Length));
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(128)]
+    public void AHasselbladMosaicHoldsOneSampleAPixel(int samples)
+    {
+        byte[] file = Hasselblad("X1D", 32, 24, 1, new byte[32 * 24 * 2 * Math.Min(samples, 16)], samples: samples, whiteLevel: false);
+        Assert.Throws<CorruptDataException>(() => Raster.Load(file, Context).Dispose());
+    }
+
+    [Fact]
+    public void AHasselbladLinearPictureKeepsItsOwnLevelsForEverySample()
+    {
+        byte[] file = Hasselblad("X1D", 32, 24, 1, new byte[32 * 24 * 3 * 2], samples: 3, photometric: 34892, whiteLevel: false);
+        using Raster raster = Raster.Load(file, Context);
+        Assert.Equal((32, 24), (raster.Width, raster.Height));
+    }
+
     private static void AssertDamaged(byte[] file)
     {
         Assert.Throws<CorruptDataException>(() => Raster.Load<Gray16>(file, Context, new RawReaderOptions { Output = RawOutput.Mosaic, Recovery = RecoveryMode.Strict }).Dispose());
@@ -568,7 +585,7 @@ public class RawOlderFormatsTests
     }
 
     /// <summary>A little-endian 3FR: IFD0 with a thumbnail's flag and the colour tags, and the full-size SubIFD with no CFAPattern.</summary>
-    private static byte[] Hasselblad(string model, int width, int height, int compression, byte[] data, string make = "Hasselblad", (int X, int Y, int W, int H)? crop = null, byte[]? privateHeader = null, int[]? activeArea = null)
+    private static byte[] Hasselblad(string model, int width, int height, int compression, byte[] data, string make = "Hasselblad", (int X, int Y, int W, int H)? crop = null, byte[]? privateHeader = null, int[]? activeArea = null, int samples = 1, int photometric = 32803, bool whiteLevel = true)
     {
         TiffBuilder.Ifd ifd0 = new();
         ifd0.Tags.AddRange([TiffTag.Long(254, 1), TiffTag.Ascii(271, make), TiffTag.Ascii(272, model), TiffTag.Rational(50728, 0.5, 1, 0.75)]);
@@ -579,7 +596,12 @@ public class RawOlderFormatsTests
 
         TiffBuilder.Ifd raw = new();
         raw.Tags.AddRange([TiffTag.Long(254, 0), TiffTag.Long(256, width), TiffTag.Long(257, height), TiffTag.Short(258, 16), TiffTag.Short(259, compression),
-            TiffTag.Short(262, 32803), TiffTag.Short(277, 1), TiffTag.Long(278, height), TiffTag.Short(50717, 65535), TiffTag.Rational(50714, 256)]);
+            TiffTag.Short(262, photometric), TiffTag.Short(277, samples), TiffTag.Long(278, height), TiffTag.Rational(50714, 256)]);
+        if (whiteLevel)
+        {
+            raw.Tags.Add(TiffTag.Short(50717, 65535));
+        }
+
         if (crop is { } c)
         {
             raw.Tags.AddRange([TiffTag.Short(50719, c.X, c.Y), TiffTag.Short(50720, c.W, c.H)]);

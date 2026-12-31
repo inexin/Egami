@@ -440,7 +440,8 @@ internal static class MakerParser
                 frame.White = [row.White * (otherDepth ? Math.Pow(2, frame.Sensor.Bits - row.Bits) : 1)];
             }
 
-            if (!frame.HasOwnLevels && row.White > 0)
+            // The table's levels are one sample's a pixel; data with more keeps the levels its own tags give for each.
+            if (!frame.HasOwnLevels && row.White > 0 && frame.Sensor.Samples == 1)
             {
                 frame.BlackRows = row.BlackRepeat.Rows;
                 frame.BlackColumns = row.BlackRepeat.Columns;
@@ -1165,6 +1166,11 @@ internal static class MakerParser
     {
         RawFrame frame = DngParser.Parse(tiff, firstIfd, Bayer("RGGB"), preferTable: true);
         RawIfd raw = frame.Sensor.Ifd;
+        if (frame.Sensor.Photometric == DngParser.PhotometricCfa && frame.Sensor.Samples != 1)
+        {
+            throw new InvalidDataException("The 3FR or FFF colour filter mosaic does not have one sample a pixel.");
+        }
+
         frame.HasOwnLevels = raw.Has(RawTags.WhiteLevel);
         if (frame.White is [65535.0] && frame.Sensor.Bits == 16)
         {
