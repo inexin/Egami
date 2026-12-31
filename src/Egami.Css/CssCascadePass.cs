@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Egami.Css;
 
 /// <summary>
@@ -17,13 +19,22 @@ public sealed class CssCascadePass
     // A walk past this many siblings is worth remembering; a shorter one is cheaper to repeat.
     internal const int ShortWalk = 64;
 
+    // What the 'of' lists may keep: there is one entry for every list and parent, so it grows with their product.
+    private const long MaxOfBytes = 64 << 20;
+
     private static readonly object AnyType = new();
     internal static readonly object SameType = new();
 
     private readonly CssCascade _cascade;
 
-    // Per kind of counting (every sibling, the same type, or an 'of' selector list): each counted element's place.
+    // Per kind of counting (every sibling or the same type): each counted element's place.
     private Dictionary<object, Dictionary<ICssElement, (int Index, int Count)>>? _places;
+
+    // For 'of' lists: where each child stands among all its parent's children, shared by the lists, and per list and parent
+    // one bit for each child that matches.
+    private Dictionary<ICssElement, int>? _ordinals;
+    private Dictionary<ComplexSelector[], Dictionary<ICssElement, Ranks>>? _ofPlaces;
+    private long _ofBytes;
 
     // Per compound: the first and last place among a parent's children that match it (0 for none).
     private Dictionary<Compound, Dictionary<ICssElement, (int First, int Last)>>? _matches;
@@ -53,6 +64,11 @@ public sealed class CssCascadePass
     // matching an 'of' selector list.
     internal bool TryPlace(object? of, ICssElement element, in MatchContext context, out (int Index, int Count) place)
     {
+        if (of is ComplexSelector[] list)
+        {
+            return TryPlaceOf(list, element, context, out place);
+        }
+
         object kind = of ?? AnyType;
         _places ??= [];
         if (!_places.TryGetValue(kind, out Dictionary<ICssElement, (int Index, int Count)>? places))
@@ -71,7 +87,6 @@ public sealed class CssCascadePass
             return false;
         }
 
-        ComplexSelector[]? list = of as ComplexSelector[];
         Dictionary<(string, string), int>? types = ReferenceEquals(of, SameType) ? [] : null;
         List<(ICssElement Element, int Index, (string, string) Type)> counted = [];
         int all = 0;
@@ -89,16 +104,10 @@ public sealed class CssCascadePass
                 types[type] = index;
                 counted.Add((sibling, index, type));
             }
-            else if (list is null || SelectorMatcher.MatchesAny(list, sibling, context))
+            else
             {
                 counted.Add((sibling, ++all, default));
             }
-        }
-
-        // Steps that ran out inside a match made it fail: such a count is not kept.
-        if (context.Steps < 0)
-        {
-            return false;
         }
 
         foreach ((ICssElement sibling, int index, (string, string) type) in counted)
@@ -107,6 +116,72 @@ public sealed class CssCascadePass
         }
 
         return places.TryGetValue(element, out place);
+    }
+
+    private bool TryPlaceOf(ComplexSelector[] list, ICssElement element, in MatchContext context, out (int Index, int Count) place)
+    {
+        place = default;
+        if (element.Parent is not { } parent)
+        {
+            return false;
+        }
+
+        _ofPlaces ??= new(ReferenceEqualityComparer.Instance);
+        if (!_ofPlaces.TryGetValue(list, out Dictionary<ICssElement, Ranks>? parents))
+        {
+            parents = new(ReferenceEqualityComparer.Instance);
+            _ofPlaces.Add(list, parents);
+        }
+
+        if (!parents.TryGetValue(parent, out Ranks? ranks))
+        {
+            // Past the limit nothing more is kept, and the caller counts for itself.
+            if (_ofBytes >= MaxOfBytes)
+            {
+                return false;
+            }
+
+            _ordinals ??= new(ReferenceEqualityComparer.Instance);
+            ulong[] bits = new ulong[4];
+            int children = 0;
+            for (ICssElement? sibling = parent.FirstChild; sibling is not null; sibling = sibling.NextSibling, children++)
+            {
+                if (--context.Steps < 0)
+                {
+                    return false;
+                }
+
+                if (children >> 6 == bits.Length)
+                {
+                    Array.Resize(ref bits, bits.Length * 2);
+                }
+
+                _ordinals.TryAdd(sibling, children);
+                if (SelectorMatcher.MatchesAny(list, sibling, context))
+                {
+                    bits[children >> 6] |= 1UL << children;
+                }
+            }
+
+            // Steps that ran out inside a match made it fail: such a count is not kept.
+            if (context.Steps < 0)
+            {
+                return false;
+            }
+
+            ranks = Ranks.Of(bits.AsSpan(0, (children + 63) >> 6));
+            parents.Add(parent, ranks);
+            _ofBytes += 128 + (ranks.Bits.Length * 12L);
+        }
+
+        if (!_ordinals!.TryGetValue(element, out int at) || at >> 6 >= ranks.Bits.Length || (ranks.Bits[at >> 6] & (1UL << at)) == 0)
+        {
+            return false;
+        }
+
+        // The matches in the earlier words, and those up to this child in its own.
+        place = (ranks.Before[at >> 6] + BitOperations.PopCount(ranks.Bits[at >> 6] & (ulong.MaxValue >> (63 - (at & 63)))), ranks.Count);
+        return true;
     }
 
     // The places among the element's siblings (and itself) of the first and last that match the selector from compound
@@ -150,5 +225,27 @@ public sealed class CssCascadePass
 
         matches.Add(parent, range);
         return true;
+    }
+
+    private sealed class Ranks(ulong[] bits, int[] before, int count)
+    {
+        public ulong[] Bits { get; } = bits;
+
+        public int[] Before { get; } = before;
+
+        public int Count { get; } = count;
+
+        public static Ranks Of(ReadOnlySpan<ulong> bits)
+        {
+            int[] before = new int[bits.Length];
+            int count = 0;
+            for (int i = 0; i < bits.Length; i++)
+            {
+                before[i] = count;
+                count += BitOperations.PopCount(bits[i]);
+            }
+
+            return new Ranks(bits.ToArray(), before, count);
+        }
     }
 }
