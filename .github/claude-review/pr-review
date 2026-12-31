@@ -302,6 +302,11 @@ def check(log):
             result = next((entry for entry in reversed(json.load(file)) if entry.get("type") == "result"), {})
     finished = note("finished").strip().split("\n")[-1]
     lines = [f"Claude review: {finished or 'not finished'}"]
+    # Claude's own words are shown only when it stopped with an error, such as a used-up plan; the action hides them.
+    error = " ".join([str(result.get("result") or ""), *map(str, result.get("errors") or [])]).split("\n")[0].strip()[:300] \
+        if result.get("is_error") else ""
+    if error:
+        lines.append(f"Claude stopped with an error: {error}")
     if result:
         lines.append(f"Time: {result.get('duration_ms', 0) / 60000:.1f} minutes. Usage at list prices: ${result.get('total_cost_usd', 0):.2f}")
         for model, usage in result.get("modelUsage", {}).items():
@@ -314,7 +319,7 @@ def check(log):
         with open(path, "a", encoding="utf-8") as file:
             file.write("\n".join(lines) + "\n")
     if not finished or finished.startswith("incomplete"):
-        sys.exit("::error::The Claude review did not read the whole change. Run this job again.")
+        sys.exit(f"::error::The Claude review did not read the whole change{f' ({error})' if error else ''}. Run this job again.")
 
 
 def main(args):
