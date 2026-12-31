@@ -269,6 +269,10 @@ public abstract partial class YuvRaster
     {
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
         options = FormatPipeline.OptionsForPath(format, path, options);
+
+        // Checked before the file is opened: a save that cannot start leaves the file that is there as it was.
+        ThrowIfDisposed();
+        _ = FormatPipeline.WriterFor(format);
         Raster.WriteFile(path, stream => Save(stream, format, options), options);
     }
 
