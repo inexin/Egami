@@ -9,7 +9,8 @@ namespace Egami.Tests.Formats.Jxl;
 /// subsampled chroma and a varblock that leaves the subsampled chroma plane indexed past their arrays; a cropped frame far larger
 /// than the image took seconds to upsample; a white point on the red primary made the matrix to XYZ singular (#579); a palette
 /// with no colour on one channel took the short cut that looks the indices up where they lie, past the empty palette (#701,
-/// #702: found in a VarDCT frame's LF and in its groups).
+/// #702: found in a VarDCT frame's LF and in its groups);
+/// 68-byte files with a cropped frame of 840 × 2928, within the limits, took over a second to upsample 8× (#777).
 /// </summary>
 public class JxlFuzzRegressionTests
 {
