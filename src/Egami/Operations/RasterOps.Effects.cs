@@ -147,19 +147,19 @@ public sealed partial class RasterOps
         Rgba8 opaque = new(color.R, color.G, color.B, 255);
         RasterOps blur = new();
         blur.Blur(sigma, ColorSpace.Encoded, BlurMethod.Fast);
-        if (blur.Steps is [FastBlurOperation fast])
+        // Past the edges is the shadow's color too, not a repeat of the edge pixels; and the move is made with the blur, which
+        // then still reads what moved past an edge. A small sigma takes the exact Gaussian, and 0 no blur at all.
+        switch (blur.Steps)
         {
-            // Past the edges is the shadow's color too, not a repeat of the edge pixels; and the move is made with the blur,
-            // which then still reads what moved past an edge.
-            layer.Add(new OutsideColorOperation(fast, opaque, ByteBlur.ReducedFactor(sigma, linear: false), across, down));
-        }
-        else
-        {
-            layer.Offset(across, down, EdgeMode.Transparent, opaque);
-            foreach (IRasterOperation step in blur.Steps)
-            {
-                layer.Add(step);
-            }
+            case [FastBlurOperation fast]:
+                layer.Add(new OutsideColorOperation(fast, fast.ReadReach, opaque, ByteBlur.ReducedFactor(sigma, linear: false), across, down));
+                break;
+            case [ConvolutionOperation { ReadReach: (int x, int y) } exact]:
+                layer.Add(new OutsideColorOperation(exact, (x, y), opaque, 1, across, down));
+                break;
+            default:
+                layer.Offset(across, down, EdgeMode.Transparent, opaque);
+                break;
         }
 
         if (color.A < 255)

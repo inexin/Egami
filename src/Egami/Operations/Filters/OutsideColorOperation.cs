@@ -9,10 +9,10 @@ namespace Egami.Operations.Filters;
 /// the color all the way out. A side the image moves toward gets a wider border, up to what the blur reaches, which keeps what
 /// moved past the edge there for the blur.
 /// </summary>
-internal sealed class OutsideColorOperation(FastBlurOperation blur, Rgba8 color, int block, int dx = 0, int dy = 0) : IRasterOperation
+internal sealed class OutsideColorOperation(IRasterOperation blur, (int X, int Y) reach, Rgba8 color, int block, int dx = 0, int dy = 0) : IRasterOperation
 {
-    /// <summary>Gets the blur.</summary>
-    internal FastBlurOperation Blur => blur;
+    /// <summary>Gets how far the blur reads past a pixel.</summary>
+    internal (int X, int Y) ReadReach => reach;
 
     /// <summary>Gets how far the image moves, across and down.</summary>
     internal (int X, int Y) Shift => (dx, dy);
@@ -24,7 +24,7 @@ internal sealed class OutsideColorOperation(FastBlurOperation blur, Rgba8 color,
     {
         // The image starts on a block boundary and the borders are whole blocks, so reduced blocks fall where they did.
         int width = input.Source.Width, height = input.Source.Height;
-        (int reachX, int reachY) = blur.ReadReach;
+        (int reachX, int reachY) = reach;
         int left = Border(-dx, reachX), top = Border(-dy, reachY);
         int wide = left + ((width + block - 1) / block * block) + Border(dx, reachX);
         int tall = top + ((height + block - 1) / block * block) + Border(dy, reachY);

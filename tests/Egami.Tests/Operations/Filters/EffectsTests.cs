@@ -55,17 +55,19 @@ public class EffectsTests
     }
 
     [Theory]
-    [InlineData(10, 0)]
-    [InlineData(0, 10)]
-    [InlineData(-10, -7)]
-    public void InnerShadowAtAnImagesEdgeIsAsWithAMarginAroundTheShape(int dx, int dy)
+    [InlineData(10, 0, 4f)]
+    [InlineData(0, 10, 4f)]
+    [InlineData(-10, -7, 4f)]
+    [InlineData(0, 0, 1.5f)]
+    [InlineData(3, -2, 1.5f)]
+    public void InnerShadowAtAnImagesEdgeIsAsWithAMarginAroundTheShape(int dx, int dy, float sigma)
     {
         Rgba8 white = new(255, 255, 255, 255);
         using Raster<Rgba8> touching = Raster.Create(96, 80, white);
         using Raster<Rgba8> framed = touching.Derive(o => o.Pad(96 + 128, 80 + 128, default), Ct);
 
-        touching.Apply(o => o.InnerShadow(dx, dy, 4, Rgba8.Black), Ct);
-        framed.Apply(o => o.InnerShadow(dx, dy, 4, Rgba8.Black).Crop(new Rect(64, 64, 96, 80)), Ct);
+        touching.Apply(o => o.InnerShadow(dx, dy, sigma, Rgba8.Black), Ct);
+        framed.Apply(o => o.InnerShadow(dx, dy, sigma, Rgba8.Black).Crop(new Rect(64, 64, 96, 80)), Ct);
 
         for (int y = 0; y < 80; y++)
         {

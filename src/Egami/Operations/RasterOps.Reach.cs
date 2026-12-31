@@ -43,7 +43,7 @@ public sealed partial class RasterOps
                 OffsetOperation offset => new OperationReach(Math.Abs(offset.Shift.X), Math.Abs(offset.Shift.Y)),
                 PosterizeOperation posterize => posterize.IsPointwise ? new OperationReach(0, 0) : null,
                 OutsideColorOperation outside => new OperationReach(
-                    outside.Blur.ReadReach.X + Math.Abs(outside.Shift.X), outside.Blur.ReadReach.Y + Math.Abs(outside.Shift.Y)),
+                    outside.ReadReach.X + Math.Abs(outside.Shift.X), outside.ReadReach.Y + Math.Abs(outside.Shift.Y)),
                 Scopes.INeighbourhoodStep neighbourhood => neighbourhood.Reach is (int X, int Y) r ? new OperationReach(r.X, r.Y) : null,
                 ColorMatrixOperation or ArithmeticOperation or FilterOperation or BlendColorOperation or MakeTransparentOperation
                     or ChromaKeyOperation or DespillOperation
