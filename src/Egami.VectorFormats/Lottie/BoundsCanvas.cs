@@ -19,12 +19,16 @@ internal sealed class BoundsCanvas(float width, float height) : Canvas(width, he
     /// <summary>Gets what the drawing reaches, or <see langword="null"/> where that is not known.</summary>
     public RectF? Extent => _anywhere || (!_extent.IsEmpty && !_extent.IsFinite) ? null : _extent;
 
+    /// <summary>Sets how far the filter of the next layer saved reads, for one that <see cref="RasterOps.Reach"/> does not tell.</summary>
+    public OperationReach? NextReach { private get; set; }
+
     /// <summary>Records that the drawing may reach any pixel.</summary>
     public void Anywhere() => _anywhere = true;
 
     protected override void OnSaveLayer(LayerOptions options)
     {
-        OperationReach? reach = options.Filter is null ? new OperationReach(0, 0) : RasterOps.Reach(options.Filter);
+        OperationReach? reach = options.Filter is null ? new OperationReach(0, 0) : NextReach ?? RasterOps.Reach(options.Filter);
+        NextReach = null;
         _layers.Push((_extent, reach));
         _extent = RectF.Empty;
     }

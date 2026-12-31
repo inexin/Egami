@@ -147,6 +147,12 @@ internal sealed partial class Reader
         string? sid = Text(d, "sid") is string named && _slots.TryGetValue(named, out JsonElement slot) && KindOf(slot) == SlotKind.Text ? named : null;
         if (sid is null || !_slotText.TryGetValue(sid, out TextDocument[]? documents))
         {
+            // Text does not loop; any other expression is warned of as the property is read.
+            if (LoopOf(d) is not null)
+            {
+                _report.Warn("Lottie.Expression", "A loop of a layer's text is not played; the text keeps its keyframes.");
+            }
+
             documents = [.. Documents(d).Select(entry => ReadTextDocument(entry.Document, entry.Time))];
             if (sid is not null)
             {

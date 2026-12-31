@@ -1,0 +1,213 @@
+using System.Text;
+
+using Egami.Pixels;
+
+namespace Egami.VectorFormats.Tests;
+
+/// <summary>What effects and loops hold to: the memory of layers, values that stay finite, and what reaches past the picture.</summary>
+public class LottieBoundsTests
+{
+    private static string Value(string value) => $$$$"""{"a":0,"k":{{{{value}}}}}""";
+
+    private static string Effect(string name, params string?[] values) =>
+        "{\"mn\":\"" + name + "\",\"ty\":5,\"en\":1,\"ef\":[" + string.Join(",", values.Select(v => v is null ? "{}" : "{\"v\":" + Value(v) + "}")) + "]}";
+
+    private static string Numbered(int type, params string?[] values) =>
+        "{\"ty\":" + type + ",\"en\":1,\"ef\":[" + string.Join(",", values.Select(v => v is null ? "{}" : "{\"v\":" + Value(v) + "}")) + "]}";
+
+    private static string Shadow(int direction, int distance, int softness = 0, int only = 0) =>
+        Effect("ADBE Drop Shadow", "[0,0,0,1]", "255", $"{direction}", $"{distance}", $"{softness}", $"{only}");
+
+    private static string Blur(int blurriness) => Effect("ADBE Gaussian Blur 2", $"{blurriness}", "1", "0");
+
+    private static string Solid(string effects, int x = 0, int y = 0, int width = 40, int height = 40, string transform = "", string more = "") =>
+        $$$$"""{"ty":1,"ip":0,"op":100,"st":0,"sw":{{{{width}}}},"sh":{{{{height}}}},"sc":"#ff0000","ks":{"p":{{{{Value($"[{x},{y}]")}}}}{{{{transform}}}}},"ef":[{{{{effects}}}}]{{{{more}}}}}""";
+
+    private static string Anim(string layers, string extra = "", int width = 100, int height = 100) =>
+        $$$$"""{"v":"5.7.0","w":{{{{width}}}},"h":{{{{height}}}},"fr":10,"ip":0,"op":100,"layers":[{{{{layers}}}}]{{{{extra}}}}}""";
+
+    private static LottieAnimation Load(string json) => LottieAnimation.Load(Encoding.UTF8.GetBytes(json));
+
+    private static Raster<Rgba8> Draw(string json, int frame = 0) => Load(json).Rasterize<Rgba8>(TimeSpan.FromSeconds(frame / 10.0));
+
+    private static string List(int count, Func<int, string> item) => string.Join(",", Enumerable.Range(0, count).Select(item));
+
+    private static long Allocated(Action action)
+    {
+        long before = GC.GetTotalAllocatedBytes(precise: true);
+        action();
+        return GC.GetTotalAllocatedBytes(precise: true) - before;
+    }
+
+    [Theory]
+    [InlineData(-50, 10, 90, 30, 30)]
+    [InlineData(120, 10, 270, 70, 30)]
+    [InlineData(10, -50, 180, 30, 30)]
+    public void AShadowOfWhatLiesOutsideThePictureShows(int x, int y, int direction, int shadowX, int shadowY)
+    {
+        using Raster<Rgba8> raster = Draw(Anim(Solid(Shadow(direction, 60), x, y)));
+
+        Assert.Equal(new Rgba8(0, 0, 0, 255), raster.GetPixel(shadowX, shadowY));
+    }
+
+    [Fact]
+    public void AShadowOfWhatLiesOutsideShowsThroughALaterEffectAndAPrecomposition()
+    {
+        string tint = Effect("ADBE Fill", null, null, "[0,0,1,1]", null, null, null, "1");
+        using Raster<Rgba8> later = Draw(Anim(Solid(Shadow(90, 60) + "," + tint, -50, 10)));
+        using Raster<Rgba8> inside = Draw(Anim(
+            """{"ty":0,"refId":"c","w":100,"h":100,"ip":0,"op":100,"st":0,"ks":{},"ef":[""" + tint + "]}",
+            ",\"assets\":[{\"id\":\"c\",\"layers\":[" + Solid(Shadow(90, 60), -50, 10) + "]}]"));
+
+        Assert.Equal(new Rgba8(0, 0, 255, 255), later.GetPixel(30, 30));
+        Assert.Equal(new Rgba8(0, 0, 255, 255), inside.GetPixel(30, 30));
+    }
+
+    [Theory]
+    [InlineData(135)]
+    [InlineData(45)]
+    public void AShadowThrownFarOffTakesNoMoreMemoryThanANearOne(int direction)
+    {
+        LottieAnimation far = Load(Anim(Solid(Shadow(direction, 9000, only: 0))));
+        long taken = Allocated(() =>
+        {
+            using Raster<Rgba8> raster = far.Rasterize<Rgba8>();
+            Assert.Equal(255, raster.GetPixel(20, 20).R);
+            Assert.Equal(0, raster.GetPixel(70, 70).A);
+        });
+
+        Assert.InRange(taken, 0, 4 << 20);
+    }
+
+    [Fact]
+    public void AShadowAloneThrownFarOffLeavesNothing()
+    {
+        using Raster<Rgba8> raster = Draw(Anim(Solid(Shadow(135, 9000, only: 1))));
+
+        Assert.Equal(0, raster.GetPixel(20, 20).A);
+    }
+
+    [Theory]
+    [InlineData(16, 1000)]
+    [InlineData(32, 1000)]
+    public void BlursThatWouldGrowALayerPastWhatItMayHoldAreRefused(int blurs, int blurriness)
+    {
+        LottieAnimation animation = Load(Anim(Solid(List(blurs, _ => Blur(blurriness)))));
+        long taken = Allocated(() =>
+        {
+            LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>());
+            Assert.Equal("MaxOpenLayerPixels", thrown.LimitName);
+        });
+
+        Assert.InRange(taken, 0, 4 << 20);
+    }
+
+    [Fact]
+    public void LayersOpenAtOnceAreLimitedTogether()
+    {
+        string half = Effect("ADBE Geometry2", "[0,0]", "[0,0]", "0", "100", "100", "0", "0", "0", "99");
+        string effects = List(32, _ => half);
+        string assets = List(8, i => $$$$"""{"id":"c{{{{i}}}}","layers":[{"ty":0,"refId":"c{{{{i + 1}}}}","w":1024,"h":1024,"ip":0,"op":100,"st":0,"ks":{},"ef":[{{{{effects}}}}]}]}""")
+            + ",{\"id\":\"c8\",\"layers\":[" + Solid("") + "]}";
+        LottieAnimation animation = Load(Anim(
+            """{"ty":0,"refId":"c0","w":1024,"h":1024,"ip":0,"op":100,"st":0,"ks":{}}""", ",\"assets\":[" + assets + "]", 1024, 1024));
+
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>());
+        Assert.Equal("MaxOpenLayerPixels", thrown.LimitName);
+    }
+
+    [Fact]
+    public void ManyLayersWithEffectsOneAfterAnotherDraw()
+    {
+        string fill = Effect("ADBE Fill", null, null, "[0,0,1,1]", null, null, null, "1");
+        using Raster<Rgba8> raster = Draw(Anim(List(60, _ => Solid(fill, width: 100, height: 100, transform: ",\"o\":" + Value("50"))), width: 2048, height: 2048));
+
+        Assert.Equal(255, raster.GetPixel(50, 50).B);
+    }
+
+    [Fact]
+    public void ManySmallLayersWithAnEffectDrawOnALargePicture()
+    {
+        string fill = Effect("ADBE Fill", null, null, "[0,0,1,1]", null, null, null, "1");
+        using Raster<Rgba8> raster = Draw(Anim(List(60, _ => Solid(fill)), width: 4096, height: 4096));
+
+        Assert.Equal(new Rgba8(0, 0, 255, 255), raster.GetPixel(20, 20));
+    }
+
+    [Theory]
+    [InlineData(8, "10000000")]
+    [InlineData(32, "100000000")]
+    public void EffectsWhoseScalesMultiplyPastAllNumbersShowNothing(int effects, string scale)
+    {
+        string huge = Effect("ADBE Geometry2", "[0,0]", "[0,0]", "0", scale, scale, "0", "0", "0", "100");
+        using Raster<Rgba8> raster = Draw(Anim(Solid(List(effects, _ => huge))));
+
+        Assert.Equal(0, raster.GetPixel(20, 20).A);
+    }
+
+    [Theory]
+    [InlineData("1e-35")]
+    [InlineData("1e-4")]
+    public void ALoopOverAlmostNoTimeKeepsTheKeyframesValue(string end)
+    {
+        string width = $$$$"""{"a":1,"k":[{"t":0,"s":[1]},{"t":{{{{end}}}},"s":[10]}],"x":"loopOut('offset')"}""";
+        string stroke = $$$$"""{"ty":4,"ip":0,"op":100,"st":0,"ks":{},"shapes":[{"ty":"rc","p":{{{{Value("[50,50]")}}}},"s":{{{{Value("[40,40]")}}}},"r":{{{{Value("0")}}}}},{"ty":"st","c":{{{{Value("[0,0,0,1]")}}}},"o":{{{{Value("100")}}}},"w":{{{{width}}}}}]}""";
+        using Raster<Rgba8> raster = Draw(Anim(stroke), 1);
+
+        Assert.Equal(255, raster.GetPixel(30, 50).A);
+        Assert.Equal(0, raster.GetPixel(50, 50).A);
+    }
+
+    [Fact]
+    public void ContinueAfterAHeldValueStaysWhereItIs()
+    {
+        string position = """{"a":1,"k":[{"t":0,"s":[10,10],"h":1},{"t":10,"s":[30,10]}],"x":"loopOut('continue')"}""";
+        string solid = $$$$"""{"ty":1,"ip":0,"op":100,"st":0,"sw":20,"sh":20,"sc":"#ff0000","ks":{"p":{{{{position}}}}}}""";
+        using Raster<Rgba8> raster = Draw(Anim(solid), 20);
+
+        Assert.Equal(255, raster.GetPixel(40, 20).A);
+    }
+
+    // A bar 30 long and 4 wide goes right for a second, then down for one, and repeats: it lies along the way it goes.
+    [Theory]
+    [InlineData("cycle", 25, 30, 20, true)]
+    [InlineData("offset", 25, 70, 60, true)]
+    [InlineData("offset", 35, 90, 80, false)]
+    [InlineData("continue", 25, 50, 80, false)]
+    public void ALoopedPositionFacesTheWayItGoes(string loop, int frame, int x, int y, bool flat)
+    {
+        string move = $$$$"""{"a":1,"k":[{"t":0,"s":[10,20]},{"t":10,"s":[50,20]},{"t":20,"s":[50,60]}],"x":"loopOut('{{{{loop}}}}')"}""";
+        string solid = $$$$"""{"ty":1,"ip":0,"op":100,"st":0,"sw":30,"sh":4,"sc":"#ff0000","ao":1,"ks":{"a":{{{{Value("[15,2]")}}}},"p":{{{{move}}}}}}""";
+        using Raster<Rgba8> raster = Draw(Anim(solid, width: 200, height: 200), frame);
+
+        Assert.Equal(255, raster.GetPixel(x + (flat ? 12 : 0), y + (flat ? 0 : 12)).A);
+        Assert.Equal(0, raster.GetPixel(x + (flat ? 0 : 12), y + (flat ? 12 : 0)).A);
+    }
+
+    [Theory]
+    [InlineData(26)]
+    [InlineData(35)]
+    public void AnEffectGivenByItsNumberAloneIsDrawn(int type)
+    {
+        string effect = type == 26
+            ? Numbered(26, "100", "0", "[20,20]", "1", "0")
+            : Numbered(35, "[0,0]", "[50,0]", "0", "100", "100", "0", "0", "0", "100");
+        LottieAnimation animation = Load(Anim(Solid(effect)));
+        using Raster<Rgba8> raster = animation.Rasterize<Rgba8>();
+
+        Assert.Empty(animation.Warnings);
+        Assert.Equal(0, raster.GetPixel(20, 20).A);
+    }
+
+    [Fact]
+    public void LoopsThatCannotBePlayedAreSaidToBeLeftOut()
+    {
+        string shape = """{"i":[[0,0],[0,0]],"o":[[0,0],[0,0]],"v":[[0,0],[10,10]],"c":false}""";
+        string path = $$$$"""{"ty":4,"ip":0,"op":100,"st":0,"ks":{},"shapes":[{"ty":"sh","ks":{"a":1,"k":[{"t":0,"s":[{{{{shape}}}}]},{"t":10,"s":[{{{{shape}}}}]}],"x":"loopOut('offset')"}}]}""";
+        string text = """{"ty":5,"ip":0,"op":100,"st":0,"ks":{},"t":{"d":{"k":[{"t":0,"s":{"t":"a","s":10,"f":"x","fc":[0,0,0]}}],"x":"loopOut('cycle')"},"a":[]}}""";
+
+        Assert.Contains(Load(Anim(path)).Warnings, w => w.Id == "Lottie.Expression");
+        Assert.Contains(Load(Anim(text)).Warnings, w => w.Id == "Lottie.Expression");
+        Assert.DoesNotContain(Load(Anim(path.Replace("offset", "cycle"))).Warnings, w => w.Id == "Lottie.Expression");
+    }
+}

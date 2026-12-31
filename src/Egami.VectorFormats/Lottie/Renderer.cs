@@ -23,6 +23,12 @@ internal sealed partial class Renderer(Document document)
     /// </summary>
     private const long MaxLayerPixels = 4_000_000_000;
 
+    /// <summary>
+    /// How many pixels the layers open at once may hold together, or as many as 32 layers the size of a larger canvas: what one
+    /// layer's effects and the compositions around it take at one time.
+    /// </summary>
+    private const long MaxHeldPixels = 1L << 26;
+
     /// <summary>What a layer counts at least, however little the clip shows.</summary>
     private const long LeastLayerPixels = 4096;
 
@@ -36,6 +42,10 @@ internal sealed partial class Renderer(Document document)
 
     private long _work;
     private long _layerPixels;
+
+    // The pixels of the layers open now, and those of a layer with effects that the layers inside it are as large as.
+    private long _held;
+    private double _layerArea;
     private int _mattes;
     private int _repeaters;
 
@@ -59,11 +69,23 @@ internal sealed partial class Renderer(Document document)
 
         RectF shown = canvas.DeviceClipBounds;
         double pixels = (double)shown.Width * shown.Height;
+        Hold(canvas, Math.Max(pixels, _layerArea));
         _layerPixels += pixels >= LeastLayerPixels ? (long)Math.Min(pixels, int.MaxValue) : LeastLayerPixels;
         long most = Math.Max(MaxLayerPixels, (long)(1024.0 * canvas.Width * canvas.Height));
         if (_layerPixels > most)
         {
             throw new LimitExceededException("MaxLayerPixels", most, _layerPixels);
+        }
+    }
+
+    // Adds a layer to those open now; the caller takes _held back to what it was once the layer is restored.
+    private void Hold(Canvas canvas, double pixels)
+    {
+        _held += pixels >= LeastLayerPixels ? (long)Math.Min(pixels, long.MaxValue / 64) : LeastLayerPixels;
+        long most = Math.Max(MaxHeldPixels, (long)(32.0 * canvas.Width * canvas.Height));
+        if (_held > most)
+        {
+            throw new LimitExceededException("MaxOpenLayerPixels", most, _held);
         }
     }
 
@@ -78,7 +100,9 @@ internal sealed partial class Renderer(Document document)
             Count(1);
             if (!layer.Hidden && !layer.IsMatteSource && InTime(layer, frame))
             {
+                long held = _held;
                 DrawLayer(canvas, layer, frame);
+                _held = held;
             }
         }
     }
@@ -122,8 +146,10 @@ internal sealed partial class Renderer(Document document)
                     }
 
                     _mattes++;
+                    long held = _held;
                     CountLayer(to);
                     DrawLayer(to, source, frame);
+                    _held = held;
                     _mattes--;
                 }
             },
@@ -153,7 +179,8 @@ internal sealed partial class Renderer(Document document)
     private void DrawContent(Canvas canvas, Layer layer, double frame, float opacity)
     {
         Matrix3x2 world = World(layer, frame);
-        if (!IsFinite(world))
+        // The layer's place in the composition may be finite and its place on the canvas not.
+        if (!IsFinite(world * canvas.Matrix))
         {
             return;
         }
@@ -260,6 +287,7 @@ internal sealed partial class Renderer(Document document)
             }
 
             Count(PaintWork + outline.Points.Length);
+            long held = _held;
             int saved = canvas.Save();
             canvas.Concat(look.Matrix);
             if (look.Opacity < 1)
@@ -284,6 +312,7 @@ internal sealed partial class Renderer(Document document)
             }
 
             canvas.RestoreToCount(saved);
+            _held = held;
         }
     }
 
@@ -398,10 +427,12 @@ internal sealed partial class Renderer(Document document)
             }
             else
             {
+                long held = _held;
                 CountLayer(canvas);
                 int count = canvas.SaveLayer(IntersectLayer);
                 canvas.FillPath(path, paint);
                 canvas.RestoreToCount(count);
+                _held = held;
             }
         }
     }
@@ -443,6 +474,7 @@ internal sealed partial class Renderer(Document document)
                             changed = false;
                         }
 
+                        long held = _held;
                         int saved = canvas.Save();
                         canvas.Concat(matrix);
                         if (opacity < 1 || item.Blend != Operations.BlendMode.SourceOver)
@@ -453,6 +485,7 @@ internal sealed partial class Renderer(Document document)
 
                         DrawGroup(canvas, item.Items, item.Items.Length, frame, inherited);
                         canvas.RestoreToCount(saved);
+                        _held = held;
                         break;
                     }
 
@@ -541,6 +574,7 @@ internal sealed partial class Renderer(Document document)
                 continue;
             }
 
+            long held = _held;
             int saved = canvas.Save();
             canvas.Concat(matrix);
             if (opacity < 1)
@@ -551,6 +585,7 @@ internal sealed partial class Renderer(Document document)
 
             DrawGroup(canvas, items, at, frame, modifiers);
             canvas.RestoreToCount(saved);
+            _held = held;
         }
 
         _repeaters--;

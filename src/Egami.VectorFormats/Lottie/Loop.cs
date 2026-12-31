@@ -42,6 +42,12 @@ internal sealed class Loop
     private bool _byDuration;
     private float _layerIn, _layerOut;
 
+    /// <summary>Gets whether the loop adds to the keyframes' values, as offset and continue do, rather than only repeating them.</summary>
+    public bool Adds => _type is LoopType.Offset or LoopType.Continue;
+
+    /// <summary>Gets whether the loop goes on by the rate of change after the last keyframe.</summary>
+    public bool ContinuesAfter => _type == LoopType.Continue && _after;
+
     /// <summary>
     /// Reads a script that is nothing but a call of <c>loopOut</c>, <c>loopIn</c> or their <c>Duration</c> forms, as exporters
     /// write it; <see langword="null"/> for any other.
@@ -138,7 +144,8 @@ internal sealed class Loop
         }
 
         double length = end - start;
-        if (!(length > 0))
+        // A stretch far shorter than a frame holds nothing to repeat, and its repeats would be past any count.
+        if (!(length >= Step))
         {
             return new LoopSample(frame);
         }

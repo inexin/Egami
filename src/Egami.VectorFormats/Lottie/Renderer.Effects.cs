@@ -11,6 +11,9 @@ internal sealed partial class Renderer
     /// <summary>How many pixels of a layer an effect runs on count as one point of work.</summary>
     private const long PixelsPerWork = 16;
 
+    // One step of a layer's filter: an operation, or a shadow that is made once the layer's size is known.
+    private readonly record struct FilterStep(Action<RasterOps>? Apply, ShadowStep? Shadow);
+
     // Set while a BoundsCanvas is drawn on, so that the layers with effects inside are not measured a second time.
     private bool _measuring;
 
@@ -36,6 +39,7 @@ internal sealed partial class Renderer
 
         Effect effect = layer.Effects[count - 1];
         Count(1);
+        long held = _held;
         int saved = canvas.Save();
         switch (effect.Kind)
         {
@@ -43,7 +47,8 @@ internal sealed partial class Renderer
                 {
                     Matrix3x2 matrix = TransformEffect(effect, frame);
                     float opacity = Math.Clamp(effect.Number(8, frame, 100) / 100, 0, 1);
-                    if (opacity > 0 && IsFinite(matrix))
+                    // Each effect's matrix may be finite and their product not: then nothing of the layer shows.
+                    if (opacity > 0 && IsFinite(matrix * canvas.Matrix))
                     {
                         canvas.Concat(matrix);
                         if (opacity < 1)
@@ -98,36 +103,56 @@ internal sealed partial class Renderer
                         first--;
                     }
 
-                    List<Action<RasterOps>> steps = [];
+                    List<FilterStep> steps = [];
                     for (int i = first; i < count; i++)
                     {
-                        if (EffectFilters.Of(layer.Effects[i], frame, canvas.Matrix) is Action<RasterOps> step)
+                        Effect filter = layer.Effects[i];
+                        if (filter.Kind == EffectKind.DropShadow)
                         {
-                            steps.Add(step);
+                            if (EffectFilters.Shadow(filter, frame, canvas.Matrix) is ShadowStep shadow)
+                            {
+                                steps.Add(new FilterStep(null, shadow));
+                            }
+                        }
+                        else if (EffectFilters.Of(filter, frame, canvas.Matrix) is Action<RasterOps> step)
+                        {
+                            steps.Add(new FilterStep(step, null));
                         }
                     }
 
+                    double around = _layerArea;
                     if (steps.Count > 0 && !SaveFiltered(canvas, layer, first, count, frame, world, steps))
                     {
                         break;
                     }
 
                     DrawEffects(canvas, layer, first, frame, world);
+                    _layerArea = around;
                     break;
                 }
         }
 
         canvas.RestoreToCount(saved);
+        _held = held;
     }
 
     // Starts the layer the effects from first to count run on, no larger than what they can change; false where that is nothing.
-    private bool SaveFiltered(Canvas canvas, Layer layer, int first, int count, double frame, Matrix3x2? world, List<Action<RasterOps>> steps)
+    private bool SaveFiltered(Canvas canvas, Layer layer, int first, int count, double frame, Matrix3x2? world, List<FilterStep> steps)
     {
+        // The size of the layer the steps run on, set before it is made.
+        int width = 0, height = 0;
         void Filter(RasterOps ops)
         {
-            foreach (Action<RasterOps> step in steps)
+            foreach (FilterStep step in steps)
             {
-                step(ops);
+                if (step.Shadow is ShadowStep shadow)
+                {
+                    shadow.Apply(ops, width, height);
+                }
+                else
+                {
+                    step.Apply!(ops);
+                }
             }
         }
 
@@ -137,13 +162,16 @@ internal sealed partial class Renderer
             fills |= EffectFilters.FillsEmptyPixels(layer.Effects[i], frame);
         }
 
+        OperationReach? total = TotalReach(steps, out int spread, out bool shadows);
         if (_measuring)
         {
+            BoundsCanvas bounds = (BoundsCanvas)canvas;
             if (fills)
             {
-                ((BoundsCanvas)canvas).Anywhere();
+                bounds.Anywhere();
             }
 
+            bounds.NextReach = total;
             canvas.SaveLayer(new LayerOptions { Filter = Filter });
             return true;
         }
@@ -152,7 +180,7 @@ internal sealed partial class Renderer
         RectF shown = canvas.DeviceClipBounds, area = shown;
         // The drawing that follows counts what measuring did, so it is not counted twice; a layer left out keeps it.
         long before = _work;
-        if (!fills && RasterOps.Reach(Filter) is OperationReach reach && Measure(canvas, layer, first, frame, world) is RectF content)
+        if (!fills && total is OperationReach reach && Measure(canvas, layer, first, frame, world) is RectF content)
         {
             // What the content reaches, grown by the filters' reach: the pixels beyond stay empty whatever the filters do.
             float x = reach.X + 1, y = reach.Y + 1;
@@ -162,6 +190,14 @@ internal sealed partial class Renderer
                 return false;
             }
 
+            if (shadows)
+            {
+                // A shadow reads far to one side, so the layer holds what the clip shows and the content that can reach it: not
+                // the room between them. That is the content itself where one step alone reads past its pixel.
+                RectF source = content.IsEmpty ? content : (spread == 1 ? content.Inflate(1, 1) : content.Inflate(x, y)).Intersect(shown.Inflate(x, y));
+                grown = source.IsEmpty ? shown : shown.Union(source);
+            }
+
             area = RectF.FromEdges(MathF.Floor(grown.X), MathF.Floor(grown.Y), MathF.Ceiling(grown.Right), MathF.Ceiling(grown.Bottom));
         }
 
@@ -169,11 +205,39 @@ internal sealed partial class Renderer
         double pixels = area.Intersect(shown).Width * (double)area.Intersect(shown).Height;
         Count(double.IsFinite(pixels) ? (long)Math.Min(pixels / PixelsPerWork, int.MaxValue) * steps.Count : 0);
 
+        // The layer's memory is that of its whole area, what reaches past the clip too.
+        width = (int)Math.Min(area.Width, int.MaxValue);
+        height = (int)Math.Min(area.Height, int.MaxValue);
+        _layerArea = Math.Max(pixels, area.Width * (double)area.Height);
+        Hold(canvas, _layerArea);
+
         // The bounds are in device pixels, so the layer starts under no transform.
         canvas.SetMatrix(Matrix3x2.Identity);
         canvas.SaveLayer(new LayerOptions { Bounds = area, Filter = Filter });
         canvas.SetMatrix(matrix);
         return true;
+    }
+
+    // How far the steps read past each pixel together, or null where one does not tell; with how many of them read past it at all.
+    private static OperationReach? TotalReach(List<FilterStep> steps, out int spread, out bool shadows)
+    {
+        int x = 0, y = 0;
+        spread = 0;
+        shadows = false;
+        foreach (FilterStep step in steps)
+        {
+            shadows |= step.Shadow is not null;
+            if ((step.Shadow?.Reach ?? RasterOps.Reach(step.Apply!)) is not OperationReach reach)
+            {
+                return null;
+            }
+
+            x = (int)Math.Min((long)x + reach.X, int.MaxValue / 4);
+            y = (int)Math.Min((long)y + reach.Y, int.MaxValue / 4);
+            spread += reach.X > 0 || reach.Y > 0 ? 1 : 0;
+        }
+
+        return new OperationReach(x, y);
     }
 
     // The device rectangle the layer with its first effects draws in, or null where that is not known.

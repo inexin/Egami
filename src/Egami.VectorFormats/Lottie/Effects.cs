@@ -50,6 +50,33 @@ internal sealed record Effect(EffectKind Kind, Animatable?[] Values)
     private static float Unit(float value) => value > 0 ? MathF.Min(value, 1) : 0;
 }
 
+/// <summary>
+/// A drop shadow at one frame. It is made into an operation when the size of its layer is known, and its reach is known here,
+/// since <see cref="RasterOps.Reach"/> does not tell it.
+/// </summary>
+internal readonly record struct ShadowStep(Vector2 Offset, float Sigma, Rgba8 Color, bool Only)
+{
+    // The blur's own reach: three standard deviations, and the pixels its boxes and the offset's bilinear weights add.
+    private int Soft => (int)MathF.Ceiling(3 * Sigma) + 3;
+
+    /// <summary>How far the shadow reads past each pixel.</summary>
+    public OperationReach Reach => new((int)MathF.Ceiling(MathF.Abs(Offset.X)) + Soft, (int)MathF.Ceiling(MathF.Abs(Offset.Y)) + Soft);
+
+    /// <summary>Adds the shadow to the chain of a layer of the given size.</summary>
+    public void Apply(RasterOps ops, int width, int height)
+    {
+        // An offset of more than the layer and the blur moves the whole shadow off the layer, so a longer one gives the same
+        // pixels and takes more memory.
+        float x = width + Soft, y = height + Soft;
+        ops.DropShadow(
+            Math.Clamp(Offset.X, -x, x),
+            Math.Clamp(Offset.Y, -y, y),
+            Sigma,
+            Color,
+            new DropShadowOptions { Expand = false, ShadowOnly = Only });
+    }
+}
+
 /// <summary>The pixel effects as Egami operations, with their settings at one frame.</summary>
 internal static class EffectFilters
 {
@@ -73,7 +100,6 @@ internal static class EffectFilters
         EffectKind.Tritone => Apply(Tritone(effect, frame)),
         EffectKind.Levels => Apply(Levels(effect, frame)),
         EffectKind.ProLevels => Apply(ProLevels(effect, frame)),
-        EffectKind.DropShadow => Shadow(effect, frame, space),
         EffectKind.Blur => Blurred(effect, frame, space),
         _ => null,
     };
@@ -196,7 +222,8 @@ internal static class EffectFilters
             Curve(effect, frame, 31, black, white));
     }
 
-    private static Action<RasterOps>? Shadow(Effect effect, double frame, Matrix3x2 space)
+    /// <summary>The drop shadow of an effect at a frame, or <see langword="null"/> where it casts none.</summary>
+    public static ShadowStep? Shadow(Effect effect, double frame, Matrix3x2 space)
     {
         RgbaF32 color = effect.Color(0, frame);
         byte alpha = (byte)MathF.Round(Math.Clamp(effect.Number(1, frame, 255), 0, 255));
@@ -219,8 +246,7 @@ internal static class EffectFilters
         }
 
         Rgba8 shade = new((byte)MathF.Round(color.R * 255), (byte)MathF.Round(color.G * 255), (byte)MathF.Round(color.B * 255), alpha);
-        DropShadowOptions options = new() { Expand = false, ShadowOnly = only };
-        return ops => ops.DropShadow(offset.X, offset.Y, sigma, shade, options);
+        return new ShadowStep(offset, sigma, shade, only);
     }
 
     private static Action<RasterOps>? Blurred(Effect effect, double frame, Matrix3x2 space)
