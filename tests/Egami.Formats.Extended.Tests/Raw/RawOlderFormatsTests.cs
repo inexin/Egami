@@ -318,6 +318,111 @@ public class RawOlderFormatsTests
         Assert.Contains(raster.Metadata.Warnings, w => w.Id == "Raw.WhiteBalanceDaylight");
     }
 
+    [Fact]
+    public void ADamagedPreviewDoesNotFailTheDevelop()
+    {
+        const int Width = 340, Height = 260;
+        ushort[] image = ColourImage(Width, Height, 1064, 2064, 1564);
+        byte[] damaged = Jpeg(320, 240, (200, 120, 80), repaired: false);
+        damaged.AsSpan(20, damaged.Length - 40).Fill(0xFF);
+        byte[] file = Erf(Width, Height, EpsonBlocks(image, Width, Height), black: [64, 64, 64, 64], picture: (320, 240), preview: damaged);
+        using Raster raster = Raster.Load(file, Context, new RawReaderOptions { ColorNoiseReduction = 0, LensCorrections = false });
+        Assert.Contains(raster.Metadata.Warnings, w => w.Id == "Raw.WhiteBalanceDaylight");
+    }
+
+    [Fact]
+    public void ABlackAndWhitePreviewGivesNoWhiteBalance()
+    {
+        const int Width = 340, Height = 260;
+        ushort[] image = ColourImage(Width, Height, 1064, 2064, 1564);
+        byte[] file = Erf(Width, Height, EpsonBlocks(image, Width, Height), black: [64, 64, 64, 64], picture: (320, 240), preview: GrayRamp(320, 240));
+        using Raster raster = Raster.Load(file, Context, new RawReaderOptions { ColorNoiseReduction = 0, LensCorrections = false });
+        Assert.Contains(raster.Metadata.Warnings, w => w.Id == "Raw.WhiteBalanceDaylight");
+    }
+
+    [Fact]
+    public void AMefPictureSaysTheRawImagesOrientation()
+    {
+        const int Width = 172, Height = 132;
+        byte[] file = Mef(Width, Height, TiffPacked12(Image(Width, Height, 12, 10)), previewWidth: Width, previewHeight: Height, orientation: 6);
+        using Raster raster = Raster.Load(file, Context);
+        Assert.Equal(ImageOrientation.Rotate90, Raster.Probe(file, Context).Orientation);
+        Assert.Equal(ImageOrientation.Rotate90, raster.Metadata.Exif!.Orientation);
+    }
+
+    [Theory]
+    [InlineData("Lunar")]
+    [InlineData("Stellar")]
+    [InlineData("HV")]
+    public void ASonyCameraSoldAsHasselbladsIsReadAsSonys(string model)
+        => Assert.Equal(RawKind.Arw, MakerParser.Detect(Hasselblad(model, 8, 4, 1, new byte[64], make: "HASSELBLAD")));
+
+    [Fact]
+    public void AnFffWhoseMakeLiesPastTheBytesReadIsStillFound()
+    {
+        // Big-endian: IFD0 at 8 with one tag, the Make, which points past the header; the name stands in it too.
+        byte[] header = new byte[2048];
+        "MM\0*\0\0\0\x08\0\x01"u8.CopyTo(header);
+        BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(10), 271);
+        BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(12), 2);
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(14), 11);
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(18), 70_000);
+        "Hasselblad"u8.CopyTo(header.AsSpan(100));
+        Assert.Equal(RawKind.Hasselblad, MakerParser.Detect(header));
+    }
+
+    [Theory]
+    [InlineData("CFV 100C")]
+    [InlineData("CFV 100C/Flash Sync")]
+    [InlineData("Hasselblad CFV 100C/Electronic Shutter")]
+    public void AHasselbladBackIsFoundInEveryShutterMode(string model)
+        => Assert.Equal("Hasselblad 100-20-Coated6", RawCameraTable.Find("Hasselblad", model)!.Profile.Name);
+
+    [Fact]
+    public void TheCfv50CKeepsItsOwnLine()
+    {
+        Assert.Equal(-0.25, RawCameraTable.Find("Hasselblad", "CFV-50c")!.Profile.BaselineExposure);
+        Assert.Equal(0.26, RawCameraTable.Find("Hasselblad", "CFV-50c/Flash Sync")!.Profile.BaselineExposure);
+    }
+
+    [Theory]
+    [InlineData(7224, 5420, "Hasselblad 39-Coated")]
+    [InlineData(8964, 6716, "Hasselblad 60-Coated")]
+    public void TwoBacksUnderOneNameTakeTheColourOfTheirSize(int width, int height, string profile)
+        => Assert.Equal(profile, RawCameraTable.Find("Hasselblad", "Hasselblad H3D")!.ProfileFor(width, height).Name);
+
+    [Fact]
+    public void ThePatternOfAFileThatGivesNoneStartsAtTheImagesCorner()
+    {
+        const int Width = 48, Height = 32;
+        byte[] file = Hasselblad("X1D", Width, Height, 1, new byte[Width * Height * 2], activeArea: [1, 1, Height, Width]);
+        uint first = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(4));
+        RawFrame frame = MakerParser.Parse(new RawTiff(new RawSource(file, file.Length), false), first, RawKind.Hasselblad);
+
+        Assert.Equal(new byte[] { 0, 1, 1, 2 }, frame.Cfa!.Colors);
+    }
+
+    [Theory]
+    [InlineData(2, 16)]
+    [InlineData(1, 14)]
+    public void PredictorEightInAnotherShapeIsDamage(int components, int precision)
+    {
+        byte[] jpeg = HasselbladStream(4, 2, [0, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 1, 2, 15, 16], new byte[32]);
+        jpeg[6] = (byte)precision;
+        if (components == 2)
+        {
+            jpeg =
+            [
+                0xFF, 0xD8, 0xFF, 0xC3, 0, 14, (byte)precision, 0, 2, 0, 4, 2, 0, 0x11, 0, 1, 0x11, 0,
+                .. jpeg.AsSpan(15, jpeg.Length - 15 - 42),
+                0xFF, 0xDA, 0, 10, 2, 0, 0, 1, 0, 8, 0, 0,
+                .. new byte[32],
+            ];
+        }
+
+        Assert.ThrowsAny<InvalidDataException>(() => LosslessJpeg.Open(jpeg, 0, jpeg.Length));
+    }
+
     private static void AssertDamaged(byte[] file)
     {
         Assert.Throws<CorruptDataException>(() => Raster.Load<Gray16>(file, Context, new RawReaderOptions { Output = RawOutput.Mosaic, Recovery = RecoveryMode.Strict }).Dispose());
@@ -463,7 +568,7 @@ public class RawOlderFormatsTests
     }
 
     /// <summary>A little-endian 3FR: IFD0 with a thumbnail's flag and the colour tags, and the full-size SubIFD with no CFAPattern.</summary>
-    private static byte[] Hasselblad(string model, int width, int height, int compression, byte[] data, string make = "Hasselblad", (int X, int Y, int W, int H)? crop = null, byte[]? privateHeader = null)
+    private static byte[] Hasselblad(string model, int width, int height, int compression, byte[] data, string make = "Hasselblad", (int X, int Y, int W, int H)? crop = null, byte[]? privateHeader = null, int[]? activeArea = null)
     {
         TiffBuilder.Ifd ifd0 = new();
         ifd0.Tags.AddRange([TiffTag.Long(254, 1), TiffTag.Ascii(271, make), TiffTag.Ascii(272, model), TiffTag.Rational(50728, 0.5, 1, 0.75)]);
@@ -478,6 +583,11 @@ public class RawOlderFormatsTests
         if (crop is { } c)
         {
             raw.Tags.AddRange([TiffTag.Short(50719, c.X, c.Y), TiffTag.Short(50720, c.W, c.H)]);
+        }
+
+        if (activeArea is not null)
+        {
+            raw.Tags.Add(TiffTag.Long(50829, [.. activeArea]));
         }
 
         raw.Units.Add(data);
@@ -578,6 +688,27 @@ public class RawOlderFormatsTests
             bytes[0] = 0xEE;
         }
 
+        return bytes;
+    }
+
+    /// <summary>A JPEG of grays from dark to light, its first byte stored as the ERF's preview has it.</summary>
+    private static byte[] GrayRamp(int width, int height)
+    {
+        using Raster<Rgb8> picture = Raster.Create<Rgb8>(width, height);
+        for (int y = 0; y < height; y++)
+        {
+            Span<Rgb8> row = picture.Row(y);
+            for (int x = 0; x < width; x++)
+            {
+                byte gray = (byte)(60 + (x * 160 / width));
+                row[x] = new Rgb8(gray, gray, gray);
+            }
+        }
+
+        using MemoryStream stream = new();
+        picture.Save(stream, JpegFormat.Info);
+        byte[] bytes = stream.ToArray();
+        bytes[0] = 0xEE;
         return bytes;
     }
 

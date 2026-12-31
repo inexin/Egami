@@ -134,7 +134,7 @@ internal static class DngParser
         // GoPro writes one set of matrices into the GPR of every camera (the HERO8's, on a HERO7 and a HERO10 too), where Adobe
         // measured the two; a GPR (VC-5, compression 9) takes the camera table's matrices for the camera when the table has them.
         bool gopro = frame.Make.Equals("GoPro", StringComparison.OrdinalIgnoreCase) && raw.Int(RawTags.Compression, 1) == 9;
-        if ((profile.ColorMatrix1 is null || gopro || preferTable) && RawCameraTable.Find(frame.Make, frame.Model)?.Profile is RawProfile known)
+        if ((profile.ColorMatrix1 is null || gopro || preferTable) && RawCameraTable.Find(frame.Make, frame.Model)?.ProfileFor(frame.Sensor.Width, frame.Sensor.Height) is RawProfile known)
         {
             // A DNG without colour data (some converters write none), or a file whose own matrix is a single one with no
             // illuminant (Hasselblad's): the camera table's matrices.
@@ -294,7 +294,8 @@ internal static class DngParser
 
         // DNG's CFAPattern starts at the active area's top-left corner, as Adobe DNG Converter writes it when it pads a lossy
         // JPEG XL mosaic by an odd number of columns; Egami keeps a pattern from the image's own top-left corner.
-        if (frame.Cfa is RawCfa stored && (active.X % stored.Columns != 0 || active.Y % stored.Rows != 0))
+        // The fallback pattern, of a file that gives none, counts from the image's corner already.
+        if (frame.Cfa is RawCfa stored && (fallbackCfa is null || raw.Has(RawTags.CfaPattern)) && (active.X % stored.Columns != 0 || active.Y % stored.Rows != 0))
         {
             frame.Cfa = stored.Shift(stored.Columns - (active.X % stored.Columns), stored.Rows - (active.Y % stored.Rows));
         }

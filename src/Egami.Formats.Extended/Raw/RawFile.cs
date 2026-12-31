@@ -186,6 +186,13 @@ internal sealed class RawFile : IDisposable
             }
         }
 
+        // The raw image's own orientation can differ from IFD0's, which is then the thumbnail's (MEF); the picture takes the raw's.
+        if (Frame.Orientation is >= 1 and <= 8 && ifd0.Int(RawTags.Orientation, 1) != Frame.Orientation)
+        {
+            exif.Orientation = (ImageOrientation)Frame.Orientation;
+            any = true;
+        }
+
         any |= Sub(Frame.ExifIfd ?? ifd0.Sub(RawTags.ExifIfd), ExifIfd.Exif, exif, input, ref kept);
         any |= Sub(Frame.GpsIfd ?? ifd0.Sub(RawTags.GpsIfd), ExifIfd.Gps, exif, input, ref kept);
         if (any)

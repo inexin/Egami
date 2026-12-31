@@ -274,7 +274,13 @@ internal sealed class LosslessJpeg
         if (_predictor == HasselbladPredictor)
         {
             // Hasselblad's selection value 8 (3FR and FFF): one 16-bit component of an even width, nothing else seen.
-            if (Components != 1 || Precision != 16 || _pointTransform != 0 || _restartInterval != 0 || (Width & 1) != 0)
+            if (Components != 1 || Precision != 16)
+            {
+                // Another camera's strip or tile: the value is damage there, handled as any other.
+                throw new InvalidDataException($"The lossless JPEG predictor {_predictor} is not one T.81 defines.");
+            }
+
+            if (_pointTransform != 0 || _restartInterval != 0 || (Width & 1) != 0)
             {
                 throw new NotSupportedException("Egami reads Hasselblad's lossless JPEG (selection value 8) as one 16-bit component of even width without restarts.");
             }

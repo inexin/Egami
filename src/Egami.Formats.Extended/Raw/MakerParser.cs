@@ -134,7 +134,10 @@ internal static class MakerParser
         string? make = Ascii(header, bigEndian, first, RawTags.Make);
         if (make is null)
         {
-            return null;
+            // IFD0 may be within reach and the Make it points to past it: the maker's name near the start tells then too.
+            return header.IndexOf("Hasselblad"u8) >= 0 && ValueIsPast(header, bigEndian, first, RawTags.Make) && !IsPlainPicture(header, bigEndian, first)
+                ? RawKind.Hasselblad
+                : null;
         }
 
         string upper = make.ToUpperInvariant();
@@ -146,6 +149,12 @@ internal static class MakerParser
             : upper.StartsWith("MAMIYA", StringComparison.Ordinal) ? RawKind.Mef
             : upper.StartsWith("HASSELBLAD", StringComparison.Ordinal) ? RawKind.Hasselblad
             : null;
+
+        // Hasselblad also sold Sony's cameras under its own name; their files are Sony's ARW.
+        if (kind == RawKind.Hasselblad && Ascii(header, bigEndian, first, RawTags.Model) is string model && IsSonyBuilt(model))
+        {
+            return RawKind.Arw;
+        }
 
         // Epson, Mamiya and Hasselblad also sit in the Make of ordinary TIFFs, such as scans, which stay with the TIFF reader.
         return kind is RawKind.Erf or RawKind.Mef or RawKind.Hasselblad && IsPlainPicture(header, bigEndian, first) ? null : kind;
@@ -192,6 +201,39 @@ internal static class MakerParser
         }
 
         return hasWidth;
+    }
+
+    private static bool IsSonyBuilt(string model)
+    {
+        model = model.StartsWith("Hasselblad ", StringComparison.OrdinalIgnoreCase) ? model[11..].TrimStart() : model;
+        return Array.Exists(["Lunar", "Stellar", "HV", "Lusso"], name => model.StartsWith(name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Whether the IFD at <paramref name="first"/> has a tag whose value lies past <paramref name="header"/>.</summary>
+    private static bool ValueIsPast(ReadOnlySpan<byte> header, bool bigEndian, uint first, int tag)
+    {
+        if (first + 2L > header.Length)
+        {
+            return false;
+        }
+
+        int count = U16(header, (int)first, bigEndian);
+        for (int i = 0; i < count; i++)
+        {
+            long at = first + 2L + (i * 12L);
+            if (at + 12 > header.Length)
+            {
+                return false;
+            }
+
+            if (U16(header, (int)at, bigEndian) == tag)
+            {
+                long n = U32(header, (int)at + 4, bigEndian);
+                return n > 4 && U32(header, (int)at + 8, bigEndian) + n > header.Length;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Reads an ASCII tag of the IFD at <paramref name="first"/> when it lies within <paramref name="header"/>.</summary>
@@ -351,8 +393,8 @@ internal static class MakerParser
         RawCameraEntry? camera = RawCameraTable.Find(frame.Make, frame.Model);
         if (camera is not null)
         {
-            frame.Profile = camera.Profile;
-            frame.BaselineExposure = camera.Profile.BaselineExposure;
+            frame.Profile = camera.ProfileFor(frame.Sensor.Width, frame.Sensor.Height);
+            frame.BaselineExposure = frame.Profile.BaselineExposure;
             if (camera.ExposureBias is double measured && frame.ExposureBias is double bias)
             {
                 // Adobe's baseline exposure follows the bias one for one: move it by this file's difference from the sample's.

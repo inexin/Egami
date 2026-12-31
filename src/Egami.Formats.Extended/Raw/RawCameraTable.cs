@@ -19,7 +19,27 @@ internal static class RawCameraTable
     /// <summary>Returns the camera with this Make and Model (case and surrounding spaces ignored), or <see langword="null"/>.</summary>
     public static RawCameraEntry? Find(string make, string model)
     {
-        return Cameras.Value.TryGetValue(Key(make, model), out RawCameraEntry? camera) ? camera : null;
+        if (Cameras.Value.TryGetValue(Key(make, model), out RawCameraEntry? camera))
+        {
+            return camera;
+        }
+
+        if (!make.Trim().Equals("Hasselblad", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        // A back's model may name its shutter mode after a slash ("CFV 100C/Electronic Shutter"), in the file or in the table's
+        // line; the back is the same in every mode.
+        int slash = model.IndexOf('/', StringComparison.Ordinal);
+        string key = Key(make, slash < 0 ? model : model[..slash]);
+        if (Cameras.Value.TryGetValue(key, out camera))
+        {
+            return camera;
+        }
+
+        string modes = key + "/";
+        return Cameras.Value.FirstOrDefault(c => c.Key.StartsWith(modes, StringComparison.Ordinal)).Value;
     }
 
     /// <summary>Parses the table's lines; comment lines start with <c>#</c>, and a line that does not parse is skipped.</summary>
@@ -214,6 +234,16 @@ internal sealed record RawCameraEntry(RawProfile Profile)
     /// </summary>
     /// <param name="width">The raw array's width in the file.</param>
     /// <param name="height">The raw array's height in the file.</param>
+    /// <summary>
+    /// The colour for a sensor of the given size: that of the line the size fits, since lines under one name can be different
+    /// backs (the H3D's), and else the full-size line's.
+    /// </summary>
+    public RawProfile ProfileFor(int width, int height)
+    {
+        (RawCameraEntry row, bool fits) = ForSize(width, height);
+        return fits ? row.Profile : Profile;
+    }
+
     public (RawCameraEntry Row, bool Fits) ForSize(int width, int height)
     {
         RawCameraEntry? best = null;
