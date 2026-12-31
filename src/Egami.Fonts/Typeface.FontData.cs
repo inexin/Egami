@@ -162,17 +162,27 @@ public sealed partial class Typeface
 
             var names = new string?[GlyphCount];
             bool damaged = false;
-            // Glyphs may share a string id, and a string may be long: a long one is read once.
+            // Glyphs may share a string id, and a string may be long: a long one is read once. Items that overlap could give far
+            // more text than the String INDEX holds: once the long ones pass that, the font's own strings are read no more.
             Dictionary<int, string>? longNames = null;
+            long longText = 0;
             for (int g = 0; g < names.Length && g < cff.Charset.Length; g++)
             {
                 int sid = cff.Charset[g];
                 if (longNames is null || !longNames.TryGetValue(sid, out string? name))
                 {
-                    name = cff.TryGetString(sid);
+                    name = longText > cff.StringDataLength && sid >= CffStandard.StandardStringCount ? null : cff.TryGetString(sid);
                     if (name?.Length > 127)
                     {
-                        (longNames ??= [])[sid] = name;
+                        longText += name.Length;
+                        if (longText > cff.StringDataLength)
+                        {
+                            name = null;
+                        }
+                        else
+                        {
+                            (longNames ??= [])[sid] = name;
+                        }
                     }
                 }
 

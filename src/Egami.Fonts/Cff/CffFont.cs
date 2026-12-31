@@ -196,6 +196,9 @@ internal sealed class CffFont
         return (uint)index < (uint)Strings.Count ? System.Text.Encoding.Latin1.GetString(Strings[index]) : string.Empty;
     }
 
+    /// <summary>The bytes of the String INDEX's data: the strings it holds are no longer between them, unless items overlap.</summary>
+    public int StringDataLength => Strings.DataLength;
+
     /// <summary>Gets a string by SID like <see cref="GetString"/>, or null when the SID is past the strings or its item is damaged.</summary>
     public string? TryGetString(int sid)
     {

@@ -8,9 +8,14 @@ namespace Egami.Fonts;
 /// </example>
 public static class FontLoader
 {
-    // Loading every face at once: more faces than any real collection has, and more table records than that many faces list.
+    // Loading every face at once, of a collection or a resource fork: more faces than any real one has, and more table records
+    // than that many faces list.
     private const int MaxFaces = 2048;
     private const int MaxTableRecords = 1 << 20;
+
+    // The CFF and loca bytes the faces parse between them stay within the file's length, as real tables do not overlap; the
+    // slack lets ones that do overlap a little through.
+    private const long ParsedSlack = 16 << 20;
 
     /// <summary>
     /// Says whether the bytes are a single TrueType or OpenType font, a collection (and how many faces), a WOFF, WOFF2 or EOT file (and,
@@ -25,8 +30,8 @@ public static class FontLoader
     /// <param name="path">The file.</param>
     /// <param name="options">How to load, or <see langword="null"/> for <see cref="FontLoadOptions.Default"/>.</param>
     /// <returns>The faces, sharing the file's memory.</returns>
-    /// <exception cref="UnsupportedFormatException">The file is not a font Egami reads, or is a collection of more faces or tables than
-    /// are loaded at once (2,048 faces); load such a collection's faces by index.</exception>
+    /// <exception cref="UnsupportedFormatException">The file is not a font Egami reads, or is a collection or resource fork of more faces
+    /// or tables than are loaded at once (2,048 faces); load such a file's faces by index.</exception>
     /// <exception cref="CorruptDataException">A face has no readable glyph data, or is damaged and strict loading is set.</exception>
     /// <exception cref="LimitExceededException">The file is larger than the context's <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
     /// <example>
@@ -43,8 +48,8 @@ public static class FontLoader
     /// <param name="data">The font data.</param>
     /// <param name="options">How to load, or <see langword="null"/> for <see cref="FontLoadOptions.Default"/>.</param>
     /// <returns>The faces, sharing the memory.</returns>
-    /// <exception cref="UnsupportedFormatException">The data is not a font Egami reads, or is a collection of more faces or tables than
-    /// are loaded at once (2,048 faces); load such a collection's faces by index.</exception>
+    /// <exception cref="UnsupportedFormatException">The data is not a font Egami reads, or is a collection or resource fork of more faces
+    /// or tables than are loaded at once (2,048 faces); load such a file's faces by index.</exception>
     /// <exception cref="CorruptDataException">A face has no readable glyph data, or is damaged and strict loading is set.</exception>
     /// <exception cref="LimitExceededException">The data is larger than the context's <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
     /// <example>
@@ -63,31 +68,42 @@ public static class FontLoader
             for (int i = 0; i < decoded.Length; i++)
             {
                 decoded[i] = Typeface.FromDecoded(web, i, options, parsed);
-                CheckTableRecords(parsed);
+                CheckShared(parsed, web.Data.Length);
             }
 
             return decoded;
         }
 
-        int count = probe.Kind is FontFileKind.Collection or FontFileKind.ResourceFork ? probe.FaceCount : 1;
-        if (probe.Kind != FontFileKind.Collection)
+        if (probe.Kind == FontFileKind.ResourceFork)
         {
-            var single = new Typeface[count];
-            for (int i = 0; i < count; i++)
+            options ??= FontLoadOptions.Default;
+            Typeface.CheckSize(data.Length, options);
+            List<(int Offset, int Length)> fonts = Mac.ResourceFork.FindFonts(data.Span);
+            CheckFaceCount(fonts.Count);
+            var forked = new Typeface[fonts.Count];
+            var once = new Typeface.SharedTables();
+            for (int i = 0; i < forked.Length; i++)
             {
-                single[i] = Typeface.FromMemory(data, i, options);
+                forked[i] = Typeface.FromResource(data, fonts[i], options, once);
+                CheckShared(once, data.Length);
             }
 
-            return single;
+            return forked;
         }
 
+        if (probe.Kind != FontFileKind.Collection)
+        {
+            return [Typeface.FromMemory(data, 0, options)];
+        }
+
+        int count = probe.FaceCount;
         CheckFaceCount(count);
         var faces = new Typeface[count];
         var shared = new Typeface.SharedTables();
         for (int i = 0; i < count; i++)
         {
             faces[i] = Typeface.FromCollection(data, i, options ?? FontLoadOptions.Default, shared);
-            CheckTableRecords(shared);
+            CheckShared(shared, data.Length);
         }
 
         return faces;
@@ -101,9 +117,9 @@ public static class FontLoader
         }
     }
 
-    private static void CheckTableRecords(Typeface.SharedTables shared)
+    private static void CheckShared(Typeface.SharedTables shared, int length)
     {
-        if (shared.TableRecords > MaxTableRecords)
+        if (shared.TableRecords > MaxTableRecords || shared.ParsedBytes > length + ParsedSlack)
         {
             throw new UnsupportedFormatException("The faces of the collection list too many tables to load at once.");
         }

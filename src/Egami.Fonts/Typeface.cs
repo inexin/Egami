@@ -103,12 +103,24 @@ public sealed partial class Typeface
         IsBareCff = true;
     }
 
-    /// <summary>What the faces of one collection parse once, and a count of what each adds.</summary>
+    /// <summary>
+    /// What the faces of one file parse once, by where it lies in the file, and a count of what each adds.
+    /// </summary>
     internal sealed class SharedTables
     {
         public Dictionary<(int Offset, int Length), CffFont> Cff { get; } = [];
 
+        public Dictionary<(int Offset, int Glyphs, bool Long), uint[]> Loca { get; } = [];
+
+        public Dictionary<(int Offset, int Length), (TableRecord[] Tables, uint Version, string? Problem)> Directories { get; } = [];
+
+        /// <summary>Where the data of the face being loaded starts in the file: a resource fork's faces are slices of it.</summary>
+        public int Start { get; set; }
+
         public long TableRecords { get; set; }
+
+        /// <summary>The bytes of the CFF and loca tables parsed: no more than the file holds, unless tables overlap.</summary>
+        public long ParsedBytes { get; set; }
     }
 
     /// <summary>Gets the face's index in its collection, 0 for a single font.</summary>
@@ -258,9 +270,7 @@ public sealed partial class Typeface
                         throw new ArgumentOutOfRangeException(nameof(index), $"The resource fork holds {fonts.Count} fonts.");
                     }
 
-                    Typeface face = FromSfnt(data.Slice(fonts[index].Offset, fonts[index].Length), 0, options);
-                    face._inResourceFork = true;
-                    return face;
+                    return FromResource(data, fonts[index], options);
                 }
 
             case FontFileKind.Unknown:
@@ -286,6 +296,19 @@ public sealed partial class Typeface
         return face;
     }
 
+    /// <summary>Loads the face of one 'sfnt' resource of a resource fork.</summary>
+    internal static Typeface FromResource(ReadOnlyMemory<byte> fork, (int Offset, int Length) font, FontLoadOptions options, SharedTables? shared = null)
+    {
+        if (shared is not null)
+        {
+            shared.Start = font.Offset;
+        }
+
+        Typeface face = FromSfnt(fork.Slice(font.Offset, font.Length), 0, options, shared);
+        face._inResourceFork = true;
+        return face;
+    }
+
     /// <summary>Loads one face of a collection whose faces are all being loaded.</summary>
     internal static Typeface FromCollection(ReadOnlyMemory<byte> data, int index, FontLoadOptions options, SharedTables shared)
     {
@@ -297,11 +320,19 @@ public sealed partial class Typeface
     {
         ReadOnlySpan<byte> span = data.Span;
         int faceOffset = SfntDirectory.FaceOffset(span, index, out _);
-        List<string>? problems = null;
-        TableRecord[] tables = SfntDirectory.Read(span, faceOffset, out uint version, problem => (problems ??= []).Add(problem));
-        if (problems is not null)
+        (TableRecord[] Tables, uint Version, string? Problem) directory = default;
+        if (shared is null || !shared.Directories.TryGetValue((shared.Start + faceOffset, span.Length), out directory))
         {
-            Report(options, "Font.BadDirectory", problems[0], faceOffset);
+            string? problem = null;
+            directory.Tables = SfntDirectory.Read(span, faceOffset, out directory.Version, found => problem ??= found);
+            directory.Problem = problem;
+            shared?.Directories.Add((shared.Start + faceOffset, span.Length), directory);
+        }
+
+        (TableRecord[] tables, uint version, string? damaged) = directory;
+        if (damaged is not null)
+        {
+            Report(options, "Font.BadDirectory", damaged, faceOffset);
         }
 
         if (shared is not null)
@@ -612,8 +643,16 @@ public sealed partial class Typeface
             FontTag cffTag = IsCff2 ? Tags.Cff2 : Tags.Cff;
             TryGetTable(cffTag, out ReadOnlyMemory<byte> cffData);
             GetTableSpan(cffTag, out int cffOffset);
-            _cff = shared?.Cff.GetValueOrDefault((cffOffset, cffData.Length)) ?? CffFont.Read(cffData, cffOffset);
-            shared?.Cff.TryAdd((cffOffset, cffData.Length), _cff);
+            if (shared is null)
+            {
+                _cff = CffFont.Read(cffData, cffOffset);
+            }
+            else if (!shared.Cff.TryGetValue((shared.Start + cffOffset, cffData.Length), out _cff))
+            {
+                _cff = shared.Cff[(shared.Start + cffOffset, cffData.Length)] = CffFont.Read(cffData, cffOffset);
+                shared.ParsedBytes += cffData.Length;
+            }
+
             int count = _cff.GlyphCount;
             if (declared >= 0 && declared != count)
             {
@@ -656,7 +695,14 @@ public sealed partial class Typeface
             throw FontErrors.Corrupt(locaOffset, "The font has no glyphs.");
         }
 
-        _glyf = new GlyfTable(glyf, GlyfTable.ReadLoca(loca, glyphs, longFormat, locaOffset), glyfOffset);
+        uint[]? offsets = null;
+        if (shared is not null && !shared.Loca.TryGetValue((shared.Start + locaOffset, glyphs, longFormat), out offsets))
+        {
+            offsets = shared.Loca[(shared.Start + locaOffset, glyphs, longFormat)] = GlyfTable.ReadLoca(loca, glyphs, longFormat, locaOffset);
+            shared.ParsedBytes += (glyphs + 1L) * (longFormat ? 4 : 2);
+        }
+
+        _glyf = new GlyfTable(glyf, offsets ?? GlyfTable.ReadLoca(loca, glyphs, longFormat, locaOffset), glyfOffset);
         return glyphs;
     }
 
