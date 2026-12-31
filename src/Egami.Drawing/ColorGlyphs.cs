@@ -174,7 +174,8 @@ internal static class ColorGlyphDrawing
     }
 
     // Where a glyph's ink lies, in font units with y up, or null where nothing tells: what a paint graph reaches within its clip
-    // box, which may be far larger than the ink, or without an area, and then does not clip.
+    // box, which may be far larger than the ink, or without an area, and then does not clip. Each layer is measured by the outline
+    // that is drawn, whatever box the font gives it.
     private static GlyphExtents? Ink(Typeface face, ColorGlyph glyph)
     {
         if (glyph is not PaintColorGlyph paint)
@@ -182,7 +183,7 @@ internal static class ColorGlyphDrawing
             return Bounds(face, glyph);
         }
 
-        var reached = new BoundsVisitor(face);
+        var reached = new BoundsVisitor(face, outlines: true);
         paint.Paint.Accept(reached);
         GlyphExtents box = reached.Box;
         if (paint.ClipBox is not GlyphExtents { IsEmpty: false } clip)
@@ -571,7 +572,7 @@ internal static class ColorGlyphDrawing
     }
 
     /// <summary>The box a paint graph can paint: the union of its glyph clips, transformed; unbounded when a fill has no clip.</summary>
-    private sealed class BoundsVisitor(Typeface face) : IColorPaintVisitor
+    private sealed class BoundsVisitor(Typeface face, bool outlines = false) : IColorPaintVisitor
     {
         private Matrix3x2 _matrix = Matrix3x2.Identity;
         private bool _clipped;
@@ -598,7 +599,7 @@ internal static class ColorGlyphDrawing
 
         public void VisitGlyph(ColorGlyphPaint paint)
         {
-            GlyphExtents e = face.GetGlyphExtents(paint.Glyph);
+            GlyphExtents e = outlines ? OutlineExtents(paint.Glyph) : face.GetGlyphExtents(paint.Glyph);
             if (e.IsEmpty)
             {
                 return;
@@ -637,6 +638,13 @@ internal static class ColorGlyphDrawing
         {
             paint.Backdrop.Accept(this);
             paint.Source.Accept(this);
+        }
+
+        private GlyphExtents OutlineExtents(ushort glyph)
+        {
+            Path outline = GlyphPath(face, glyph);
+            RectF b = outline.Bounds;
+            return outline.IsEmpty ? GlyphExtents.Empty : new GlyphExtents(b.Left, b.Top, b.Right, b.Bottom);
         }
 
         private void Fill()

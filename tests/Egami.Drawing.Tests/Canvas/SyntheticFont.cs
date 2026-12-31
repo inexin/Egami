@@ -17,11 +17,12 @@ internal static class SyntheticFont
     /// <paramref name="transforms"/>, glyph 2, mapped from 'C', is a color glyph: that many nested scales by
     /// <paramref name="scale"/> around glyph 1 filled red, or filled with the COLR paint table <paramref name="fill"/>. The
     /// palette is red, then blue. With <paramref name="clip"/> the color glyph has a clip box from minus that to that
-    /// both ways: one with no area for 0.
+    /// both ways: one with no area for 0. With
+    /// <paramref name="header"/> glyph 1's header box is wrong: from 0 to that both ways, whatever its points are.
     /// </summary>
-    public static Typeface Build(int unitsPerEm, (short X, short Y)[][] contours, string chars = "A", int? transforms = null, double scale = 1, byte[]? fill = null, int? clip = null)
+    public static Typeface Build(int unitsPerEm, (short X, short Y)[][] contours, string chars = "A", int? transforms = null, double scale = 1, byte[]? fill = null, int? clip = null, int? header = null)
     {
-        byte[] glyph = Glyph(contours);
+        byte[] glyph = Glyph(contours, header);
         int glyphs = transforms is null ? 2 : 3;
         var tables = new SortedDictionary<string, byte[]>(StringComparer.Ordinal)
         {
@@ -72,10 +73,18 @@ internal static class SyntheticFont
 
     private static byte[] F2Dot14(float value) => U16((int)MathF.Round(value * 16384));
 
-    private static byte[] Glyph((short X, short Y)[][] contours)
+    private static byte[] Glyph((short X, short Y)[][] contours, int? header)
     {
         var bytes = new List<byte>(U16(contours.Length));
-        AddBounds(bytes, contours);
+        if (header is int to)
+        {
+            bytes.AddRange([.. U16(0), .. U16(0), .. U16(to), .. U16(to)]);
+        }
+        else
+        {
+            AddBounds(bytes, contours);
+        }
+
         int end = -1;
         foreach ((short X, short Y)[] contour in contours)
         {

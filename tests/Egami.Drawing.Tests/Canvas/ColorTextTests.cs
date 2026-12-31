@@ -163,17 +163,18 @@ public class ColorTextTests
     }
 
     // A shadow kept as an image: one reaching past the em, one of a letter lying on its side, one of a tiny font that a scale
-    // draws large, and ones of glyphs whose clip box has no area or is far larger than the glyph.
+    // draws large, ones of glyphs whose clip box has no area or is far larger than the glyph, and one whose glyf box is wrong.
     [Theory]
     [InlineData(2900, 20, 1, false, 60)]
     [InlineData(900, 40, 1, true, 45)]
     [InlineData(900, 1, 40, false, 1.5f)]
     [InlineData(2900, 20, 1, false, 60, 0)]
     [InlineData(900, 1, 40, false, 1.5f, 32000)]
-    public void ASavedSharpShadowOfAddedPartsLiesAndStaysSharpAsItIsDrawn(int right, float size, float zoom, bool vertical, float offset, int? clip = null)
+    [InlineData(900, 40, 1, false, 45, null, 200)]
+    public void ASavedSharpShadowOfAddedPartsLiesAndStaysSharpAsItIsDrawn(int right, float size, float zoom, bool vertical, float offset, int? clip = null, int? header = null)
     {
         byte[] fill = [2, 0, 0, 0x40, 0];
-        Typeface face = SyntheticFont.Build(1000, [SyntheticFont.Box(100, 0, right, 800)], transforms: 0, fill: [32, 0, 0, 8, 12, 0, 0, 13, .. fill, .. fill], clip: clip);
+        Typeface face = SyntheticFont.Build(1000, [SyntheticFont.Box(100, 0, right, 800)], transforms: 0, fill: [32, 0, 0, 8, 12, 0, 0, 13, .. fill, .. fill], clip: clip, header: header);
         FontCollection fonts = new();
         fonts.Add(face);
         TextStyle style = new() { FontFamilies = [fonts.Families[0]], Size = size, Shadows = [new TextShadow(new Vector2(offset, 0), 0, new Rgba8(0, 0, 255, 255))] };
