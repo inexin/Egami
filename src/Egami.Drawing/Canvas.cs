@@ -899,7 +899,26 @@ public abstract partial class Canvas : IDisposable
     internal virtual bool DrawsAtOnce => false;
 
     /// <summary>Gets a value indicating whether a layer is open, this state's or one saved under it.</summary>
-    internal bool HasOpenLayer => _state.IsLayer || _saved.Any(static state => state.IsLayer);
+    internal bool HasOpenLayer
+    {
+        get
+        {
+            if (_state.IsLayer)
+            {
+                return true;
+            }
+
+            foreach (State state in _saved)
+            {
+                if (state.IsLayer)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
 
     private bool Outlined(Stroke stroke) => stroke.Widths is { IsOne: false } && !stroke.IsHairline && !DrawsWidthProfiles;
 

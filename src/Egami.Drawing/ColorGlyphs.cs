@@ -73,11 +73,7 @@ internal static class ColorGlyphDrawing
                 return;
             }
 
-            SolidPaint solid = new(foreground);
-            SoftMask shape = new(c => Draw(c, font, face, glyph, origin, solid, glyphTransform), SoftMaskKind.Alpha);
-            int outer = canvas.SaveLayer(new LayerOptions { Opacity = alpha, BlendMode = paint.BlendMode, Mask = shape });
-            canvas.DrawPaint(solid);
-            canvas.RestoreToCount(outer);
+            DrawThroughShape(canvas, font, face, glyph, origin, new SolidPaint(foreground), alpha, paint.BlendMode, glyphTransform);
             return;
         }
 
@@ -144,6 +140,15 @@ internal static class ColorGlyphDrawing
         {
             decoded?.Dispose();
         }
+    }
+
+    // A method of its own, so that only a shadow drawn this way pays for what the mask's drawing captures.
+    private static void DrawThroughShape(Canvas canvas, Font font, Typeface face, ColorGlyph glyph, Vector2 origin, SolidPaint solid, float opacity, BlendMode blend, Matrix3x2? glyphTransform)
+    {
+        SoftMask shape = new(c => Draw(c, font, face, glyph, origin, solid, glyphTransform), SoftMaskKind.Alpha);
+        int count = canvas.SaveLayer(new LayerOptions { Opacity = opacity, BlendMode = blend, Mask = shape });
+        canvas.DrawPaint(solid);
+        canvas.RestoreToCount(count);
     }
 
     // As Concat, but a product that leaves the float range draws nothing instead of throwing: a paint graph multiplies its

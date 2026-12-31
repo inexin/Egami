@@ -340,9 +340,10 @@ internal static class JxlFeatures
         ulong corrX = (ulong)MathF.Ceiling(MathF.Abs(correlationX));
         ulong corrB = (ulong)MathF.Ceiling(MathF.Abs(correlationB));
         UInt128 total = 0;
+        Span<ulong> color = stackalloc ulong[3];
         foreach (JxlQuantSpline s in splines.Splines)
         {
-            ulong[] color = new ulong[3];
+            color.Clear();
             for (int c = 0; c < 3; c++)
             {
                 foreach (int q in s.Xyb[c])
@@ -354,7 +355,7 @@ internal static class JxlFeatures
             color[0] += corrX * color[1];
             color[2] += corrB * color[1];
             // At least 1, as libjxl: a spline of no color is walked along its whole length all the same.
-            ulong logColor = Math.Max(1, (ulong)Math.Ceiling(Math.Log2(1 + (double)color.Max())));
+            ulong logColor = Math.Max(1, (ulong)Math.Ceiling(Math.Log2(1 + (double)Math.Max(color[0], Math.Max(color[1], color[2])))));
             UInt128 width = 0;
             foreach (int q in s.Sigma)
             {
