@@ -102,7 +102,7 @@ internal static class Pdf417Decoder
 
         // A compact symbol ends in one narrow bar with the quiet zone after it.
         return at + 1 < positions.Length && at >= 8 && runs[at] * 8 < Sum(runs.Slice(at - 8, 8)) * 1.6f / 2.125f
-            && (at + 1 == runs.Length - 1 || runs[at + 1] > runs[at] * 3) ? positions[at + 1] : positions[at];
+            && (at + 1 >= runs.Length - 1 || runs[at + 1] > runs[at] * 3) ? positions[at + 1] : positions[at];
     }
 
     private static int Sum(ReadOnlySpan<int> runs)

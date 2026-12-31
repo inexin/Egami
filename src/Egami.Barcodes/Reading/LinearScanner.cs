@@ -9,6 +9,9 @@ namespace Egami.Barcodes.Reading;
 /// </summary>
 internal static class LinearScanner
 {
+    // The longest list of candidates of one content that is searched through rather than indexed.
+    private const int SearchedList = 32;
+
     /// <summary>
     /// Scans the image; with <paramref name="inverted"/> each line is also read with light and dark swapped (its runs shifted by
     /// one), for light bars on a dark background, and those reads come back apart.
@@ -43,16 +46,18 @@ internal static class LinearScanner
         }
 
         // A symbol read on one line only: the lines next to it, where small or glary symbols often read, get a look before it
-        // is given up (the scan lines can be further apart than such a symbol is tall).
+        // is given up (the scan lines can be further apart than such a symbol is tall). A line is read once however many symbols
+        // are waiting next to it: reading it reads all of them.
         foreach (Reads reads in swapped is null ? [normal] : (Reads[])[normal, swapped])
         {
+            HashSet<(Vector2 Start, Vector2 Step, int Length)> looked = [];
             foreach (Candidate candidate in reads.Votes.Values.SelectMany(v => v).Where(c => !c.Reported).ToList())
             {
                 var across = new Vector2(-candidate.LineStep.Y, candidate.LineStep.X);
                 for (int d = 1; d <= 16 && !candidate.Reported; d++)
                 {
                     Vector2 start = candidate.LineStart + (across * ((d + 1) / 2 * (d % 2 == 0 ? -1 : 1)));
-                    if (start.X < 0 || start.Y < 0 || start.X >= image.Width || start.Y >= image.Height)
+                    if (start.X < 0 || start.Y < 0 || start.X >= image.Width || start.Y >= image.Height || !looked.Add((start, candidate.LineStep, candidate.LineLength)))
                     {
                         continue;
                     }
@@ -85,6 +90,9 @@ internal static class LinearScanner
         public Dictionary<(BarcodeFormat, string), List<Candidate>> Votes { get; } = [];
 
         public List<Candidate> Reported { get; } = [];
+
+        /// <summary>Gets the lists of candidates too long to search through, each with its index by place.</summary>
+        public Dictionary<List<Candidate>, PlaceIndex> Places => field ??= [];
 
         /// <summary>Gets the DataBar pairs and segments seen so far, made when first needed (its tables are large).</summary>
         public DataBarCollector DataBar => field ??= new();
@@ -128,6 +136,18 @@ internal static class LinearScanner
         public Vector2 LineStart, LineStep, LastLine, LastStep;
         public int LineLength;
 
+        // The cells of a PlaceIndex that hold the candidate.
+        public (int Level, int Left, int Top, int Right, int Bottom) Cells;
+
+        /// <summary>A box around every middle that <see cref="IsAt"/> takes.</summary>
+        public (Vector2 Min, Vector2 Max) Reach()
+        {
+            // Half a length along and a whole one down from a point between the two middles: at most 1.12 lengths away.
+            var around = new Vector2((1.12f * (Top.To - Top.From).Length()) + 1);
+            Vector2 top = (Top.From + Top.To) / 2, bottom = (Bottom.From + Bottom.To) / 2;
+            return (Vector2.Min(top, bottom) - around, Vector2.Max(top, bottom) + around);
+        }
+
         /// <summary>
         /// Whether a read is of the symbol these lines cross: its middle no further along the symbol than half the symbol's
         /// length from theirs, and no further from the lines than that length.
@@ -168,6 +188,69 @@ internal static class LinearScanner
             {
                 Bottom = (from, to);
             }
+        }
+    }
+
+    /// <summary>
+    /// The candidates of one content by where they are, as a grid for each size of candidate: a candidate is in the four cells at
+    /// most that its reach touches, of cells no smaller than that reach.
+    /// </summary>
+    private sealed class PlaceIndex
+    {
+        private readonly Dictionary<(int Level, int X, int Y), List<int>> _cells = [];
+        private uint _levels;
+
+        /// <summary>Puts the candidate at <paramref name="at"/> where it now reaches; its earlier cells keep it too.</summary>
+        public void Add(List<Candidate> candidates, int at)
+        {
+            Candidate candidate = candidates[at];
+            (Vector2 min, Vector2 max) = candidate.Reach();
+            float extent = MathF.Max(max.X - min.X, max.Y - min.Y);
+            int level = BitOperations.Log2(BitOperations.RoundUpToPowerOf2((uint)extent + 1));
+            float size = 1 << level;
+            (int Level, int Left, int Top, int Right, int Bottom) cells =
+                (level, (int)MathF.Floor(min.X / size), (int)MathF.Floor(min.Y / size), (int)MathF.Floor(max.X / size), (int)MathF.Floor(max.Y / size));
+            if (cells == candidate.Cells)
+            {
+                return;
+            }
+
+            candidate.Cells = cells;
+            _levels |= 1u << level;
+            for (int y = cells.Top; y <= cells.Bottom; y++)
+            {
+                for (int x = cells.Left; x <= cells.Right; x++)
+                {
+                    ref List<int>? held = ref CollectionsMarshal.GetValueRefOrAddDefault(_cells, (level, x, y), out _);
+                    (held ??= []).Add(at);
+                }
+            }
+        }
+
+        /// <summary>The first candidate in the list that the read is at, or -1.</summary>
+        public int Find(List<Candidate> candidates, Vector2 from, Vector2 to)
+        {
+            Vector2 middle = (from + to) / 2;
+            int first = int.MaxValue;
+            for (uint levels = _levels; levels != 0; levels &= levels - 1)
+            {
+                int level = BitOperations.TrailingZeroCount(levels);
+                float size = 1 << level;
+                if (!_cells.TryGetValue((level, (int)MathF.Floor(middle.X / size), (int)MathF.Floor(middle.Y / size)), out List<int>? held))
+                {
+                    continue;
+                }
+
+                foreach (int at in held)
+                {
+                    if (at < first && candidates[at].IsAt(from, to))
+                    {
+                        first = at;
+                    }
+                }
+            }
+
+            return first == int.MaxValue ? -1 : first;
         }
     }
 
@@ -364,21 +447,44 @@ internal static class LinearScanner
 
         // The same content elsewhere in the picture is another symbol (a stacked DataBar is read from pieces, anywhere).
         bool anywhere = (read.Data.Format & DataBarCollector.Formats) != 0;
-        Candidate? candidate = null;
-        foreach (Candidate c in same)
+        int at = -1;
+        PlaceIndex? places = null;
+        if (anywhere)
         {
-            if (anywhere || c.IsAt(from, to))
+            at = same.Count > 0 ? 0 : -1;
+        }
+        else if (same.Count <= SearchedList)
+        {
+            for (int i = 0; i < same.Count && at < 0; i++)
             {
-                candidate = c;
-                break;
+                if (same[i].IsAt(from, to))
+                {
+                    at = i;
+                }
             }
         }
+        else
+        {
+            if (!reads.Places.TryGetValue(same, out places))
+            {
+                reads.Places.Add(same, places = new PlaceIndex());
+                for (int i = 0; i < same.Count; i++)
+                {
+                    places.Add(same, i);
+                }
+            }
 
-        if (candidate is null)
+            at = places.Find(same, from, to);
+        }
+
+        if (at < 0)
         {
             same.Add(new Candidate { Count = 1, Data = read.Data, Top = (from, to), Bottom = (from, to), LineStart = line.Start, LineStep = line.Step, LineLength = line.Length, LastLine = line.Start, LastStep = line.Step });
+            places?.Add(same, same.Count - 1);
             return;
         }
+
+        Candidate candidate = same[at];
 
         // The two thresholds of one line are one reading of it: votes come from different lines.
         if (line.Start == candidate.LastLine && line.Step == candidate.LastStep)
@@ -396,6 +502,7 @@ internal static class LinearScanner
 
         candidate.Count++;
         candidate.Cover(from, to);
+        places?.Add(same, at);
         if (!candidate.Reported && candidate.Count >= 2)
         {
             candidate.Reported = true;
