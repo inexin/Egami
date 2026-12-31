@@ -180,6 +180,83 @@ public class LottieBoundsTests
         Assert.Equal(255, raster.GetPixel(20, 20).A);
     }
 
+    // A precomposition of 40 by 40 layer pixels at (x, y), with the given effects.
+    private static string Inside(string layers, string effects, int x, int y)
+        => $$$$"""{"ty":0,"refId":"p","w":40,"h":40,"ip":0,"op":100,"st":0,"ks":{"p":{"a":0,"k":[{{{{x}}}},{{{{y}}}}]}},"ef":[{{{{effects}}}}]}""";
+
+    private static string Precomposition(string layers) => $$$$""","assets":[{"id":"p","layers":[{{{{layers}}}}]}]""";
+
+    [Theory]
+    [InlineData(-50)]
+    [InlineData(-20)]
+    public void ALayerWithItsOwnEffectCastsItsPrecompositionsShadowFromOutside(int x)
+    {
+        string fill = Effect("ADBE Fill", null, null, "[0,0,1,1]", null, null, null, "1");
+        using Raster<Rgba8> raster = Draw(Anim(Inside("", Shadow(90, 60), x, 30), Precomposition(Solid(fill))));
+
+        // The shadow is the square 60 to the right of the precomposition, all of it.
+        Assert.Equal(new Rgba8(0, 0, 0, 255), raster.GetPixel(x + 62, 50));
+        Assert.Equal(new Rgba8(0, 0, 0, 255), raster.GetPixel(x + 98, 50));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void AShadowThrownFarOffBesideAnotherStepDoesNotRefuseThePicture(int shadows)
+    {
+        string far = List(shadows, _ => Shadow(135, 9000));
+        string effects = (shadows == 1 ? Blur(20) + "," : "") + far;
+
+        using Raster<Rgba8> raster = Draw(Anim(Solid(effects, width: 512, height: 512), width: 512, height: 512));
+
+        Assert.Equal(255, raster.GetPixel(256, 256).A);
+    }
+
+    [Fact]
+    public void AShadowsWorkingMemoryCountsTowardTheLayerLimit()
+    {
+        // The content lies 3000 pixels up and left of the picture it shadows: the layer is 3100 across, the buffer 9100.
+        LottieAnimation animation = Load(Anim(Solid(Shadow(135, 4243), -3000, -3000)));
+
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero, Guarded()));
+        Assert.Equal("MaxOpenLayerPixels", thrown.LimitName);
+    }
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void LayersInsideAShadowedLayerCountAtItsSize()
+    {
+        // The shadowed layer is 2100 pixels square; each of the 950 see-through layers inside it works over all of it.
+        string inner = List(950, _ => """{"ty":4,"ip":0,"op":100,"st":0,"ks":{"o":{"a":0,"k":50}},"shapes":[{"ty":"rc","p":{"a":0,"k":[2,2]},"s":{"a":0,"k":[4,4]},"r":{"a":0,"k":0}},{"ty":"fl","c":{"a":0,"k":[1,0,0]},"o":{"a":0,"k":100}}]}""");
+        string outer = """{"ty":0,"refId":"p","w":2100,"h":2100,"ip":0,"op":100,"st":0,"ks":{"p":{"a":0,"k":[-2000,-2000]}},"ef":[""" + Shadow(135, 2828) + "]}";
+        LottieAnimation animation = Load(Anim(outer, Precomposition(inner)));
+
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero));
+        Assert.Equal("MaxLayerPixels", thrown.LimitName);
+    }
+
+    [Fact]
+    public void ACyclingPositionFacesForwardJustBeforeItStartsAgain()
+    {
+        string move = """{"a":1,"k":[{"t":0,"s":[10,20]},{"t":10,"s":[50,20]}],"x":"loopOut('cycle')"}""";
+        string bar = $$$$"""{"ty":1,"ip":0,"op":100,"st":0,"sw":30,"sh":4,"sc":"#ff0000","ao":1,"ks":{"a":{{{{Value("[0,2]")}}}},"p":{{{{move}}}}}}""";
+        using Raster<Rgba8> raster = Load(Anim(bar)).Rasterize<Rgba8>(TimeSpan.FromSeconds(1.9995));
+
+        Assert.Equal(255, raster.GetPixel(65, 20).A);
+        Assert.Equal(0, raster.GetPixel(35, 20).A);
+    }
+
+    [Fact]
+    public void APingPongingPositionFacesBackAsItEasesIntoItsStart()
+    {
+        string move = """{"a":1,"k":[{"t":0,"s":[50,20],"o":{"x":0.9,"y":0},"i":{"x":1,"y":1}},{"t":10,"s":[90,20]}],"x":"loopOut('pingpong')"}""";
+        string bar = $$$$"""{"ty":1,"ip":0,"op":100,"st":0,"sw":30,"sh":4,"sc":"#ff0000","ao":1,"ks":{"a":{{{{Value("[0,2]")}}}},"p":{{{{move}}}}}}""";
+        using Raster<Rgba8> raster = Load(Anim(bar)).Rasterize<Rgba8>(TimeSpan.FromSeconds(1.99));
+
+        Assert.Equal(255, raster.GetPixel(35, 20).A);
+        Assert.Equal(0, raster.GetPixel(65, 20).A);
+    }
+
     [Fact]
     public void ManyLayersWithEffectsOneAfterAnotherDraw()
     {

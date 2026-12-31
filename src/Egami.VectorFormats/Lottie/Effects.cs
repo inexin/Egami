@@ -57,7 +57,14 @@ internal sealed record Effect(EffectKind Kind, Animatable?[] Values)
 internal readonly record struct ShadowStep(Vector2 Offset, float Sigma, Rgba8 Color, bool Only)
 {
     // The blur's own reach: three standard deviations, and the pixels its boxes and the offset's bilinear weights add.
-    private int Soft => (int)MathF.Ceiling(3 * Sigma) + 3;
+    public int Soft => (int)MathF.Ceiling(3 * Sigma) + 3;
+
+    /// <summary>About the pixels of the buffer the shadow is made in, for a layer of the given size.</summary>
+    public double BufferPixels(int width, int height)
+    {
+        double x = Math.Min(Math.Abs(Offset.X), (double)width + Soft), y = Math.Min(Math.Abs(Offset.Y), (double)height + Soft);
+        return (width + (2 * (x + Soft + 1))) * (height + (2 * (y + Soft + 1)));
+    }
 
     /// <summary>How far the shadow reads past each pixel.</summary>
     public OperationReach Reach => new((int)MathF.Ceiling(MathF.Abs(Offset.X)) + Soft, (int)MathF.Ceiling(MathF.Abs(Offset.Y)) + Soft);

@@ -18,8 +18,8 @@ throws a `CorruptDataException`; a file that passes a safety limit (`LottieLoadO
 `LimitExceededException`.
 
 Drawing is limited too. The layers that effects, opacity, masks and precompositions open at one time may hold 64 million
-pixels, or 32 times the picture where that is more, so stacked blurs that would grow a layer past it throw a
-`LimitExceededException` instead of taking the memory.
+pixels, or 32 times the picture where that is more, a drop shadow's working buffer counted with them, so stacked blurs or
+shadows of what lies very far off that would pass it throw a `LimitExceededException` instead of taking the memory.
 
 ## Packages, themes and slots
 

@@ -46,6 +46,10 @@ internal sealed partial class Renderer(Document document)
     // The pixels of the layers open now, and those of a layer with effects that the layers inside it are as large as.
     private long _held;
     private double _layerArea;
+
+    // The device rectangle of the innermost layer that reaches past the clip, as one with a drop shadow does to hold what casts
+    // it; the canvas's own clip bounds stay at the picture. Null where no such layer is open.
+    private RectF? _window;
     private int _mattes;
     private int _repeaters;
 
@@ -67,7 +71,7 @@ internal sealed partial class Renderer(Document document)
             return;
         }
 
-        RectF shown = canvas.DeviceClipBounds;
+        RectF shown = Shown(canvas);
         double pixels = (double)shown.Width * shown.Height;
         Hold(canvas, Math.Max(pixels, _layerArea));
         _layerPixels += pixels >= LeastLayerPixels ? (long)Math.Min(pixels, int.MaxValue) : LeastLayerPixels;
@@ -78,14 +82,28 @@ internal sealed partial class Renderer(Document document)
         }
     }
 
+    // The device rectangle drawing can show in.
+    private RectF Shown(Canvas canvas) => _window ?? canvas.DeviceClipBounds;
+
+    private static RectF OnDevice(Matrix3x2 matrix, RectF rect) => RectF.FromPoints(
+    [
+        Vector2.Transform(new Vector2(rect.X, rect.Y), matrix), Vector2.Transform(new Vector2(rect.Right, rect.Y), matrix),
+        Vector2.Transform(new Vector2(rect.Right, rect.Bottom), matrix), Vector2.Transform(new Vector2(rect.X, rect.Bottom), matrix),
+    ]);
+
     // Adds a layer to those open now; the caller takes _held back to what it was once the layer is restored.
     private void Hold(Canvas canvas, double pixels)
     {
         _held += pixels >= LeastLayerPixels ? (long)Math.Min(pixels, long.MaxValue / 64) : LeastLayerPixels;
+        CheckHeld(canvas, _held);
+    }
+
+    private static void CheckHeld(Canvas canvas, long held)
+    {
         long most = Math.Max(MaxHeldPixels, (long)(32.0 * canvas.Width * canvas.Height));
-        if (_held > most)
+        if (held > most)
         {
-            throw new LimitExceededException("MaxOpenLayerPixels", most, _held);
+            throw new LimitExceededException("MaxOpenLayerPixels", most, held);
         }
     }
 
@@ -245,6 +263,8 @@ internal sealed partial class Renderer(Document document)
                         ? remap.Scalar(frame) * (double)document.FrameRate
                         : (frame - layer.StartTime) / layer.Stretch;
                     canvas.ClipRect(new RectF(0, 0, layer.Width, layer.Height));
+                    RectF? window = _window;
+                    _window = window?.Intersect(OnDevice(canvas.Matrix, new RectF(0, 0, layer.Width, layer.Height)));
 
                     // Blend modes inside a precomposition mix with its own layers only.
                     if (Array.Exists(content.Layers, l => l.Blend != Operations.BlendMode.SourceOver))
@@ -254,6 +274,7 @@ internal sealed partial class Renderer(Document document)
                     }
 
                     DrawComposition(canvas, content, inner);
+                    _window = window;
                     break;
                 }
 

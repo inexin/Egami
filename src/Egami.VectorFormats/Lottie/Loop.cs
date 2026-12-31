@@ -14,7 +14,14 @@ internal enum LoopType
 }
 
 /// <summary>Where the keyframes are read for a frame, and what is added: the value at <c>At</c> plus <c>Times</c> times what changed from <c>From</c> to <c>To</c>.</summary>
-internal readonly record struct LoopSample(double At, double From = 0, double To = 0, double Times = 0);
+internal readonly record struct LoopSample(double At, double From = 0, double To = 0, double Times = 0)
+{
+    /// <summary>Gets which run through a cycle the frame is in, 0 outside them: the value jumps where it changes.</summary>
+    public double Lap { get; init; }
+
+    /// <summary>Gets whether the keyframes are read backwards as the frames go on, as every other run of a ping-pong does.</summary>
+    public bool Backwards { get; init; }
+}
 
 /// <summary>
 /// After Effects' <c>loopOut</c> and <c>loopIn</c>, the two expressions played without running a script: a property repeats
@@ -159,8 +166,8 @@ internal sealed class Loop
             LoopType.Offset => new LoopSample(forward, start, end, _after ? whole : -(whole + 1)),
 
             // Every other stretch runs backwards.
-            LoopType.PingPong => new LoopSample(whole % 2 == 0 ? start + rest : end - rest),
-            _ => new LoopSample(forward),
+            LoopType.PingPong => new LoopSample(whole % 2 == 0 ? start + rest : end - rest) { Backwards = (whole % 2 != 0) == _after },
+            _ => new LoopSample(forward) { Lap = _after ? whole + 1 : -(whole + 1) },
         };
     }
 }

@@ -127,6 +127,7 @@ internal sealed partial class Renderer
                     }
 
                     double around = _layerArea;
+                    RectF? window = _window;
                     if (steps.Count > 0 && !SaveFiltered(canvas, layer, first, count, frame, world, steps))
                     {
                         break;
@@ -134,6 +135,7 @@ internal sealed partial class Renderer
 
                     DrawEffects(canvas, layer, first, frame, world);
                     _layerArea = around;
+                    _window = window;
                     break;
                 }
         }
@@ -168,7 +170,7 @@ internal sealed partial class Renderer
             fills |= EffectFilters.FillsEmptyPixels(layer.Effects[i], frame);
         }
 
-        OperationReach? total = TotalReach(steps, out int spread, out bool shadows);
+        OperationReach? total = TotalReach(steps, out bool shadows);
         if (_measuring)
         {
             BoundsCanvas bounds = (BoundsCanvas)canvas;
@@ -183,7 +185,7 @@ internal sealed partial class Renderer
         }
 
         Matrix3x2 matrix = canvas.Matrix;
-        RectF shown = canvas.DeviceClipBounds, area = shown;
+        RectF shown = Shown(canvas), area = shown;
         // The drawing that follows counts what measuring did, so it is not counted twice; a layer left out keeps it.
         long before = _work;
         if (!fills && total is OperationReach reach && Measure(canvas, layer, first, frame, world) is RectF content)
@@ -199,9 +201,13 @@ internal sealed partial class Renderer
             if (shadows)
             {
                 // A shadow reads far to one side, so the layer holds what the clip shows and the content that can reach it: not
-                // the room between them. That is the content itself where one step alone reads past its pixel.
-                RectF source = content.IsEmpty ? content : (spread == 1 ? content.Inflate(1, 1) : content.Inflate(x, y)).Intersect(shown.Inflate(x, y));
-                grown = source.IsEmpty ? shown : shown.Union(source);
+                // the room between them.
+                if (ShadowArea(steps, content, shown) is not RectF needed)
+                {
+                    return false;
+                }
+
+                grown = needed;
             }
 
             area = RectF.FromEdges(MathF.Floor(grown.X), MathF.Floor(grown.Y), MathF.Ceiling(grown.Right), MathF.Ceiling(grown.Bottom));
@@ -209,26 +215,118 @@ internal sealed partial class Renderer
 
         _work = before;
         double pixels = area.Intersect(shown).Width * (double)area.Intersect(shown).Height;
-        Count(double.IsFinite(pixels) ? (long)Math.Min(pixels / PixelsPerWork, int.MaxValue) * steps.Count : 0);
 
-        // The layer's memory is that of its whole area, what reaches past the clip too.
+        // The layer's memory is that of its whole area, what reaches past the clip too, and a shadow works in a buffer of its
+        // own around that.
         width = (int)Math.Min(area.Width, int.MaxValue);
         height = (int)Math.Min(area.Height, int.MaxValue);
-        _layerArea = Math.Max(pixels, area.Width * (double)area.Height);
+        double whole = area.Width * (double)area.Height, buffer = 0;
+        foreach (FilterStep step in steps)
+        {
+            if (step.Shadow is ShadowStep shadow)
+            {
+                buffer = Math.Max(buffer, shadow.BufferPixels(width, height));
+            }
+        }
+
+        // What a shadow layer and its buffer take past twice what the clip shows is work of its own.
+        double beyond = buffer > 0 ? Math.Max(0, whole + buffer - (2 * pixels)) : 0;
+        double work = (pixels * steps.Count) + beyond;
+        Count(double.IsFinite(work) ? (long)Math.Min(work / PixelsPerWork, int.MaxValue) : 0);
+
+        _layerArea = Math.Max(pixels, whole);
         Hold(canvas, _layerArea);
+
+        // The buffer lives only while the layer is filtered, when the layers inside it are gone again.
+        CheckHeld(canvas, _held + (long)Math.Min(buffer, long.MaxValue / 64));
+        if (shadows || _window is not null)
+        {
+            _window = area;
+        }
 
         // The bounds are in device pixels, so the layer starts under no transform.
         canvas.SetMatrix(Matrix3x2.Identity);
-        canvas.SaveLayer(new LayerOptions { Bounds = area, Filter = Filter });
+        canvas.SaveLayer(new LayerOptions { Bounds = area, Filter = steps.Count > 0 ? Filter : null });
         canvas.SetMatrix(matrix);
         return true;
     }
 
-    // How far the steps read past each pixel together, or null where one does not tell; with how many of them read past it at all.
-    private static OperationReach? TotalReach(List<FilterStep> steps, out int spread, out bool shadows)
+    // The device rectangle a layer with drop shadows needs: what the clip shows and, step by step back from it, what each step
+    // reads that has something in it. A shadow that can put nothing where it is needed is taken out of the chain; null where
+    // that leaves nothing to show, as of a shadow alone.
+    private static RectF? ShadowArea(List<FilterStep> steps, RectF content, RectF shown)
+    {
+        while (true)
+        {
+            // What has something in it before each step, and what must be read before each to make what follows needs.
+            RectF[] filled = new RectF[steps.Count + 1], needed = new RectF[steps.Count + 1];
+            filled[0] = content;
+            for (int i = 0; i < steps.Count; i++)
+            {
+                RectF from = filled[i];
+                if (steps[i].Shadow is ShadowStep shadow)
+                {
+                    RectF cast = from.IsEmpty ? from : Moved(from, shadow.Offset).Inflate(shadow.Soft, shadow.Soft);
+                    filled[i + 1] = shadow.Only ? cast : from.Union(cast);
+                }
+                else
+                {
+                    OperationReach by = RasterOps.Reach(steps[i].Apply!)!.Value;
+                    filled[i + 1] = from.IsEmpty ? from : from.Inflate(by.X, by.Y);
+                }
+            }
+
+            needed[steps.Count] = shown;
+            RectF area = shown;
+            int idle = -1;
+            for (int i = steps.Count - 1; i >= 0; i--)
+            {
+                RectF to = needed[i + 1], margin;
+                if (steps[i].Shadow is ShadowStep shadow)
+                {
+                    RectF read = Moved(to, -shadow.Offset).Inflate(shadow.Soft, shadow.Soft);
+                    needed[i] = shadow.Only ? read : to.Union(read);
+                    margin = filled[i].IsEmpty ? filled[i] : filled[i].Inflate(shadow.Soft, shadow.Soft);
+                    // The last one, going back, that casts nothing where it is needed.
+                    if (filled[i].IsEmpty || !Moved(filled[i], shadow.Offset).Inflate(shadow.Soft, shadow.Soft).IntersectsWith(to))
+                    {
+                        idle = i;
+                    }
+                }
+                else
+                {
+                    OperationReach by = RasterOps.Reach(steps[i].Apply!)!.Value;
+                    needed[i] = to.Inflate(by.X, by.Y);
+                    margin = filled[i].IsEmpty ? filled[i] : filled[i].Inflate(by.X, by.Y);
+                }
+
+                RectF held = margin.IsEmpty ? margin : margin.Intersect(needed[i]);
+                if (!held.IsEmpty)
+                {
+                    area = area.Union(held);
+                }
+            }
+
+            if (idle < 0)
+            {
+                return area;
+            }
+
+            if (steps[idle].Shadow!.Value.Only)
+            {
+                return null;
+            }
+
+            steps.RemoveAt(idle);
+        }
+    }
+
+    private static RectF Moved(RectF rect, Vector2 by) => new(rect.X + by.X, rect.Y + by.Y, rect.Width, rect.Height);
+
+    // How far the steps read past each pixel together, or null where one does not tell.
+    private static OperationReach? TotalReach(List<FilterStep> steps, out bool shadows)
     {
         int x = 0, y = 0;
-        spread = 0;
         shadows = false;
         foreach (FilterStep step in steps)
         {
@@ -240,7 +338,6 @@ internal sealed partial class Renderer
 
             x = (int)Math.Min((long)x + reach.X, int.MaxValue / 4);
             y = (int)Math.Min((long)y + reach.Y, int.MaxValue / 4);
-            spread += reach.X > 0 || reach.Y > 0 ? 1 : 0;
         }
 
         return new OperationReach(x, y);
