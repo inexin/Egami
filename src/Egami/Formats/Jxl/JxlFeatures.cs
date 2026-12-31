@@ -330,6 +330,12 @@ internal static class JxlFeatures
 
     /// <summary>Gets whether the splines' estimated drawing area is within the level 10 limit (K.4).</summary>
     internal static bool SplineAreaFits(JxlSplines splines, float correlationX, float correlationB, long pixels)
+        => EstimatedSplineArea(splines, correlationX, correlationB, SplineAreaLimit(pixels)) <= SplineAreaLimit(pixels);
+
+    private static ulong SplineAreaLimit(long pixels) => Math.Min(1UL << 42, (1024UL * (ulong)pixels) + (1UL << 32));
+
+    // The level 10 estimate of the area the splines draw, given up once it passes 'limit'.
+    private static UInt128 EstimatedSplineArea(JxlSplines splines, float correlationX, float correlationB, ulong limit)
     {
         ulong corrX = (ulong)MathF.Ceiling(MathF.Abs(correlationX));
         ulong corrB = (ulong)MathF.Ceiling(MathF.Abs(correlationB));
@@ -358,13 +364,13 @@ internal static class JxlFeatures
             }
 
             total += width * (UInt128)(ulong)s.Manhattan;
-            if (total > Math.Min(1UL << 42, (1024UL * (ulong)pixels) + (1UL << 32)))
+            if (total > limit)
             {
-                return false;
+                break;
             }
         }
 
-        return true;
+        return total;
     }
 
     private static ulong DivCeil(uint dividend, int quantAdjust)
@@ -383,9 +389,12 @@ internal static class JxlFeatures
         // Each pixel gets its additions in the same order, so the output is the same at every thread count.
         List<SplineSample> drawn = [];
         // The pixels the samples cover, counted before any is drawn: a sample's reach grows with its color, which the level 10
-        // estimate takes the logarithm of.
+        // estimate takes the logarithm of. At ordinary colors a sample covers up to about seven times what the estimate counts
+        // for it, so eight times the estimate is allowed where that is more than the frame's own allowance.
         long area = 0;
-        long limit = Math.Min(1L << 42, (256L * frame.Width * frame.Height) + (1L << 28));
+        long pixels = (long)frame.Width * frame.Height;
+        ulong estimated = (ulong)UInt128.Min(EstimatedSplineArea(splines, correlationX, correlationB, SplineAreaLimit(pixels)), SplineAreaLimit(pixels));
+        long limit = Math.Max(Math.Min(1L << 42, (256L * pixels) + (1L << 28)), 8 * (long)estimated);
         foreach (JxlQuantSpline q in splines.Splines)
         {
             float[][] xyb = [new float[32], new float[32], new float[32]];
@@ -409,6 +418,7 @@ internal static class JxlFeatures
             float arclength = samples.Count - 2 + samples[^1].Length;
             for (int i = 0; i < samples.Count; i++)
             {
+                parallel.CancellationToken.ThrowIfCancellationRequested();
                 (float px, float py, float length) = samples[i];
                 // A spline of one control point has no length: its samples are at its end.
                 float t = arclength > 0 ? 31 * MathF.Min(1, i / arclength) : 31;
@@ -443,6 +453,8 @@ internal static class JxlFeatures
         {
             foreach (SplineSample d in drawn)
             {
+                // A band may hold the whole frame, on one thread.
+                parallel.CancellationToken.ThrowIfCancellationRequested();
                 float invSigma = 1 / d.Sigma;
                 for (int y = Math.Max(top, d.Y0); y < Math.Min(bottom, d.Y1); y++)
                 {

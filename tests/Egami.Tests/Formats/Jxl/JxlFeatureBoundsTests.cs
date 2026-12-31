@@ -78,6 +78,22 @@ public class JxlFeatureBoundsTests
         Assert.Contains("far more pixels", e.Message);
     }
 
+    [Fact]
+    public void WideSoftSplinesWithinTheAreaLimitAreDrawn()
+    {
+        const int Size = 1024;
+        int[] sigma = new int[32], luma = new int[32];
+        sigma[0] = 60;
+        luma[0] = 10;
+        JxlSplines splines = new([.. Enumerable.Range(0, 30).Select(i => new JxlQuantSpline([(12, 80 + (i * 29)), (1012, 80 + (i * 29))], 1000, [new int[32], luma, new int[32]], sigma))], 0);
+        Assert.True(JxlFeatures.SplineAreaFits(splines, 0, 1, Size * Size));
+        float[][] planes = [new float[Size * Size], new float[Size * Size], new float[Size * Size]];
+
+        JxlFeatures.RenderSplines(new JxlPlanes(Size, Size, planes), splines, 0, 1, new JxlParallel(4, TestContext.Current.CancellationToken));
+
+        Assert.NotEqual(0, planes[1][(80 * Size) + 500]);
+    }
+
     [Theory]
     [InlineData(1L << 25, 0L)]
     [InlineData(0L, 1L << 23)]
