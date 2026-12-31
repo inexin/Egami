@@ -65,6 +65,7 @@ public sealed partial class RasterOps
         if (t_changing is { } changing && operation is IReadsRaster reader && ReferenceEquals(reader.Reads, changing))
         {
             t_readsChanging = true;
+            reader.ReadsChanging();
         }
 
         return this;

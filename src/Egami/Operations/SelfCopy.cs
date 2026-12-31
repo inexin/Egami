@@ -10,6 +10,11 @@ internal interface IReadsRaster
 {
     /// <summary>Gets the raster the step reads, or <see langword="null"/> when it reads none.</summary>
     Raster? Reads { get; }
+
+    /// <summary>Says, as the step is added to a chain, that the raster it reads is the one the chain changes.</summary>
+    void ReadsChanging()
+    {
+    }
 }
 
 /// <summary>

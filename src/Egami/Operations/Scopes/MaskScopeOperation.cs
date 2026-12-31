@@ -23,6 +23,9 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
     private SelfCopy _self;
     private MaskCoverage? _ofCopy;
 
+    // The mask is the raster the chain changes: earlier steps may change it where it lies, with no copy taken.
+    private bool _ofChanging;
+
     internal MaskScopeOperation(Mask mask, IReadOnlyList<IRasterOperation> steps, MaskCoverage? coverage = null)
     {
         _mask = mask;
@@ -31,6 +34,8 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
     }
 
     public Raster? Reads => _mask.Source;
+
+    public void ReadsChanging() => _ofChanging = true;
 
     public void ReleaseBuffers()
     {
@@ -49,7 +54,7 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
 
     public IRasterOperation Bind(Func<Colors.LinearCurve?> curve)
     {
-        MaskScopeOperation bound = new(_mask, ScopeRunner.Bind(_steps, curve), new MaskCoverage(_mask));
+        MaskScopeOperation bound = new(_mask, ScopeRunner.Bind(_steps, curve), new MaskCoverage(_mask)) { _ofChanging = _ofChanging };
         return Tone.MeasuredScopeOperation.Holds(bound._steps) ? new Tone.MeasuredScopeOperation(bound) : bound;
     }
 
@@ -58,7 +63,7 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
     {
         MaskCoverage coverage = _coverage ?? new MaskCoverage(_mask);
         Tone.MeasureScope inner = outer.WithMask(coverage);
-        return new MaskScopeOperation(_mask, Tone.MeasuredScopeOperation.ResolveSteps(_steps, frames, inner.Area, inner, context, cancellationToken), coverage);
+        return new MaskScopeOperation(_mask, Tone.MeasuredScopeOperation.ResolveSteps(_steps, frames, inner.Area, inner, context, cancellationToken), coverage) { _ofChanging = _ofChanging };
     }
 
     public void Validate(Size size)
@@ -90,7 +95,7 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
         try
         {
             MaskCoverage reading = coverage;
-            if (!ReferenceEquals(read, coverage.Source))
+            if (_ofChanging || !ReferenceEquals(read, coverage.Source))
             {
                 reading = ReferenceEquals(_ofCopy?.Source, read) ? _ofCopy! : _ofCopy = coverage.Scanned(read);
             }

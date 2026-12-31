@@ -243,6 +243,21 @@ public class DrawImageTests
     }
 
     [Fact]
+    public void AScopeMaskedByTheRasterBeingChangedFindsItsPixelsWhereTheyLie()
+    {
+        // Black with a white corner: the inversion, made where the pixels lie, turns the mask's coverage inside out.
+        using Raster<Gray8> raster = Raster.Create(100, 100, new Gray8(0));
+        for (int y = 0; y < 10; y++)
+        {
+            raster.Row(y)[..10].Fill(new Gray8(255));
+        }
+
+        raster.Apply(o => o.Invert().Resize(50, 50).Trim().Within(new Mask(raster), inner => inner.Invert()), Ct);
+
+        Assert.Equal(0, raster.GetPixel(raster.Width - 1, raster.Height - 1).L);
+    }
+
+    [Fact]
     public void ARasterDrawnOntoItselfAfterAMeasuredStepIsDrawnAsItWas()
     {
         using Raster<Rgba8> raster = Dotted();
