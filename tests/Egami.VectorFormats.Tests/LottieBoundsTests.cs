@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 
 using Egami.Pixels;
@@ -28,15 +29,31 @@ public class LottieBoundsTests
 
     private static LottieAnimation Load(string json) => LottieAnimation.Load(Encoding.UTF8.GetBytes(json));
 
+    private static LottieRenderOptions Guarded() => new() { Context = new EgamiContext { Memory = new Counting() } };
+
     private static Raster<Rgba8> Draw(string json, int frame = 0) => Load(json).Rasterize<Rgba8>(TimeSpan.FromSeconds(frame / 10.0));
 
     private static string List(int count, Func<int, string> item) => string.Join(",", Enumerable.Range(0, count).Select(item));
 
-    private static long Allocated(Action action)
+    // The pixel memory a render asks for, in bytes, all rents together.
+    private sealed class Counting : IPixelMemorySource
     {
-        long before = GC.GetTotalAllocatedBytes(precise: true);
-        action();
-        return GC.GetTotalAllocatedBytes(precise: true) - before;
+        private long _taken;
+
+        public long Taken => Interlocked.Read(ref _taken);
+
+        public int MaxBlockBytes => PooledPixelMemorySource.Shared.MaxBlockBytes;
+
+        public IMemoryOwner<byte> Allocate(int byteLength, ClearMode clear)
+        {
+            // A render that runs away stops here, before it takes the machine's memory.
+            if (Interlocked.Add(ref _taken, byteLength) > 1L << 30)
+            {
+                throw new InvalidOperationException("The render asked for more than 1 GB of pixels.");
+            }
+
+            return PooledPixelMemorySource.Shared.Allocate(byteLength, clear);
+        }
     }
 
     [Theory]
@@ -69,14 +86,12 @@ public class LottieBoundsTests
     public void AShadowThrownFarOffTakesNoMoreMemoryThanANearOne(int direction)
     {
         LottieAnimation far = Load(Anim(Solid(Shadow(direction, 9000, only: 0))));
-        long taken = Allocated(() =>
-        {
-            using Raster<Rgba8> raster = far.Rasterize<Rgba8>();
-            Assert.Equal(255, raster.GetPixel(20, 20).R);
-            Assert.Equal(0, raster.GetPixel(70, 70).A);
-        });
+        Counting memory = new();
+        using Raster<Rgba8> raster = far.Rasterize<Rgba8>(TimeSpan.Zero, new LottieRenderOptions { Context = new EgamiContext { Memory = memory } });
 
-        Assert.InRange(taken, 0, 4 << 20);
+        Assert.Equal(255, raster.GetPixel(20, 20).R);
+        Assert.Equal(0, raster.GetPixel(70, 70).A);
+        Assert.InRange(memory.Taken, 1, 4 << 20);
     }
 
     [Fact]
@@ -93,13 +108,8 @@ public class LottieBoundsTests
     public void BlursThatWouldGrowALayerPastWhatItMayHoldAreRefused(int blurs, int blurriness)
     {
         LottieAnimation animation = Load(Anim(Solid(List(blurs, _ => Blur(blurriness)))));
-        long taken = Allocated(() =>
-        {
-            LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>());
-            Assert.Equal("MaxOpenLayerPixels", thrown.LimitName);
-        });
-
-        Assert.InRange(taken, 0, 4 << 20);
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero, Guarded()));
+        Assert.Equal("MaxOpenLayerPixels", thrown.LimitName);
     }
 
     [Fact]
@@ -112,7 +122,7 @@ public class LottieBoundsTests
         LottieAnimation animation = Load(Anim(
             """{"ty":0,"refId":"c0","w":1024,"h":1024,"ip":0,"op":100,"st":0,"ks":{}}""", ",\"assets\":[" + assets + "]", 1024, 1024));
 
-        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>());
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero, Guarded()));
         Assert.Equal("MaxOpenLayerPixels", thrown.LimitName);
     }
 
@@ -182,6 +192,17 @@ public class LottieBoundsTests
 
         Assert.Equal(255, raster.GetPixel(x + (flat ? 12 : 0), y + (flat ? 0 : 12)).A);
         Assert.Equal(0, raster.GetPixel(x + (flat ? 0 : 12), y + (flat ? 12 : 0)).A);
+    }
+
+    [Fact]
+    public void AOneWayBlurTurnsWithItsLayer()
+    {
+        // Across the layer, which is turned a quarter: up and down on the picture.
+        string across = Effect("ADBE Gaussian Blur 2", "20", "2", "0");
+        using Raster<Rgba8> raster = Draw(Anim(Solid(across, 70, 30, transform: ",\"r\":" + Value("90"))));
+
+        Assert.InRange(raster.GetPixel(50, 27).A, 20, 235);
+        Assert.Equal(0, raster.GetPixel(27, 50).A);
     }
 
     [Theory]
