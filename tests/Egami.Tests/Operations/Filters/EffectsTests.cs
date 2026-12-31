@@ -54,21 +54,43 @@ public class EffectsTests
         FilterAssert.Same(expected, effect);
     }
 
+    [Theory]
+    [InlineData(10, 0)]
+    [InlineData(0, 10)]
+    [InlineData(-10, -7)]
+    public void InnerShadowAtAnImagesEdgeIsAsWithAMarginAroundTheShape(int dx, int dy)
+    {
+        Rgba8 white = new(255, 255, 255, 255);
+        using Raster<Rgba8> touching = Raster.Create(96, 80, white);
+        using Raster<Rgba8> framed = touching.Derive(o => o.Pad(96 + 128, 80 + 128, default), Ct);
+
+        touching.Apply(o => o.InnerShadow(dx, dy, 4, Rgba8.Black), Ct);
+        framed.Apply(o => o.InnerShadow(dx, dy, 4, Rgba8.Black).Crop(new Rect(64, 64, 96, 80)), Ct);
+
+        for (int y = 0; y < 80; y++)
+        {
+            for (int x = 0; x < 96; x++)
+            {
+                Assert.InRange(Math.Abs(touching.GetPixel(x, y).R - framed.GetPixel(x, y).R), 0, 4);
+            }
+        }
+    }
+
     [Fact]
     public void InnerShadowIsTheLayerChainOverTheImage()
     {
         using Raster<Rgba8> source = FilterAssert.Load("shapes");
         using Raster<Rgba8> effect = source.Derive(o => o.InnerShadow(3.4f, -2, 2.5f, new Rgba8(10, 0, 60, 160)), Ct);
 
-        // By hand: the color with 1 − the image's alpha, moved with the strips it uncovers opaque, blurred fast with the color all
-        // around it, faded, drawn source-atop.
+        // By hand: the color with 1 − the image's alpha, with the color all around it, moved with the strips it uncovers opaque,
+        // blurred fast, faded, drawn source-atop.
         Rgba8 opaque = new(10, 0, 60, 255);
         using Raster<Rgba8> layer = source.Derive(
             o => o.ColorMatrix(new ColorMatrix([0, 0, 0, 0, 10 / 255f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60 / 255f, 0, 0, 0, -1, 1]))
+                .Pad(source.Width + 16, source.Height + 16, opaque)
                 .Offset(3, -2, EdgeMode.Transparent, opaque)
-                .Pad(source.Width + 2, source.Height + 2, opaque)
                 .Blur(2.5f, ColorSpace.Encoded, BlurMethod.Fast)
-                .Crop(new Rect(1, 1, source.Width, source.Height))
+                .Crop(new Rect(8, 8, source.Width, source.Height))
                 .Opacity(160 / 255f),
             Ct);
         using Raster<Rgba8> expected = source.Derive(o => o.DrawImage(layer, new Point(0, 0), BlendMode.SourceAtop), Ct);

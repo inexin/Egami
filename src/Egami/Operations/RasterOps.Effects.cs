@@ -107,10 +107,11 @@ public sealed partial class RasterOps
     /// Adds a shadow inside the image's alpha shape, as an editor's inner shadow layer style: everything outside the shape, moved
     /// by (<paramref name="dx"/>, <paramref name="dy"/>) rounded to whole pixels, blurred with <see cref="BlurMethod.Fast"/> and
     /// filled with <paramref name="color"/>, drawn on the image inside the shape only. Past the image's edges counts as outside, so
-    /// a shape that touches an edge is shadowed from there too. It is exactly the chain written by hand: a layer made with a
+    /// a shape that touches an edge is shadowed from there too. It is the chain written by hand: a layer made with a
     /// <see cref="ColorMatrix(Operations.ColorMatrix)"/> (the color, and 1 − alpha), <see cref="Offset"/> with the uncovered strips
     /// filled with the opaque color, <see cref="Blur(float, ColorSpace, BlurMethod)"/> and <see cref="Opacity"/> for the color's
-    /// alpha, then drawn over the image with <see cref="BlendMode.SourceAtop"/>.
+    /// alpha, then drawn over the image with <see cref="BlendMode.SourceAtop"/>; what the offset moves past an edge still takes
+    /// part in the blur.
     /// </summary>
     /// <param name="dx">How far the shadow moves right, in pixels (negative moves it left), at most 10000 either way.</param>
     /// <param name="dy">How far the shadow moves down, in pixels, at most 10000 either way.</param>
@@ -142,15 +143,23 @@ public sealed partial class RasterOps
         RasterOps layer = new();
         float r = color.R / 255f, g = color.G / 255f, b = color.B / 255f;
         layer.ColorMatrix(new ColorMatrix([0, 0, 0, 0, r, 0, 0, 0, 0, g, 0, 0, 0, 0, b, 0, 0, 0, -1, 1]));
-        layer.Offset((int)MathF.Round(dx), (int)MathF.Round(dy), EdgeMode.Transparent, new Rgba8(color.R, color.G, color.B, 255));
+        int across = (int)MathF.Round(dx), down = (int)MathF.Round(dy);
+        Rgba8 opaque = new(color.R, color.G, color.B, 255);
         RasterOps blur = new();
         blur.Blur(sigma, ColorSpace.Encoded, BlurMethod.Fast);
-        foreach (IRasterOperation step in blur.Steps)
+        if (blur.Steps is [FastBlurOperation fast])
         {
-            // Past the edges is the shadow's color too, not a repeat of the edge pixels.
-            layer.Add(step is FastBlurOperation fast
-                ? new OutsideColorOperation(fast, new Rgba8(color.R, color.G, color.B, 255), ByteBlur.ReducedFactor(sigma, linear: false))
-                : step);
+            // Past the edges is the shadow's color too, not a repeat of the edge pixels; and the move is made with the blur,
+            // which then still reads what moved past an edge.
+            layer.Add(new OutsideColorOperation(fast, opaque, ByteBlur.ReducedFactor(sigma, linear: false), across, down));
+        }
+        else
+        {
+            layer.Offset(across, down, EdgeMode.Transparent, opaque);
+            foreach (IRasterOperation step in blur.Steps)
+            {
+                layer.Add(step);
+            }
         }
 
         if (color.A < 255)
