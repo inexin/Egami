@@ -66,6 +66,9 @@ internal sealed partial class Vp8VideoDecoder
         RetireFinished();
         shown = false;
         concealed = false;
+
+        // As Decode: nothing is shown until this frame says so. A new frame size drops the buffer the last one showed.
+        Shown = null;
         Vp8FrameHeader header;
         try
         {

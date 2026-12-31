@@ -149,6 +149,44 @@ public class Vp8StreamDecoderTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void ADamagedKeyFrameOfANewSizeHandsOutNoFreedPicture(bool frameThreads)
+    {
+        byte[] small = KeyFrame(64, 64);
+        byte[] large = KeyFrame(128, 128, partitions: 4);
+        int first = (large[0] | (large[1] << 8) | (large[2] << 16)) >> 5;
+        using Vp8StreamDecoder decoder = new(EgamiContext.Default with { MaxParallelism = frameThreads ? 4 : 1 }, new Vp8DecoderOptions { FrameThreads = frameThreads }) { ConcealErrors = true };
+
+        // Cut at several places past the header, among the sizes of the token partitions and in the partitions themselves.
+        foreach (int extra in (int[])[3, 9, 20])
+        {
+            decoder.Reset();
+            decoder.Send(small);
+            decoder.Flush();
+            using (YuvRaster<byte> taken = YuvRaster.Create(64, 64, ChromaFormat.Yuv420, YuvColor.Bt601Limited))
+            {
+                Assert.True(decoder.TryReceiveFrame(taken, out _));
+            }
+
+            try
+            {
+                decoder.Send(large.AsSpan(0, 10 + first + extra));
+            }
+            catch (CorruptDataException)
+            {
+            }
+
+            decoder.Flush();
+            while (decoder.NextFrame is { } next)
+            {
+                using YuvRaster<byte> picture = YuvRaster.Create(next.Width, next.Height, ChromaFormat.Yuv420, YuvColor.Bt601Limited);
+                Assert.True(decoder.TryReceiveFrame(picture, out _));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void ConcealsAnInterFrameThatCopiesFromNoKnownBuffer(bool frameThreads)
     {
         List<byte[]> packets = Packets("v0-pan");
@@ -205,7 +243,7 @@ public class Vp8StreamDecoderTests
         throw new InvalidOperationException("No change to the header makes the frame copy from buffer 3.");
     }
 
-    private static byte[] KeyFrame(int width, int height)
+    private static byte[] KeyFrame(int width, int height, int partitions = 1)
     {
         using YuvRaster<byte> picture = YuvRaster<byte>.Create(width, height, ChromaFormat.Yuv420, YuvColor.Bt601Limited);
         Random random = new(width);
@@ -218,7 +256,7 @@ public class Vp8StreamDecoderTests
         }
 
         using Vp8StreamEncoder encoder = new(width, height);
-        return encoder.Encode(picture, new Vp8FramePlan { KeyFrame = true, Quantizer = 20 }).Data.ToArray();
+        return encoder.Encode(picture, new Vp8FramePlan { KeyFrame = true, Quantizer = 20, Partitions = partitions }).Data.ToArray();
     }
 
     [Fact]
