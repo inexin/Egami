@@ -64,7 +64,8 @@ written, such as `@2x.png`, has a wildcard or names an output (the value of `-o`
 ## Formats and writer settings
 
 The output format comes from the extension or `--format`. The common settings have flags: `--quality`, `--lossless`, `--effort`,
-`--bit-depth` and `--strip`, which leaves out EXIF, XMP, IPTC, text, resolution, map position and other TIFF tags but keeps
+`--bit-depth` and `--strip`, which leaves out EXIF, XMP, IPTC, text, resolution, map position, other TIFF tags and whatever
+else Egami would write back as it read it (such as other PNG and WebP chunks, GIF extensions and the TGA image ID) but keeps
 the color profile, so colors stay right (ImageMagick's `-strip` drops the profile too). A flag the format does not have is skipped with a warning. Every other writer
 setting is `--set fmt.key=value`, where the keys are the format's `WriterOptions` properties in kebab case:
 

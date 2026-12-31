@@ -1,7 +1,13 @@
 using Egami.Cli.Host;
 using Egami.Cli.Steps;
 using Egami.Formats;
+using Egami.Formats.Extended.Raw;
+using Egami.Formats.Gif;
+using Egami.Formats.Png;
+using Egami.Formats.Radiance;
+using Egami.Formats.Tga;
 using Egami.Formats.Tiff;
+using Egami.Formats.Webp;
 using Egami.Metadata;
 using Egami.Operations;
 
@@ -33,7 +39,7 @@ internal static class Runner
             work.RemoveAt(0);
         }
 
-        KeepColorProfileWhenStripping(work, plan);
+        KeepColorProfileWhenStripping(work, plan, targets);
 
         ReaderOptions read = session.Reading(new ReaderOptions
         {
@@ -62,18 +68,21 @@ internal static class Runner
     /// <summary>
     /// --strip leaves out metadata but keeps the color profile (review R4), where the writer's own StripMetadata would drop the
     /// profile too. A save that strips gets an edit before it that removes the other blocks, unless the image is converted to
-    /// sRGB while reading, which needs no profile; then the writer strips, and the plan can still stream.
+    /// sRGB while reading, which needs no profile; then the writer strips, and the plan can still stream. A DNG holds no profile,
+    /// so its writer strips too.
     /// </summary>
-    private static void KeepColorProfileWhenStripping(List<PipelineItem> work, Plan plan)
+    private static void KeepColorProfileWhenStripping(List<PipelineItem> work, Plan plan, List<(SaveSpec Save, string Path, FormatInfo Format)> targets)
     {
         if (ReferenceEquals(plan.Read.ConvertTo, Colors.ColorProfile.Srgb))
         {
             return;
         }
 
+        int saveIndex = -1;
         for (int i = 0; i < work.Count; i++)
         {
-            if (work[i] is SaveItem { Save: var save } && ValueParsers.IsOn(save.Common, "strip-metadata"))
+            if (work[i] is SaveItem { Save: var save } && ++saveIndex >= 0 && targets[saveIndex].Format != RawFormat.Info
+                && ValueParsers.IsOn(save.Common, "strip-metadata"))
             {
                 Dictionary<string, string> common = new(save.Common, StringComparer.Ordinal);
                 common.Remove("strip-metadata");
@@ -100,9 +109,28 @@ internal static class Runner
     internal static void StripAllButProfile(RasterMetadata metadata)
     {
         metadata.GeoReference = null;
-        if (metadata.FormatDetails is TiffDetails tiff)
+
+        // What a format's details keep to be written back as it was.
+        switch (metadata.FormatDetails)
         {
-            tiff.OtherTags.Clear();
+            case TiffDetails tiff:
+                tiff.OtherTags.Clear();
+                break;
+            case PngDetails png:
+                png.OtherChunks.Clear();
+                break;
+            case WebpDetails webp:
+                webp.OtherChunks.Clear();
+                break;
+            case GifDetails gif:
+                gif.OtherExtensions.Clear();
+                break;
+            case TgaDetails tga:
+                tga.ImageId = default;
+                break;
+            case RadianceDetails radiance:
+                radiance.Software = null;
+                break;
         }
 
         metadata.Exif = null;
@@ -125,12 +153,34 @@ internal static class Runner
 
         metadata.Resolution = whole.Resolution;
         metadata.GeoReference = whole.GeoReference;
-        if (metadata.FormatDetails is TiffDetails tiff && whole.FormatDetails is TiffDetails kept)
+        switch (metadata.FormatDetails, whole.FormatDetails)
         {
-            foreach (TiffTag tag in kept.OtherTags)
-            {
-                tiff.OtherTags.Add(tag);
-            }
+            case (TiffDetails tiff, TiffDetails kept):
+                AddTo(tiff.OtherTags, kept.OtherTags);
+                break;
+            case (PngDetails png, PngDetails kept):
+                AddTo(png.OtherChunks, kept.OtherChunks);
+                break;
+            case (WebpDetails webp, WebpDetails kept):
+                AddTo(webp.OtherChunks, kept.OtherChunks);
+                break;
+            case (GifDetails gif, GifDetails kept):
+                AddTo(gif.OtherExtensions, kept.OtherExtensions);
+                break;
+            case (TgaDetails tga, TgaDetails kept):
+                tga.ImageId = kept.ImageId;
+                break;
+            case (RadianceDetails radiance, RadianceDetails kept):
+                radiance.Software = kept.Software;
+                break;
+        }
+    }
+
+    private static void AddTo<T>(IList<T> target, IList<T> items)
+    {
+        foreach (T item in items)
+        {
+            target.Add(item);
         }
     }
 
