@@ -137,15 +137,18 @@ public class ColorTextTests
         }
     }
 
-    [Fact]
-    public void ASavedSharpShadowAddsUpTheAlphaOfPartsThatAreAdded()
+    [Theory]
+    [InlineData(0x2000)]
+    [InlineData(0x4000)]
+    public void ASavedSharpShadowOfPartsThatAreAddedIsItsShapeInItsColor(int alpha)
     {
-        // PaintComposite of two half-clear fills in mode Plus: together they cover the glyph fully.
-        byte[] half = [2, 0, 0, 0x20, 0];
-        Typeface face = SyntheticFont.Build(1000, [SyntheticFont.Box(100, 0, 900, 800)], transforms: 0, fill: [32, 0, 0, 8, 12, 0, 0, 13, .. half, .. half]);
+        // PaintComposite of two fills in mode Plus: half-clear ones together cover the glyph fully, and opaque ones add up
+        // past full color.
+        byte[] fill = [2, 0, 0, (byte)(alpha >> 8), 0];
+        Typeface face = SyntheticFont.Build(1000, [SyntheticFont.Box(100, 0, 900, 800)], transforms: 0, fill: [32, 0, 0, 8, 12, 0, 0, 13, .. fill, .. fill]);
         FontCollection fonts = new();
         fonts.Add(face);
-        TextStyle style = new() { FontFamilies = [fonts.Families[0]], Size = 40, Shadows = [new TextShadow(new Vector2(60, 0), 0, new Rgba8(0, 0, 255, 255))] };
+        TextStyle style = new() { FontFamilies = [fonts.Families[0]], Size = 40, Shadows = [new TextShadow(new Vector2(60, 0), 0, new Rgba8(128, 0, 0, 255))] };
         byte[] file = Saved(Paragraph.Create("C", new ParagraphStyle { DefaultStyle = style }).Layout(100));
 
         using var stream = new MemoryStream(file);
@@ -155,7 +158,8 @@ public class ColorTextTests
             canvas.DrawPicture(Picture.Load(stream));
         }
 
-        Assert.Contains(Pixels(played), p => p == new Rgba8(0, 0, 255, 255));
+        Assert.Contains(Pixels(played), p => p == new Rgba8(128, 0, 0, 255));
+        Assert.All(Enumerable.Range(0, 80).SelectMany(y => played.Row(y)[60..].ToArray()), p => Assert.True(p.R >= 127 && (p.R == 128 || p.G > 0), $"{p}"));
     }
 
     [Theory]

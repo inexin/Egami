@@ -28,6 +28,11 @@ internal static class ColorGlyphDrawing
         // Room for a glyph that overhangs its em, and for the blur around it.
         float size = font.Size, reach = 3 * sigma;
         RectF area = RectF.FromEdges(origin.X - (0.5f * size) - reach, origin.Y - (1.5f * size) - reach, origin.X + (2 * size) + reach, origin.Y + (0.75f * size) + reach);
+        if (area.IsEmpty)
+        {
+            return;
+        }
+
         float scale = MathF.Min(2, 1024 / MathF.Max(area.Width, area.Height));
         // Not disposed: the recorded call holds it.
         Raster<PremulBgra8> image = Raster.Create<PremulBgra8>((int)MathF.Ceiling(area.Width * scale), (int)MathF.Ceiling(area.Height * scale));
@@ -68,6 +73,13 @@ internal static class ColorGlyphDrawing
         // layer; another need not keep what that takes apart, so it shows the color through the shape as a mask.
         bool flat = silhouette && sigma == 0 && canvas is PictureRecorder { ExpandText: true };
         silhouette &= !flat;
+        // Except where parts are added: Plus adds the color too, so that shape is recolored once it is finished, as an image.
+        if (flat && glyph is PaintColorGlyph added && Adds(added.Paint))
+        {
+            DrawAsImage(canvas, font, face, glyph, origin, paint, sigma, glyphTransform);
+            return;
+        }
+
         if (silhouette && sigma == 0 && !canvas.DrawsAtOnce)
         {
             DrawThroughShape(canvas, font, face, glyph, origin, new SolidPaint(foreground), alpha, paint.BlendMode, glyphTransform);
@@ -143,6 +155,17 @@ internal static class ColorGlyphDrawing
             decoded?.Dispose();
         }
     }
+
+    // Whether a paint graph composites with Plus anywhere.
+    private static bool Adds(ColorPaint paint) => paint switch
+    {
+        ColorCompositePaint composite => composite.Mode == BlendMode.Plus || Adds(composite.Source) || Adds(composite.Backdrop),
+        ColorLayersPaint layers => layers.Layers.Any(Adds),
+        ColorGlyphPaint glyph => Adds(glyph.Paint),
+        ColorGlyphReferencePaint reference => Adds(reference.Paint),
+        ColorTransformPaint transform => Adds(transform.Paint),
+        _ => false,
+    };
 
     // Gives every pixel of a decoded glyph the color, and leaves its alpha.
     private static void Fill(Raster<Rgba8> image, RgbaF32 color)
@@ -499,12 +522,12 @@ internal static class ColorGlyphDrawing
             canvas.RestoreToCount(count);
         }
 
-        // With one color everywhere only the alpha a mode gives matters; the modes that mix colors would change the color. Plus
-        // stays, for its alpha is its own.
+        // With one color everywhere only the alpha a mode gives matters; the modes that mix colors would change the color. A
+        // graph with Plus does not come here.
         private static BlendMode Coverage(BlendMode mode) => mode switch
         {
             BlendMode.Modulate => BlendMode.DestinationIn,
-            > BlendMode.Plus => BlendMode.SourceOver,
+            >= BlendMode.Plus => BlendMode.SourceOver,
             _ => mode,
         };
     }

@@ -62,7 +62,7 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         MaskCoverage coverage = _coverage ?? new MaskCoverage(_mask);
-        // What is measured in the scope covers the same box as what is applied: the mask's as it is now.
+        // The mask of the raster being changed is measured by its box as that raster is now, not as when the chain was planned.
         if (_ofChanging)
         {
             coverage = coverage.Scanned(coverage.Source);
