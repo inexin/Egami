@@ -417,7 +417,10 @@ canvas.FillRect(new RectF(10, 10, 80, 40), new SolidPaint(logo) { Overprint = Ov
 <p><code>SaveLayer</code> sends later drawing into a layer that the matching <code>Restore</code> merges with an opacity, a blend mode, a filter (any chain
 of Egami's operations that keeps the size) and a soft mask: what PDF calls a transparency group. Two overlapping shapes in a
 half-opacity layer fade as one. The layer covers only its bounds inside the clip, grown by the filter's reach (<code>RasterOps.Reach</code>,
-an <code>OperationReach</code>), so a blur near the clip's edge still sees what was drawn just outside it. <code>Backdrop</code> runs a chain on what
+an <code>OperationReach</code>), so a blur near the clip's edge still sees what was drawn just outside it. A drop shadow that keeps the
+size (<code>Expand = false</code>) is also cast by what lies outside the picture or the clip, and <code>QuickReject</code> rejects less inside such a
+layer. The layer for that holds at most four times the canvas's pixels (at least 4 megapixels) within the memory limits; a
+shadow cast from farther away is left out, as it is where the chain also holds a dither or a step of unknown reach. <code>Backdrop</code> runs a chain on what
 lies behind the layer first, for frosted glass, and <code>Isolated = false</code> starts the layer from the backdrop.</p>
 <pre><code class="lang-csharp">using (RasterCanvas&lt;Rgba8&gt; canvas = raster.CreateCanvas())
 {

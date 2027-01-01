@@ -5196,14 +5196,15 @@ photo.Save("poster.png");</code></pre>
 
   <h3 id="Egami_Operations_RasterOps_Reach_System_Action_Egami_Operations_RasterOps__" data-uid="Egami.Operations.RasterOps.Reach(System.Action{Egami.Operations.RasterOps})">
   Reach(Action&lt;RasterOps&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.Reach.cs/#L24"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.Reach.cs/#L25"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns how far a chain reads past each output pixel: the sum of its steps' reaches. Pixel-by-pixel steps (color matrices,
 arithmetic, color filters, blending a color, keying) reach nothing; blurs, convolutions, morphology, glows and drop shadows
-reach as far as their kernels and offsets (a large <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Blur_System_Single_Egami_Operations_ColorSpace_">Blur(float, ColorSpace)</a> run on a part comes out within two
+that keep the size (<a class="xref" href="Egami.Operations.DropShadowOptions.html#Egami_Operations_DropShadowOptions_Expand">Expand</a> set to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>) reach as far as their kernels and
+offsets, a shadow's offset rounded up, the same to either side (a large <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Blur_System_Single_Egami_Operations_ColorSpace_">Blur(float, ColorSpace)</a> run on a part comes out within two
 levels of the same part of the whole: its scaled-down blocks fall elsewhere; a small one on an opaque part of a partly transparent image within a level). A step whose reach is unbounded or unknown (a resize, a geometric transform, a
-histogram step, an error-diffusion dither, a wrapping offset, a custom <a class="xref" href="Egami.Operations.IRasterOperation.html">IRasterOperation</a>) makes the whole chain's reach unknown.</p>
+histogram step, an error-diffusion dither, a wrapping offset, a drop shadow that expands, a custom <a class="xref" href="Egami.Operations.IRasterOperation.html">IRasterOperation</a>) makes the whole chain's reach unknown.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -5221,7 +5222,7 @@ histogram step, an error-diffusion dither, a wrapping offset, a custom <a class=
   <h4 class="section">Returns</h4>
   <dl class="parameters">
     <dt><a class="xref" href="Egami.Operations.OperationReach.html">OperationReach</a>?</dt>
-    <dd><p>The reach, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when some step's reach is unknown.</p>
+    <dd><p>The reach, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when some step's reach is unknown or the sum does not fit an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>.</p>
 </dd>
   </dl>
 

@@ -178,7 +178,7 @@ clip. A layer is what PDF calls a transparency group.</p>
 
   <h3 id="Egami_Drawing_LayerOptions_Backdrop" data-uid="Egami.Drawing.LayerOptions.Backdrop">
   Backdrop
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Layers.cs/#L65"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Layers.cs/#L68"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a chain of Egami operations run on what lies behind the layer when it starts; the result is the layer's first content,
@@ -290,7 +290,7 @@ only its part inside the clip is allocated. <a href="https://learn.microsoft.com
 
   <h3 id="Egami_Drawing_LayerOptions_ColorSpace" data-uid="Egami.Drawing.LayerOptions.ColorSpace">
   ColorSpace
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Layers.cs/#L74"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Layers.cs/#L77"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the colour space the layer blends in on an <a class="xref" href="Egami.Drawing.InkCanvas.html">InkCanvas</a>, as a PDF transparency group's colour space: an RGB
@@ -331,14 +331,17 @@ it.</p>
 
   <h3 id="Egami_Drawing_LayerOptions_Filter" data-uid="Egami.Drawing.LayerOptions.Filter">
   Filter
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Layers.cs/#L57"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Layers.cs/#L60"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a chain of Egami operations run on the layer's pixels before it is merged: a blur, a drop shadow, a color matrix, any
 step that keeps the size. The layer is first grown by how far the chain reads past each pixel (<a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Reach_System_Action_Egami_Operations_RasterOps__">Reach(Action&lt;RasterOps&gt;)</a>),
 so a blur near the clip's edge still sees what was drawn just outside it. For a drop shadow, pass
-<a class="xref" href="Egami.Operations.DropShadowOptions.html#Egami_Operations_DropShadowOptions_Expand">Expand</a> = <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>. A vector backend draws a filtered layer through its raster
-fallback. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) runs nothing.</p>
+<a class="xref" href="Egami.Operations.DropShadowOptions.html#Egami_Operations_DropShadowOptions_Expand">Expand</a> = <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>: content outside the picture or the clip then casts its
+shadow into it, up to a layer of four times the canvas's pixels (at least 4 megapixels) within the memory limits; a shadow
+from farther away is left out, as it is where the chain also holds a dither or a step of unknown reach.
+<a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_QuickReject_Egami_Drawing_RectF_">QuickReject(RectF)</a> rejects less inside such a layer. A vector backend draws a filtered layer through its raster fallback.
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) runs nothing.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -367,7 +370,7 @@ fallback. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/
 
   <h3 id="Egami_Drawing_LayerOptions_Isolated" data-uid="Egami.Drawing.LayerOptions.Isolated">
   Isolated
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Layers.cs/#L90"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Layers.cs/#L93"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether the layer starts transparent (<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>, the default) or as a copy of what lies
@@ -401,7 +404,7 @@ backdrop as Skia's InitWithPrevious does.</p>
 
   <h3 id="Egami_Drawing_LayerOptions_Knockout" data-uid="Egami.Drawing.LayerOptions.Knockout">
   Knockout
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Layers.cs/#L98"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Layers.cs/#L101"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether the layer is a knockout group, as PDF's: each call drawn inside it composites with what the
@@ -436,7 +439,7 @@ shapes in a knockout group do not darken each other. Layers nested inside it mer
 
   <h3 id="Egami_Drawing_LayerOptions_Mask" data-uid="Egami.Drawing.LayerOptions.Mask">
   Mask
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Layers.cs/#L83"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Layers.cs/#L86"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a soft mask the layer is multiplied by before it is merged, as a PDF soft mask. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) for none.</p>
