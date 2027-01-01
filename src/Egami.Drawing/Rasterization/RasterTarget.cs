@@ -129,6 +129,9 @@ internal abstract class RasterTarget(Rect area) : IDisposable
     /// <summary>Gets the size of one pixel, which decides when a fill bands across cores.</summary>
     internal abstract int BytesPerPixel { get; }
 
+    /// <summary>Gets the size of one pixel of a layer made by <see cref="CreateLayer(Rect, EgamiContext)"/>.</summary>
+    internal virtual int LayerBytesPerPixel => BytesPerPixel;
+
     /// <summary>
     /// Returns whether <paramref name="plane"/> shares no memory with these pixels, so a shader may read it while the fill writes
     /// here. <see langword="false"/> when that is not known.
@@ -236,6 +239,8 @@ internal sealed class RasterTarget<TPixel> : RasterTarget
     internal override bool Disjoint<TOther>(PixelPlane<TOther> plane) => PlaneMemory.Disjoint(_plane, plane);
 
     private static bool EightBit => TPixel.Layout.ChannelType == PixelChannelType.Unorm8;
+
+    internal override int LayerBytesPerPixel => EightBit ? 4 : 16;
 
     /// <summary>Returns the run of <paramref name="length"/> pixels from device (<paramref name="x"/>, <paramref name="y"/>).</summary>
     internal Span<TPixel> Row(int y, int x, int length) => _plane.Row(y - Area.Y).Slice(x - Area.X, length);

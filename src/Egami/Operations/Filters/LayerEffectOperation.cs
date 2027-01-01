@@ -32,6 +32,9 @@ internal sealed class LayerEffectOperation(
 
     public (int X, int Y)? Reach => null;
 
+    /// <summary>Returns the effect with another chain for its layer.</summary>
+    internal LayerEffectOperation With(IReadOnlyList<IRasterOperation> steps) => new(steps, placement, mode, linear, curve);
+
     public Size OutputSize(Size input) => input;
 
     public IRasterOperation Bind(Func<Colors.LinearCurve?> curve)

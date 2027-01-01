@@ -78,9 +78,23 @@ public abstract partial class Canvas
 
         // The shape is measured a bevel's width (and a pixel) past the clip, so the clip's edge is not taken for the shape's.
         Path device = path.Transform(m);
-        RectF clip = DeviceClipBounds;
         float reach = width + 2;
-        RectF bounds = device.Bounds.Intersect(new RectF(clip.X - reach, clip.Y - reach, clip.Width + (2 * reach), clip.Height + (2 * reach)));
+
+        // The shape's raster, the paint's when there is one and BevelShading's five floats a pixel.
+        EgamiContext context = Context;
+        int perPixel = fill is null ? 36 : 52;
+        RectF bounds = Measured(CullBounds);
+
+        // Measured for a drop shadow only as far as a shadow layer may grow and the limits allow; else over the clip. Compared
+        // before rounding: nothing may be culled there, and a shape far larger than that has no int coordinates.
+        const float Far = 1 << 29;
+        if (ShadowCull is not null && !bounds.IsEmpty
+            && (bounds.X < -Far || bounds.Y < -Far || bounds.Right > Far || bounds.Bottom > Far
+                || (bounds.Width + 4.0) * (bounds.Height + 4.0) > Math.Min(GrownPixels, context.Limits.MaxTotalBytes / 2 / perPixel)))
+        {
+            bounds = Measured(DeviceClipBounds);
+        }
+
         if (bounds.IsEmpty)
         {
             return true;
@@ -89,9 +103,7 @@ public abstract partial class Canvas
         int x0 = (int)MathF.Floor(bounds.X) - 1, y0 = (int)MathF.Floor(bounds.Y) - 1;
         int w = (int)MathF.Ceiling(bounds.Right) + 1 - x0, h = (int)MathF.Ceiling(bounds.Bottom) + 1 - y0;
 
-        // The shape's raster, the paint's when there is one and BevelShading's five floats a pixel.
-        EgamiContext context = Context;
-        long pixels = (long)w * h, bytes = pixels * (fill is null ? 36 : 52);
+        long pixels = (long)w * h, bytes = pixels * perPixel;
         if (pixels > context.Limits.MaxPixels)
         {
             throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), context.Limits.MaxPixels, pixels);
@@ -134,6 +146,8 @@ public abstract partial class Canvas
         }
 
         return true;
+
+        RectF Measured(RectF clip) => device.Bounds.Intersect(new RectF(clip.X - reach, clip.Y - reach, clip.Width + (2 * reach), clip.Height + (2 * reach)));
     }
 
     /// <summary>

@@ -21,6 +21,9 @@ internal sealed class PosterizeOperation(int levels, DitherMode dither) : IRaste
     /// <summary>Gets whether a pixel's result depends on no other pixel: an ordered map, not error diffusion.</summary>
     internal bool IsPointwise => dither is DitherMode.None or DitherMode.Ordered || DitherKernels.Ordered(dither) is not null;
 
+    /// <summary>Gets whether there is a dither, whose pattern starts at the image's corner.</summary>
+    internal bool Dithers => dither != DitherMode.None;
+
     public void Run<TPixel>(OperationInput<TPixel> input)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
