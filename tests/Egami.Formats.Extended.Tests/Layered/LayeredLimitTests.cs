@@ -213,7 +213,7 @@ public class LayeredLimitTests
         Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
 
         // A hidden layer's too: a caller can show it and flatten.
-        e = Assert.Throws<LimitExceededException>(() => LayeredImage.ReadLayers(new MemoryStream(Curves(i => $"m{i}", layer: "visible=\"0\"")), context: EgamiContext.Default.WithExtendedFormats() with { Limits = limits }).Dispose());
+        e = Assert.Throws<LimitExceededException>(() => LayeredImage.ReadLayers(new MemoryStream(Curves(i => $"m{i}", "m", "visible=\"0\"")), context: EgamiContext.Default.WithExtendedFormats() with { Limits = limits }).Dispose());
         Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
 
         // A mask's selection, already read when the tables pass the limit, is released.
