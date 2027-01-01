@@ -897,6 +897,7 @@ internal static class FormatPipeline
         held.Add(0, first, first.Length);
         long block = first.Length;
         long lastStart = 0, lastEnd = first.Length;
+        int far = 0;
         while (true)
         {
             held.Restart();
@@ -914,9 +915,14 @@ internal static class FormatPipeline
             }
 
             // The block grows while the reads stay together; a read far from the last one (a TIFF's next directory, behind its
-            // page) starts small again, so what is held stays near what is asked for.
+            // page) starts small again, so what is held stays near what is asked for. After many far reads the small start grows
+            // too, up to 64 times, as each read means one more pass; and no block takes much of what the limit has left.
             long missing = held.Missing!.Value.At;
-            block = missing >= lastStart - block && missing <= lastEnd + block ? Math.Min(block * 2, Array.MaxLength / 2) : first.Length;
+            bool near = missing >= lastStart - block && missing <= lastEnd + block;
+            far += near ? 0 : 1;
+            long floor = (long)first.Length << Math.Min(far / 16, 6);
+            block = near ? Math.Clamp(block * 2, floor, Math.Max(floor, Array.MaxLength / 2)) : floor;
+            block = Math.Min(block, Math.Max((limit - held.Held) / 16, 1));
             (long at, int count) = held.Wanted(block);
             if (held.Held + count > limit)
             {

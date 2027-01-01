@@ -55,6 +55,21 @@ public class ProbeAsyncTests
     }
 
     [Fact]
+    public async Task ManyPagesDoNotTakeAReadEach()
+    {
+        // 100 pages of 360 KB, each directory behind its pixels.
+        using Raster<Gray8> page = Raster.Create(600, 600, new Gray8(7));
+        using MemoryStream file = new();
+        Raster.SaveAll(Enumerable.Repeat<Raster>(page, 100).ToArray(), file, TiffFormat.Info, new TiffWriterOptions { Compression = TiffCompression.None });
+        using AsyncOnlyStream stream = new(file.ToArray());
+
+        RasterInfo info = await Raster.ProbeAsync(stream, cancellationToken: Ct);
+
+        Assert.Equal(100, info.ImageCount);
+        Assert.InRange(stream.Reads, 1, 60);
+    }
+
+    [Fact]
     public async Task AFooterAtTheEndIsRead()
     {
         using Raster<Rgb8> raster = Raster.Create<Rgb8>(300, 300);
@@ -108,12 +123,15 @@ public class ProbeAsyncTests
             _data = data;
         }
 
+        public int Reads { get; private set; }
+
         public override int Read(byte[] buffer, int offset, int count) => throw new InvalidOperationException();
 
         public override int Read(Span<byte> buffer) => throw new InvalidOperationException();
 
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
+            Reads++;
             int n = (int)Math.Min(buffer.Length, Length - Position);
             _data.AsSpan((int)Position, n).CopyTo(buffer.Span);
             Position += n;
