@@ -331,7 +331,7 @@ public abstract partial class Raster
         try
         {
             using FileStream source = OpenRead(path);
-            using (FileStream destination = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920))
+            using (FileStream destination = ReplacementFile.Create(temporary, full, 81920))
             {
                 (result, _) = await SignFileAsync(
                     source, null, Path.GetFileName(path), destination, signer, manifest, options, context, sync, null, null, cancellationToken, update: true)
@@ -346,7 +346,8 @@ public abstract partial class Raster
             throw;
         }
 
-        File.Replace(temporary, full, null);
+        // The source is closed: it is the file replaced.
+        ReplaceWithTemporary(temporary, full);
         return result;
     }
 
@@ -369,7 +370,7 @@ public abstract partial class Raster
         try
         {
             using FileStream source = OpenRead(sourcePath);
-            using (FileStream destination = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920))
+            using (FileStream destination = ReplacementFile.Create(temporary, full, 81920))
             {
                 (result, _) = await SignFileAsync(
                     source, null, Path.GetFileName(sourcePath), destination, signer, manifest, options, context, sync, null, format, cancellationToken,

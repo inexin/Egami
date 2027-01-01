@@ -388,6 +388,145 @@ public class MetadataEditingTests
     }
 
     [Fact]
+    public void ARefusedChangeOfModeMattersOnlyWhereItWouldLeaveTheFileMoreOpen()
+    {
+        const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        const UnixFileMode Shared = Private | UnixFileMode.GroupRead;
+        static void Refuse() => throw new UnauthorizedAccessException();
+
+        ReplacementFile.ChangeMode(Private, Private, Refuse);
+        ReplacementFile.ChangeMode(Private, Shared, Refuse);
+        Assert.Throws<UnauthorizedAccessException>(() => ReplacementFile.ChangeMode(Shared, Private, Refuse));
+
+        int changes = 0;
+        ReplacementFile.ChangeMode(Shared, Private, () => changes++);
+        Assert.Equal(1, changes);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheNewFileIsKeptWhenAFailedReplaceLeavesNoTarget(bool targetGone)
+    {
+        string folder = Directory.CreateTempSubdirectory("egami-replace").FullName;
+        try
+        {
+            string target = Path.Combine(folder, "picture"), temporary = target + ".tmp";
+            File.WriteAllText(target, "old");
+            File.WriteAllText(temporary, "new");
+
+            Assert.Throws<IOException>(() => Raster.ReplaceWithTemporary(temporary, target, (_, to) =>
+            {
+                if (targetGone)
+                {
+                    File.Delete(to);
+                }
+
+                throw new IOException();
+            }));
+
+            Assert.Equal(targetGone, File.Exists(temporary));
+            Assert.Equal(targetGone ? "new" : "old", File.ReadAllText(targetGone ? temporary : target));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void NoCopyIsLeftWhenThereWasNoTargetToLose()
+    {
+        string folder = Directory.CreateTempSubdirectory("egami-replace").FullName;
+        try
+        {
+            // A folder of the target's name: no file is there, and none can be moved there.
+            string target = Path.Combine(folder, "picture"), temporary = target + ".tmp";
+            Directory.CreateDirectory(target);
+            File.WriteAllText(temporary, "new");
+
+            Assert.ThrowsAny<IOException>(() => Raster.ReplaceWithTemporary(temporary, target));
+
+            Assert.False(File.Exists(temporary));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    // Where files have modes, the copy written beside a private picture is as private, and so is the picture afterwards.
+    [Fact]
+    public void AnEditKeepsAPrivateFilePrivateThroughout()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        string folder = Directory.CreateTempSubdirectory("egami-metadata").FullName;
+        try
+        {
+            string path = Path.Combine(folder, "photo.jpg");
+            File.WriteAllBytes(path, Jpeg());
+            File.SetUnixFileMode(path, Private);
+            UnixFileMode copy = UnixFileMode.None;
+
+            Raster.EditMetadata(path, m =>
+            {
+                copy = OperatingSystem.IsWindows() ? Private : File.GetUnixFileMode(Assert.Single(Directory.GetFiles(folder), f => f != path));
+                m.SetCopyright("c");
+            });
+
+            Assert.Equal(Private, copy);
+            Assert.Equal(Private, File.GetUnixFileMode(path));
+
+            JpegTransform.Apply(path, path, new JpegTransformOptions { Operation = JpegTransformOperation.Rotate180 });
+            Assert.Equal(Private, File.GetUnixFileMode(path));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    // Windows does not let a file that is being read be deleted.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NoCopyIsLeftWhenThePictureGoesAwayAndNothingReplacesIt(bool fails)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string folder = Directory.CreateTempSubdirectory("egami-metadata").FullName;
+        try
+        {
+            string path = Path.Combine(folder, "photo.jpg");
+            File.WriteAllBytes(path, Jpeg());
+
+            Exception? failure = Record.Exception(() => Raster.EditMetadata(path, _ =>
+            {
+                File.Delete(path);
+                if (fails)
+                {
+                    throw new InvalidOperationException();
+                }
+            }));
+
+            Assert.Equal(fails, failure is InvalidOperationException);
+            Assert.Empty(Directory.GetFiles(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public void OtherFormatsAreRefused()
     {
         using Raster<Rgb8> raster = Gradient(4, 4);
