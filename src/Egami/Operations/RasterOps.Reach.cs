@@ -73,6 +73,79 @@ public sealed partial class RasterOps
         return new LayerRead { Shadow = true, Area = area, PlaneX = planeX, PlaneY = planeY, Planes = planes };
     }
 
+    /// <summary>Whether a chain has a drop shadow that keeps the size.</summary>
+    internal static bool KeepsShadow(Action<RasterOps> build)
+    {
+        RasterOps ops = new();
+        build(ops);
+        return ops.Steps.Any(step => step is DropShadowOperation { Expands: false });
+    }
+
+    /// <summary>
+    /// Returns the chain as it runs on a larger plane that starts <paramref name="dx"/> pixels left of and <paramref name="dy"/>
+    /// above the one it is meant for, giving the same pixels at the same places: steps that go by position (point and spot lights,
+    /// dissolve) are moved. <see langword="null"/> when some step cannot be: one of unknown reach, which may go by the plane's size
+    /// or corner, or one whose pattern starts at the corner.
+    /// </summary>
+    internal static Action<RasterOps>? MovedTo(Action<RasterOps> build, int dx, int dy)
+    {
+        RasterOps ops = new();
+        build(ops);
+        IRasterOperation[]? moved = Moved(ops.Steps, dx, dy);
+        if (moved is null)
+        {
+            return null;
+        }
+
+        return moved.SequenceEqual(ops.Steps, ReferenceEqualityComparer.Instance)
+            ? build
+            : target =>
+            {
+                foreach (IRasterOperation step in moved)
+                {
+                    target.Add(step);
+                }
+            };
+    }
+
+    private static IRasterOperation[]? Moved(IReadOnlyList<IRasterOperation> steps, int dx, int dy)
+    {
+        var moved = new IRasterOperation[steps.Count];
+        for (int i = 0; i < moved.Length; i++)
+        {
+            if (Moved(steps[i], dx, dy) is not IRasterOperation step)
+            {
+                return null;
+            }
+
+            moved[i] = step;
+        }
+
+        return moved;
+    }
+
+    // A step ReachOf learns that reads pixel coordinates belongs here too.
+    private static IRasterOperation? Moved(IRasterOperation step, int dx, int dy)
+    {
+        if (ReachOf(step) is null)
+        {
+            return null;
+        }
+
+        if ((dx, dy) == (0, 0))
+        {
+            return step;
+        }
+
+        return step switch
+        {
+            PosterizeOperation { Dithers: true } or LightingOperation { Dissolves: true } => null,
+            LightingOperation or BlendColorOperation => ((Scopes.IAreaTranslatable)step).InArea(new Rect(-dx, -dy, 1, 1)),
+            LayerEffectOperation effect => Moved(effect.Layer, dx, dy) is IRasterOperation[] layer ? effect.With(layer) : null,
+            _ => step,
+        };
+    }
+
     private static OperationReach? ReachOf(IReadOnlyList<IRasterOperation> steps)
     {
         long x = 0, y = 0;
