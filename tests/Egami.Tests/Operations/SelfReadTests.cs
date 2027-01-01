@@ -167,13 +167,15 @@ public class SelfReadTests
     [InlineData("reverse", true)]
     [InlineData("drop", false)]
     [InlineData("drop", true)]
+    [InlineData("blur", false)]
+    [InlineData("blur", true)]
     public void AMeasuredStepReadsTheRasterItDrawsAsItRunsAfterFramesMove(string move, bool changedFirst)
     {
         using Raster<Rgb8> raster = Frames();
         using Raster<Rgb8> expected = Frames();
         using Raster<Rgb8> original = Frames();
 
-        // The step draws the raster's own first frame, which the frame step has moved or dropped.
+        // The step draws the raster's own first frame, which the step before has moved, dropped or put on a new plane.
         raster.Apply(o => Move(o).Within(new Rect(0, 0, 4, 1), s => Draw(s, raster).Equalize()), TestContext.Current.CancellationToken);
 
         expected.Apply(o => Move(o), TestContext.Current.CancellationToken);
@@ -186,7 +188,12 @@ public class SelfReadTests
             Assert.Equal(expected.Frames[i].Row(0).ToArray(), raster.Frames[i].Row(0).ToArray());
         }
 
-        RasterOps Move(RasterOps ops) => move == "reverse" ? ops.Reverse() : ops.DropZeroDelay();
+        RasterOps Move(RasterOps ops) => move switch
+        {
+            "reverse" => ops.Reverse(),
+            "drop" => ops.DropZeroDelay(),
+            _ => ops.Blur(1),
+        };
 
         RasterOps Draw(RasterOps scope, Raster<Rgb8> drawn)
         {
