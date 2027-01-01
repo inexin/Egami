@@ -887,4 +887,17 @@ public class FidelityTests
             pin.Free();
         }
     }
+
+    [Fact]
+    public void ARepeatingPathGradientsTileIsReclaimedByTheGarbageCollector()
+    {
+        // The tile is in managed memory, which nothing has to release: each fill's allocation counts it.
+        using Bitmap bitmap = new(600, 600);
+        using Graphics g = Graphics.FromImage(bitmap);
+        using PathGradientBrush brush = new([new PointF(0, 0), new PointF(500, 0), new PointF(500, 500), new PointF(0, 500)], WrapMode.Tile);
+        g.FillRectangle(brush, 0, 0, 600, 600);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        g.FillRectangle(brush, 0, 0, 600, 600);
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 500 * 500 * 4, long.MaxValue);
+    }
 }

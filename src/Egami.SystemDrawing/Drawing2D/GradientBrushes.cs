@@ -441,6 +441,10 @@ public sealed partial class PathGradientBrush : Brush
     public PointF CenterPoint { get; set; }
 
     /// <summary>Gets or sets the colors at the boundary's points; the last repeats for the rest.</summary>
+    /// <remarks>
+    /// Over a curved path they go to the points of the path as flattened for the drawing, as GDI+ gives them, so where each
+    /// color lies depends on the drawing scale.
+    /// </remarks>
     /// <exception cref="ArgumentException">More colors than points.</exception>
 #pragma warning disable CA1819 // System.Drawing's brush exposes arrays.
     public Color[] SurroundColors
@@ -587,7 +591,8 @@ public sealed partial class PathGradientBrush : Brush
             return null;
         }
 
-        Raster<Rgba8> tile = Raster.Create<Rgba8>(w, h);
+        // In managed memory: the paint, which a recorded page may keep, has no owner to release it.
+        Raster<Rgba8> tile = Raster.Wrap<Rgba8>(new Rgba8[w * h], w, h);
         using (RasterCanvas<Rgba8> canvas = new(tile))
         {
             canvas.DrawMesh(mesh, new SolidPaint(new Rgba8(255, 255, 255, 255)) { Antialias = false, BlendMode = BlendMode.Source });
