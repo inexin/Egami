@@ -264,9 +264,10 @@ internal static class DngSources
     {
         // A mosaic of integers loaded as floats holds them over 65535: they are written as the integers they were, so the
         // levels and tables that go with them keep their meaning. The same goes for floats loaded as integers.
-        bool isFloat = !details.IntegerData;
+        // Details no reader made do not say: then the pixel type does.
+        bool isFloat = details.IntegerData is bool integer ? !integer : typeof(TPixel) == typeof(GrayF32);
         bool expanded = isFloat && typeof(TPixel) == typeof(Gray16);
-        bool scaled = typeof(TPixel) == typeof(GrayF32) && details.IntegerData;
+        bool scaled = typeof(TPixel) == typeof(GrayF32) && details.IntegerData == true;
         int rows = details.CfaHeight, columns = details.CfaWidth;
         if (rows * columns != pattern.Length || rows < 1 || columns < 1)
         {

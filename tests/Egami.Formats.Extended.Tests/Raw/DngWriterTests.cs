@@ -68,6 +68,27 @@ public class DngWriterTests
     }
 
     [Fact]
+    public void AMosaicDescribedByHandIsWrittenAsIntegers()
+    {
+        using Raster<Gray16> mosaic = Raster.Create(64, 48, new Gray16(4000));
+        mosaic.Metadata.FormatDetails = new RawDetails
+        {
+            Output = RawOutput.Mosaic,
+            CfaPattern = "RGGB",
+            CfaWidth = 2,
+            CfaHeight = 2,
+            BlackLevels = [512],
+            WhiteLevels = [16383],
+        };
+        using MemoryStream saved = new();
+
+        mosaic.Save(saved, RawFormat.Info);
+
+        using Raster<Gray16> loaded = Raster.Load<Gray16>(saved.ToArray(), Context, Mosaic);
+        Assert.Equal(new Gray16(4000), loaded.GetPixel(10, 10));
+    }
+
+    [Fact]
     public void AStripOfMosaicsIsNotSavedAsOneColorFilterArray()
     {
         using Raster<Gray16> mosaic = Raster.Load<Gray16>(Source().Build(), Context, Mosaic);
