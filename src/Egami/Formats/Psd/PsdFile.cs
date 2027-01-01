@@ -68,6 +68,12 @@ internal sealed class PsdFile
     /// <summary>Gets whether the file is read for its layers: every record is kept, with the blocks the flattener reads.</summary>
     private bool _layered;
 
+    // Set when the layers may be wanted once the resources are read, so what drawing them needs is kept.
+    private bool _mayLayer;
+
+    /// <summary>Gets whether the layers were read to be used.</summary>
+    internal bool IsLayered => _layered;
+
     private Action<PsdFile, EgamiInput, long>? _channels;
 
     /// <summary>Gets the channels that make the color: 1 for gray, bitmap, indexed, duotone and multichannel, 3 for RGB and Lab, 4 for CMYK.</summary>
@@ -99,6 +105,7 @@ internal sealed class PsdFile
     public static PsdFile Read(EgamiInput input, ReaderOptions options, bool layers = false, Action<PsdFile, EgamiInput, long>? channels = null, Func<PsdFile, bool>? wantsLayers = null)
     {
         PsdFile file = new() { _layered = layers || (channels is not null && wantsLayers is null), _channels = wantsLayers is null ? channels : null };
+        file._mayLayer = wantsLayers is not null && (options as PsdReaderOptions)?.Composite != PsdComposite.Stored;
         file.ReadHeader(input);
         long colorLength = input.ReadUInt32BigEndian();
         Remaining(input, colorLength, "color mode data");
@@ -239,7 +246,7 @@ internal sealed class PsdFile
                 break;
             }
 
-            bool needed = id is VersionInfoId or TransparentIndexId or AlphaNamesId or UnicodeAlphaNamesId || (_layered && id is IccProfileId or GlobalAngleId or GlobalAltitudeId);
+            bool needed = id is VersionInfoId or TransparentIndexId or AlphaNamesId or UnicodeAlphaNamesId || ((_layered || _mayLayer) && id is IccProfileId or GlobalAngleId or GlobalAltitudeId);
             if (needed || options.ReadMetadata)
             {
                 kept += size;
