@@ -263,8 +263,9 @@ internal static class DngSources
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         // A mosaic of integers loaded as floats holds them over 65535: they are written as the integers they were, so the
-        // levels and tables that go with them keep their meaning.
-        bool isFloat = typeof(TPixel) == typeof(GrayF32) && !details.IntegerData;
+        // levels and tables that go with them keep their meaning. The same goes for floats loaded as integers.
+        bool isFloat = !details.IntegerData;
+        bool expanded = isFloat && typeof(TPixel) == typeof(Gray16);
         bool scaled = typeof(TPixel) == typeof(GrayF32) && details.IntegerData;
         int rows = details.CfaHeight, columns = details.CfaWidth;
         if (rows * columns != pattern.Length || rows < 1 || columns < 1)
@@ -328,6 +329,15 @@ internal static class DngSources
                 for (int x = 0; x < values.Length; x++)
                 {
                     target[x] = (ushort)((Math.Clamp(values[x], 0f, 1f) * 65535f) + 0.5f);
+                }
+            }
+            else if (expanded)
+            {
+                ReadOnlySpan<ushort> values = MemoryMarshal.Cast<byte, ushort>(row);
+                Span<float> target = pixels.F32Row(y);
+                for (int x = 0; x < values.Length; x++)
+                {
+                    target[x] = values[x] / 65535f;
                 }
             }
             else if (isFloat)
