@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 
+using Egami.Formats.Extended.Layers;
 using Egami.Formats.Extended.Tests.Krita;
 using Egami.Formats.Extended.Tests.OpenRaster;
-using Egami.Formats.Extended.Layers;
 using Egami.Formats.Layers;
 using Egami.Pixels;
 

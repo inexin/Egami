@@ -71,7 +71,10 @@ codecs are Rice (`RICE_1`), gzip (`GZIP_1`, and `GZIP_2` with its byte shuffle),
 `SUBTRACTIVE_DITHER_1` and `SUBTRACTIVE_DITHER_2` undone, and tiles stored losslessly in `GZIP_COMPRESSED_DATA` or
 `UNCOMPRESSED_DATA` are read from there; gzip tiles of floats that were not quantized (no `ZSCALE`) hold the values
 themselves. Tiles may point at the same bytes of the table's heap, but what all tiles read together is limited to four times the
-table and heap, or 64 MB when that is more; tiles past it count as damaged. HCOMPRESS (`HCOMPRESS_1`) is not read: a load throws `UnsupportedFormatException` that
+table and heap, or 64 MB when that is more; tiles past it count as damaged. A tile holds its elements of every plane it spans,
+so what the tiles of one read hold together, a tile counted each time it is decoded, is limited too: to four times
+`SafetyLimits.MaxTotalBytes`, or to 128 times the values asked for or 16 million when those are more, and past it the read
+throws `LimitExceededException`. HCOMPRESS (`HCOMPRESS_1`) is not read: a load throws `UnsupportedFormatException` that
 names it.
 
 ## Writing

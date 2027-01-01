@@ -52,4 +52,5 @@ Loads are lenient unless `RecoveryMode.Strict` is set, and say what they left ou
 
 Entries are read by name into memory and never written to disk. The canvas, each entry's size, each layer and the flattening
 canvases are checked against `SafetyLimits` before they are allocated. Stacks nest at most 64 deep, and `stack.xml` may not
-have a DTD. The whole file is held in memory while it is read.
+have a DTD. What one load decompresses, an entry counted again each time it is read, is limited to 32 times
+`MaxTotalBytes`. The whole file is held in memory while it is read.

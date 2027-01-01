@@ -81,4 +81,5 @@ bzip2-compressed files (`.xcf.bz2`) and fractal tile compression are not read.
 
 Sizes, counts, offsets and decompressed lengths are checked against `SafetyLimits` and the file before anything is allocated.
 Groups nest at most 64 deep. The whole file is read into memory, and what a compressed file decompresses to counts against
-`MaxTotalBytes`, as do the canvases and the buffers filters work in.
+`MaxTotalBytes`, as do the canvases and the buffers filters work in. The pixels layers' filters work through are limited to 64 times `MaxPixels`, a filter that does more for a pixel (a
+blur's taps, the rows of a grown shadow) counting for more; past it the load throws `LimitExceededException`.

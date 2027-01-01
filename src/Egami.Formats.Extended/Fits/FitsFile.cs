@@ -131,6 +131,7 @@ public sealed class FitsFile
     /// <returns>The values.</returns>
     /// <exception cref="ArgumentException"><paramref name="hdu"/> is not an image of this file.</exception>
     /// <exception cref="UnsupportedFormatException">The image uses a tile compression Egami does not read.</exception>
+    /// <exception cref="LimitExceededException">The image or the work of decoding its tiles is past the limits.</exception>
     public double[] ReadValues(FitsHdu hdu)
     {
         long count = Check(hdu);
@@ -150,6 +151,7 @@ public sealed class FitsFile
     /// <exception cref="ArgumentException"><paramref name="hdu"/> is not an image of this file.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="plane"/> is outside the cube.</exception>
     /// <exception cref="UnsupportedFormatException">The image uses a tile compression Egami does not read.</exception>
+    /// <exception cref="LimitExceededException">The image or the work of decoding its tiles is past the limits.</exception>
     public Raster<GrayF32> ReadPlane(FitsHdu hdu, int plane = 0)
     {
         _ = Check(hdu);
