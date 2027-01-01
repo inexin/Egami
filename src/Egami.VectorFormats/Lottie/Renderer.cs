@@ -71,6 +71,9 @@ internal sealed partial class Renderer(Document document)
     private int _mattes;
     private int _repeaters;
 
+    // Whether the frame has been drawn: a mask that runs after that runs for a playback of a recording of it.
+    private bool _drawn;
+
     /// <summary>
     /// Draws the frame onto a canvas whose layers take <paramref name="pixelBytes"/> a pixel; the layers open at once may take
     /// <paramref name="mostBytes"/> together.
@@ -80,7 +83,15 @@ internal sealed partial class Renderer(Document document)
         (_mostBytes, _pixelBytes) = (mostBytes, pixelBytes);
         _mostHeld = Math.Max(MaxHeldPixels, (long)(32.0 * canvas.Width * canvas.Height));
         _mostLayerPixels = Math.Max(MaxLayerPixels, (long)(1024.0 * canvas.Width * canvas.Height));
-        DrawComposition(canvas, document.Root, frame);
+        try
+        {
+            DrawComposition(canvas, document.Root, frame);
+        }
+        finally
+        {
+            _drawn = true;
+        }
+
         Debug.Assert(_held == default, "Every layer counted is taken off where it is restored.");
     }
 
@@ -168,26 +179,54 @@ internal sealed partial class Renderer(Document document)
     // Starts a layer with a soft mask and counts it; returns what to restore to. The mask is drawn as the layer is restored, when
     // the layers started inside it are gone, so what is open then is what was open at its start. It is drawn on a canvas of its
     // own, where the layers around say nothing of places or sizes.
-    private (int Count, Open Held) SaveMasked(Canvas canvas, LayerOptions options, Action<Canvas> draw, SoftMaskKind kind, Func<float, float>? transfer = null)
+    private (int Count, Open Held) SaveMasked(Canvas canvas, LayerOptions options, Action<Renderer, Canvas> draw, SoftMaskKind kind, Func<float, float>? transfer = null)
     {
         Open held = _held, open = default;
-        long pixels = 0;
+        long pixels = 0, work = _work, layerPixels = _layerPixels;
+        int mattes = _mattes, repeaters = _repeaters;
         SoftMask mask = new(
             to =>
             {
-                (Open now, RectF? window, int bytes) = (_held, _window, _pixelBytes);
-                (_held, _window, _pixelBytes) = (open with { Bytes = Plus(open.Bytes, pixels, MaskBytes) }, null, MaskBytes);
-                CheckHeld(_held);
-                Open start = _held;
-                draw(to);
-                Debug.Assert(_held == start, "Every layer of a mask is taken off where it is restored.");
-                (_held, _window, _pixelBytes) = (now, window, bytes);
+                // A recording is played any number of times, on several threads at once: each run then counts on its own, from
+                // what the frame had counted where the mask was made.
+                Renderer on = _drawn ? new Renderer(document) : this;
+                if (on != this)
+                {
+                    (on._work, on._layerPixels, on._mattes, on._repeaters) = (work, layerPixels, mattes, repeaters);
+                    (on._mostBytes, on._mostHeld, on._mostLayerPixels) = (_mostBytes, _mostHeld, _mostLayerPixels);
+                }
+
+                (Open now, RectF? window, int bytes) = (on._held, on._window, on._pixelBytes);
+                (on._held, on._window, on._pixelBytes) = (open with { Bytes = Plus(open.Bytes, pixels, MaskBytes) }, null, MaskBytes);
+                on.CheckHeld(on._held);
+                Open start = on._held;
+                draw(on, to);
+                Debug.Assert(on._held == start, "Every layer of a mask is taken off where it is restored.");
+                (on._held, on._window, on._pixelBytes) = (now, window, bytes);
             },
             kind,
             transfer: transfer);
         pixels = CountLayer(canvas, options.BlendMode);
         open = _held;
         return (canvas.SaveLayer(options with { Mask = mask }), held);
+    }
+
+    private void DrawMatte(Canvas canvas, Layer source, double frame)
+    {
+        // Mattes within precompositions within mattes add up past what one composition's chain may hold.
+        if (_mattes >= Reader.MaxDepth)
+        {
+            throw new LimitExceededException("MaxMatteDepth", Reader.MaxDepth, _mattes + 1L);
+        }
+
+        _mattes++;
+
+        // The matte's raster is counted with the mask's bytes; here its pixels count.
+        Open held = _held;
+        CountLayer(canvas, 0);
+        DrawLayer(canvas, source, frame);
+        _held = held;
+        _mattes--;
     }
 
     private static bool InTime(Layer layer, double frame) => frame >= layer.InPoint && frame < layer.OutPoint;
@@ -236,24 +275,12 @@ internal sealed partial class Renderer(Document document)
         (int Count, Open Held) matted = SaveMasked(
             canvas,
             new LayerOptions { BlendMode = layer.Blend },
-            to =>
+            (renderer, to) =>
             {
                 // A hidden layer still shapes a matte.
                 if (InTime(source, frame))
                 {
-                    // Mattes within precompositions within mattes add up past what one composition's chain may hold.
-                    if (_mattes >= Reader.MaxDepth)
-                    {
-                        throw new LimitExceededException("MaxMatteDepth", Reader.MaxDepth, _mattes + 1L);
-                    }
-
-                    _mattes++;
-                    // The matte's raster is counted with the mask's bytes; here its pixels count.
-                    Open held = _held;
-                    CountLayer(to, 0);
-                    DrawLayer(to, source, frame);
-                    _held = held;
-                    _mattes--;
+                    renderer.DrawMatte(to, source, frame);
                 }
             },
             kind,
@@ -466,7 +493,7 @@ internal sealed partial class Renderer(Document document)
         }
 
         // The caller's restore closes the layer.
-        SaveMasked(canvas, new LayerOptions(), to => DrawMasks(to, layer.Masks, frame), SoftMaskKind.Alpha);
+        SaveMasked(canvas, new LayerOptions(), (renderer, to) => renderer.DrawMasks(to, layer.Masks, frame), SoftMaskKind.Alpha);
     }
 
     private Path MaskPath(Mask mask, double frame)

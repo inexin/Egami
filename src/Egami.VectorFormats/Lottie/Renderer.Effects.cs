@@ -82,7 +82,7 @@ internal sealed partial class Renderer
                     int style = (int)MathF.Round(effect.Number(10, frame, 1));
                     if (style == 3)
                     {
-                        SaveMasked(canvas, new LayerOptions(), to => StrokeMasks(to, layer, effect, frame, world), SoftMaskKind.Alpha);
+                        SaveMasked(canvas, new LayerOptions(), (renderer, to) => renderer.StrokeMasks(to, layer, effect, frame, world), SoftMaskKind.Alpha);
                         DrawEffects(canvas, layer, count - 1, frame, world);
                     }
                     else
@@ -438,7 +438,7 @@ internal sealed partial class Renderer
         if (sigma > 0.05f && float.IsFinite(sigma))
         {
             SolidPaint soft = White with { Blur = new MaskBlur(Math.Min(sigma, MaskBlur.MaxSigma)) };
-            SaveMasked(canvas, new LayerOptions(), to => to.FillPath(kept, soft), SoftMaskKind.Alpha);
+            SaveMasked(canvas, new LayerOptions(), (_, to) => to.FillPath(kept, soft), SoftMaskKind.Alpha);
         }
         else
         {

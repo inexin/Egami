@@ -389,6 +389,26 @@ public class LottieBoundsTests
         ",\"assets\":[" + string.Join(",", all.Select(c => $$$$"""{"id":"{{{{c.Id}}}}","layers":[{{{{c.Layers}}}}]}""")) + "]";
 
     [Fact]
+    public async Task ARecordedMatteCountsEachPlaybackByItself()
+    {
+        // A matte shape with 1,000 copies: 150 playbacks together would pass a frame's drawing work.
+        string copies = """{"ty":"rp","c":{"a":0,"k":1000},"tr":{}}""";
+        string source = $$$$"""{"ty":4,"ip":0,"op":100,"st":0,"ks":{},"td":1,"shapes":[{{{{Box}}}},{"ty":"fl","c":{{{{Value("[0,0,0,1]")}}}},"o":{{{{Value("100")}}}}},{{{{copies}}}}]}""";
+        LottieAnimation animation = Load(Anim(source + "," + Solid("", width: 100, height: 100, more: ",\"tt\":1")));
+        using PictureRecorder recorder = new(new RectF(0, 0, 100, 100));
+        animation.Draw(recorder, new RectF(0, 0, 100, 100));
+        Picture picture = recorder.Finish();
+        using Raster<Rgba8> first = picture.ToRaster<Rgba8>();
+
+        await Parallel.ForAsync(0, 150, TestContext.Current.CancellationToken, (_, _) =>
+        {
+            using Raster<Rgba8> again = picture.ToRaster<Rgba8>();
+            Assert.Equal(first.GetPixel(50, 50), again.GetPixel(50, 50));
+            return ValueTask.CompletedTask;
+        });
+    }
+
+    [Fact]
     public void AMatteInsideAShadowedPrecompositionDrawsFarFromTheOrigin()
     {
         using Raster<Rgba8> raster = Draw(Anim(Nested("p", 30, 30, 150, 150, Shadow(90, 5)), Compositions(("p", Matted())), 200, 200));
