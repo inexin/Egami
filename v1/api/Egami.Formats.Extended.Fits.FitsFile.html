@@ -439,7 +439,7 @@ using Raster&lt;GrayF32&gt; plane = file.ReadPlane(image);</code></pre>
 
   <h3 id="Egami_Formats_Extended_Fits_FitsFile_ReadPlane_Egami_Formats_Extended_Fits_FitsHdu_System_Int32_" data-uid="Egami.Formats.Extended.Fits.FitsFile.ReadPlane(Egami.Formats.Extended.Fits.FitsHdu,System.Int32)">
   ReadPlane(FitsHdu, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFile.cs/#L153"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFile.cs/#L155"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns one plane of an image HDU as physical values in <code>GrayF32</code>, the file's first row at the bottom as Load gives
@@ -486,6 +486,9 @@ it.</p>
     <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
     <dd><p>The image uses a tile compression Egami does not read.</p>
 </dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The image or the work of decoding its tiles is past the limits.</p>
+</dd>
   </dl>
 
 
@@ -494,7 +497,7 @@ it.</p>
 
   <h3 id="Egami_Formats_Extended_Fits_FitsFile_ReadValues_Egami_Formats_Extended_Fits_FitsHdu_" data-uid="Egami.Formats.Extended.Fits.FitsFile.ReadValues(Egami.Formats.Extended.Fits.FitsHdu)">
   ReadValues(FitsHdu)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFile.cs/#L134"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFile.cs/#L135"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns an image HDU's physical values, every plane, in the file's order: along a row first, then up the rows from the
@@ -534,6 +537,9 @@ file's first, then plane by plane.</p>
 </dd>
     <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
     <dd><p>The image uses a tile compression Egami does not read.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The image or the work of decoding its tiles is past the limits.</p>
 </dd>
   </dl>
 

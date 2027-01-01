@@ -141,7 +141,8 @@ specification's in <code>svg:color</code>, <code>svg:hue</code>, <code>svg:satur
 <h2 id="untrusted-files">Untrusted files</h2>
 <p>Entries are read by name into memory and never written to disk. The canvas, each entry's size, each layer and the flattening
 canvases are checked against <code>SafetyLimits</code> before they are allocated. Stacks nest at most 64 deep, and <code>stack.xml</code> may not
-have a DTD. The whole file is held in memory while it is read.</p>
+have a DTD. What one load decompresses, an entry counted again each time it is read, is limited to 32 times
+<code>MaxTotalBytes</code>. The whole file is held in memory while it is read.</p>
 
 </article>
 

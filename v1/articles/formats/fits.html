@@ -218,7 +218,10 @@ codecs are Rice (<code>RICE_1</code>), gzip (<code>GZIP_1</code>, and <code>GZIP
 <code>SUBTRACTIVE_DITHER_1</code> and <code>SUBTRACTIVE_DITHER_2</code> undone, and tiles stored losslessly in <code>GZIP_COMPRESSED_DATA</code> or
 <code>UNCOMPRESSED_DATA</code> are read from there; gzip tiles of floats that were not quantized (no <code>ZSCALE</code>) hold the values
 themselves. Tiles may point at the same bytes of the table's heap, but what all tiles read together is limited to four times the
-table and heap, or 64 MB when that is more; tiles past it count as damaged. HCOMPRESS (<code>HCOMPRESS_1</code>) is not read: a load throws <code>UnsupportedFormatException</code> that
+table and heap, or 64 MB when that is more; tiles past it count as damaged. A tile holds its elements of every plane it spans,
+so what the tiles of one read hold together, a tile counted each time it is decoded, is limited too: to four times
+<code>SafetyLimits.MaxTotalBytes</code>, or to 128 times the values asked for or 16 million when those are more, and past it the read
+throws <code>LimitExceededException</code>. HCOMPRESS (<code>HCOMPRESS_1</code>) is not read: a load throws <code>UnsupportedFormatException</code> that
 names it.</p>
 <h2 id="writing">Writing</h2>
 <p>The writer writes one primary HDU. <code>FitsWriterOptions.Bitpix</code> is 8, 16 or -32. By default it follows the pixel type: -32 for
