@@ -271,4 +271,12 @@ public sealed class FitsDetails : FormatDetails
 
     /// <inheritdoc/>
     public override FormatDetails Copy() => (FitsDetails)MemberwiseClone();
+
+    /// <summary>Returns a copy whose header keeps only the cards that say what the pixels are and where they lie.</summary>
+    internal FitsDetails Stripped()
+    {
+        FitsDetails copy = (FitsDetails)MemberwiseClone();
+        copy.Header = new FitsHeader(Header.Where(c => FitsKeywords.DescribesPixels(c.Keyword)));
+        return copy;
+    }
 }

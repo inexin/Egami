@@ -16,4 +16,4 @@ Egami.Formats.Extended package: register it with `WithSgi()` or `WithExtendedFor
 The planes are stored bottom-up and the coded rows may lie anywhere, so a decode reads the file whole and then hands out rows,
 and the writer keeps the coded rows in memory until the last one. A file that ends early leaves the rows it lacks transparent
 black with the warning `Sgi.RowsMissing`, and a damaged coded row is cut short with `Sgi.RowDamaged`. SGI keeps alpha and 16-bit
-samples but no metadata. Images are at most 65,535 pixels on a side.
+samples but no metadata beyond the image name, which `StripMetadata` leaves out. Images are at most 65,535 pixels on a side.

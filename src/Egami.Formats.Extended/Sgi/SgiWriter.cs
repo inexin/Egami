@@ -75,7 +75,7 @@ internal sealed class SgiWriter : ExtendedWriter
             _planes = new byte[_channels * _height][];
             _scratch = new byte[(_width * _size * 2) + (_size * 4)];
             _line = new byte[_width];
-            _name = start.Metadata.FormatDetails is SgiDetails details ? details.Name : "";
+            _name = !start.Options.StripMetadata && start.Metadata.FormatDetails is SgiDetails details ? details.Name : "";
         }
 
         public override void WriteRow(ReadOnlySpan<TPixel> row)

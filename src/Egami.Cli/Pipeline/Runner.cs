@@ -2,7 +2,10 @@ using Egami.Cli.Host;
 using Egami.Cli.Steps;
 using Egami.Formats;
 using Egami.Formats.Ani;
+using Egami.Formats.Extended.Dpx;
+using Egami.Formats.Extended.Fits;
 using Egami.Formats.Extended.Raw;
+using Egami.Formats.Extended.Sgi;
 using Egami.Formats.Gif;
 using Egami.Formats.Jpeg;
 using Egami.Formats.Png;
@@ -139,6 +142,18 @@ internal static class Runner
             case AniDetails ani:
                 (ani.Title, ani.Artist) = (null, null);
                 break;
+            case DpxDetails dpx:
+                metadata.FormatDetails = dpx.Stripped();
+                break;
+            case CineonDetails cineon:
+                metadata.FormatDetails = cineon.Stripped();
+                break;
+            case FitsDetails fits:
+                metadata.FormatDetails = fits.Stripped();
+                break;
+            case SgiDetails sgi:
+                sgi.Name = "";
+                break;
         }
 
         metadata.Exif = null;
@@ -186,6 +201,12 @@ internal static class Runner
                 break;
             case (AniDetails ani, AniDetails kept):
                 (ani.Title, ani.Artist) = (kept.Title, kept.Artist);
+                break;
+            case (DpxDetails, DpxDetails) or (CineonDetails, CineonDetails) or (FitsDetails, FitsDetails):
+                metadata.FormatDetails = whole.FormatDetails;
+                break;
+            case (SgiDetails sgi, SgiDetails kept):
+                sgi.Name = kept.Name;
                 break;
         }
     }
