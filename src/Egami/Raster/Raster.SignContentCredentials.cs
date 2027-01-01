@@ -346,8 +346,8 @@ public abstract partial class Raster
             throw;
         }
 
-        ReplacementFile.KeepMode(temporary, full);
-        File.Replace(temporary, full, null);
+        // The source is closed: it is the file replaced.
+        ReplaceWithTemporary(temporary, full);
         return result;
     }
 
@@ -484,10 +484,17 @@ public abstract partial class Raster
         // A.5.2: an update of a BMFF file adds a box with the update manifest and keeps the file's own store as it is.
         bool updateBox = update && layout is BmffEmbedding;
         string[] updateLabels = [];
+        IReadOnlyList<ReadOnlyMemory<byte>> updateKept = [];
         if (updateBox)
         {
             ((BmffEmbedding)layout!).UseUpdateBox();
-            updateLabels = found?.Update is { } earlier ? [.. C2paManifestStore.Parse(earlier, used).Manifests.Select(m => m.Label)] : [];
+            if (found?.Update is { } earlier)
+            {
+                // The update box is written again: its own manifests, and the boxes it has to keep.
+                C2paManifestStore previous = C2paManifestStore.Parse(earlier, used);
+                updateLabels = [.. previous.Manifests.Select(m => m.Label)];
+                updateKept = previous.KeptBoxes;
+            }
         }
 
         RequireValid(options, parentCheck);
@@ -579,6 +586,7 @@ public abstract partial class Raster
             TargetLength = update && !updateBox ? parentCheck!.Store.Data.Length : 0,
             UpdateBox = updateBox,
             UpdateLabels = updateLabels,
+            UpdateKeptBoxes = updateKept,
         };
         ManifestSigner engine = new(request);
         if (options.StapleOcsp && options.TimeStampUrl is null)

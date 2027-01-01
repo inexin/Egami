@@ -387,6 +387,22 @@ public class MetadataEditingTests
         }
     }
 
+    [Fact]
+    public void ARefusedChangeOfModeMattersOnlyWhereItWouldLeaveTheFileMoreOpen()
+    {
+        const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        const UnixFileMode Shared = Private | UnixFileMode.GroupRead;
+        static void Refuse() => throw new UnauthorizedAccessException();
+
+        ReplacementFile.ChangeMode(Private, Private, Refuse);
+        ReplacementFile.ChangeMode(Private, Shared, Refuse);
+        Assert.Throws<UnauthorizedAccessException>(() => ReplacementFile.ChangeMode(Shared, Private, Refuse));
+
+        int changes = 0;
+        ReplacementFile.ChangeMode(Shared, Private, () => changes++);
+        Assert.Equal(1, changes);
+    }
+
     // Where files have modes, the copy written beside a private picture is as private, and so is the picture afterwards.
     [Fact]
     public void AnEditKeepsAPrivateFilePrivateThroughout()

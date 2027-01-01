@@ -855,14 +855,22 @@ public abstract partial class Raster
     internal static void ReplaceWithTemporary(string temporary, string path)
     {
         string full = Path.GetFullPath(path);
-        if (File.Exists(full))
+        try
         {
-            ReplacementFile.KeepMode(temporary, full);
-            File.Replace(temporary, full, null);
+            if (File.Exists(full))
+            {
+                ReplacementFile.KeepMode(temporary, full);
+                File.Replace(temporary, full, null);
+            }
+            else
+            {
+                File.Move(temporary, full);
+            }
         }
-        else
+        catch
         {
-            File.Move(temporary, full);
+            File.Delete(temporary);
+            throw;
         }
     }
 }
