@@ -54,14 +54,9 @@ internal sealed partial class TiffRows<TNatural> : RowSource
         _input = input;
         _image = image;
         _page = page;
-        // A chunky page decodes every sample of every pixel. A planar one is held to what a read touches (CheckDecodedBytes),
-        // and here to one unit, which every read decodes and the row buffer below is sized for. Planar JPEG, WebP and JPEG XL
-        // streams decode the color and alpha planes alone.
-        if (!page.Planar)
-        {
-            page.CheckSampleBytes(input.Limits, (long)page.Width * page.Height);
-        }
-        else if (!page.Encoded)
+        // What a read touches is held to the limit (CheckDecodedBytes); here one unit, which every read decodes and the row
+        // buffer below is sized for. Planar JPEG, WebP and JPEG XL streams decode the color and alpha planes alone.
+        if (!page.Planar || !page.Encoded)
         {
             page.CheckSampleBytes(input.Limits, (long)Math.Min(page.UnitWidth, page.Width) * Math.Min(page.UnitHeight, page.Height));
         }
@@ -136,10 +131,10 @@ internal sealed partial class TiffRows<TNatural> : RowSource
         return width * height;
     }
 
-    /// <summary>Holds every sample of the strips or tiles a read of a planar page touches to the total limit.</summary>
+    /// <summary>Holds every sample of the strips or tiles a read touches to the total limit.</summary>
     public override void CheckDecodedBytes(Rect region, SafetyLimits limits)
     {
-        if (_page.Planar && !Encoded)
+        if (!_page.Planar || !Encoded)
         {
             _page.CheckSampleBytes(limits, DecodedPixels(region));
         }
@@ -569,12 +564,49 @@ internal sealed partial class TiffRows<TNatural> : RowSource
         int colors = page.Photometric == 5 && !page.Cmyk ? 1 : page.ColorSamples;
         for (int p = 0; p < colors; p++)
         {
-            DecodePlane(unit + (p * perPlane), p, page.Photometric is 0 or 5, rows, x0, columns, target);
+            // Only inks read as gray are turned into light; a gray stream of CMYK ink holds the ink amounts as they are.
+            DecodePlane(unit + (p * perPlane), p, page.Photometric == 0 || (page.Photometric == 5 && !page.Cmyk), rows, x0, columns, target);
         }
 
         if (page.AlphaIndex >= 0)
         {
             DecodePlane(unit + (page.AlphaIndex * perPlane), page.ColorSamples, false, rows, x0, columns, target);
+            if (page.AssociatedAlpha)
+            {
+                for (int r = 0; r < rows; r++)
+                {
+                    Unassociate(target.Slice((r * _stride) + (x0 * TNatural.Layout.BytesPerPixel), columns * TNatural.Layout.BytesPerPixel), colors);
+                }
+            }
+        }
+    }
+
+    // Associated alpha: the color was multiplied by it. The pixels are 8 or 16 bits a channel, alpha after the colors.
+    private void Unassociate(Span<byte> row, int colors)
+    {
+        int channels = colors + 1;
+        if (_page.Bits > 8)
+        {
+            Span<ushort> wide = MemoryMarshal.Cast<byte, ushort>(row);
+            for (int i = 0; i + colors < wide.Length; i += channels)
+            {
+                int a = wide[i + colors];
+                for (int c = 0; c < colors; c++)
+                {
+                    wide[i + c] = a == 0 ? (ushort)0 : (ushort)Math.Min(ushort.MaxValue, (((long)wide[i + c] * ushort.MaxValue) + (a / 2)) / a);
+                }
+            }
+
+            return;
+        }
+
+        for (int i = 0; i + colors < row.Length; i += channels)
+        {
+            int a = row[i + colors];
+            for (int c = 0; c < colors; c++)
+            {
+                row[i + c] = a == 0 ? (byte)0 : (byte)Math.Min(byte.MaxValue, ((row[i + c] * byte.MaxValue) + (a / 2)) / a);
+            }
         }
     }
 
