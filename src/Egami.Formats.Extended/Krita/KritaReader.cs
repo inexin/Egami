@@ -257,7 +257,7 @@ internal sealed class KritaReader : IFormatReader
         private readonly Dictionary<string, (IReadOnlyDictionary<string, object> Settings, string? Error)> _settings = new(StringComparer.Ordinal);
 
         /// <summary>Gets the document's filters.</summary>
-        public KritaFilterCache FilterCache { get; } = new(document.ColorSpace.IsGray, document.ColorSpace.OutputDepth == 32);
+        public KritaFilterCache FilterCache { get; } = new(document.ColorSpace.IsGray, document.ColorSpace.OutputDepth == 32, context.Limits.MaxTotalBytes);
 
         /// <summary>Gets the masks and selections the stack of <see cref="Nodes"/> draws with, the caller's to dispose.</summary>
         public List<Raster> Held { get; } = [];
@@ -290,7 +290,7 @@ internal sealed class KritaReader : IFormatReader
                 List<LayerFilter> filters = [];
                 foreach (LayeredFilter filter in kind == LayeredLayerKind.Filter ? own.Take(1) : own)
                 {
-                    if (element.IsVisible && filter.IsVisible && FilterCache.Filter(filter) is LayerFilter made)
+                    if (element.IsVisible && filter.IsVisible && Filter(filter) is LayerFilter made)
                     {
                         made = made with { Region = filter.Region };
                         filters.Add(kind == LayeredLayerKind.Filter ? made with { Opacity = element.Opacity } : made);
@@ -407,7 +407,7 @@ internal sealed class KritaReader : IFormatReader
         {
             if (kind == LayeredLayerKind.Filter)
             {
-                if (element.IsVisible && (!Replaces(element.CompositeOp) || FilterCache.Filter(filters[0]) is null))
+                if (element.IsVisible && (!Replaces(element.CompositeOp) || Filter(filters[0]) is null))
                 {
                     warnings.Add("Krita.FiltersNotApplied", $"The filter layer \"{element.Name}\" ({element.FilterName}) was not applied.");
                 }
@@ -421,7 +421,7 @@ internal sealed class KritaReader : IFormatReader
             {
                 if (mask.Type == "filtermask")
                 {
-                    if (filters.Any(f => f.Operation == mask.FilterName && f.Name == mask.Name && FilterCache.Filter(f) is not null))
+                    if (filters.Any(f => f.Operation == mask.FilterName && f.Name == mask.Name && Filter(f) is not null))
                     {
                         continue;
                     }
@@ -465,6 +465,13 @@ internal sealed class KritaReader : IFormatReader
         }
 
         /// <summary>Returns how to apply a filter, or <see langword="null"/> for one Egami does not apply.</summary>
+        private LayerFilter? Filter(LayeredFilter filter)
+        {
+            LayerFilter? made = FilterCache.Filter(filter, out long tables);
+            Count(tables);
+            return made;
+        }
+
         /// <summary>Returns whether a filter layer's mode puts the filtered picture in place of what is under it.</summary>
         private static bool Replaces(string compositeOp) => compositeOp is "copy" or "normal";
 

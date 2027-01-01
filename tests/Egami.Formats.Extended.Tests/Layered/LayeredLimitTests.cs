@@ -1,6 +1,8 @@
+using System.Numerics;
 using System.Text;
 
 using Egami.Formats.Extended.Layers;
+using Egami.Formats.Extended.Layers.Filters;
 using Egami.Formats.Extended.Tests.Krita;
 using Egami.Formats.Extended.Tests.OpenRaster;
 using Egami.Formats.Extended.Tests.Xcf;
@@ -176,6 +178,48 @@ public class LayeredLimitTests
         LimitExceededException e = Assert.Throws<LimitExceededException>(() => Load(data, new SafetyLimits { MaxPixels = 1_000 }));
         Assert.Equal(nameof(SafetyLimits.MaxPixels), e.LimitName);
         Load(data, SafetyLimits.Default);
+    }
+
+    [Fact]
+    public void KritaCurveTablesCountAgainstTheByteLimit()
+    {
+        // Five curves are 5 tables of 4,097 values, 82 KB a filter: 8 MB for 100 that differ, 82 KB for 100 alike.
+        static byte[] Curves(Func<int, string> file)
+        {
+            string masks = KraFile.Masks(Enumerable.Range(0, 100).Select(i => KraFile.Mask(file(i), "filtermask", "filtername=\"perchannel\"")).ToArray());
+            return KraFile.Create(
+                1,
+                1,
+                KraFile.Layer("p", content: masks),
+                [
+                    .. KraFile.Paint("p", 1, 1, 4, (_, _) => [10, 100, 200, 255]),
+                    .. Enumerable.Range(0, 100).Select(file).Distinct().Select((name, n) => (KraFile.Path(name + ".filterconfig"), Encoding.UTF8.GetBytes(
+                        $"""<params version="1">{string.Concat(Enumerable.Range(0, 5).Select(c => $"<param name=\"curve{c}\">0,0;0.5,0.{n + 100};1,1;</param>"))}</params>"""))),
+                ]);
+        }
+
+        SafetyLimits limits = new() { MaxTotalBytes = 1 << 20 };
+        byte[] different = Curves(i => $"m{i}");
+
+        LimitExceededException e = Assert.Throws<LimitExceededException>(() => Load(different, limits));
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
+        e = Assert.Throws<LimitExceededException>(() => LayeredImage.ReadLayers(new MemoryStream(different), context: EgamiContext.Default.WithExtendedFormats() with { Limits = limits }).Dispose());
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
+
+        Load(different, SafetyLimits.Default);
+        Load(Curves(_ => "m"), limits);
+    }
+
+    [Theory]
+    [InlineData(1L << 30, true)]
+    [InlineData(1L << 10, false)]
+    public void KritaLightnessGridsAreKeptOnlyWithinTheByteLimit(long maxBytes, bool kept)
+    {
+        KritaFilterCache cache = new(gray: false, floating: false, maxBytes);
+
+        Vector3[] first = cache.LightnessGrid((0, 1, 2, 0, 1), null, work: null);
+
+        Assert.Equal(kept, ReferenceEquals(first, cache.LightnessGrid((0, 1, 2, 0, 1), null, work: null)));
     }
 
     /// <summary>A layer with levels masks, mask <c>i</c> named <paramref name="file"/><c>(i)</c>, and their settings files.</summary>
