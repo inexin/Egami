@@ -4,7 +4,7 @@
   pr-review parts            the parts the change is split into, with the files that no one has to read
   pr-review next PART        the next unread page of a part: a diff with 20 lines around each change, ending with a code
   pr-review done PART CODE   notes that this page was read in full
-  pr-review old PATH A B     lines A to B of a file as it was before the change
+  pr-review old PATH A B     lines A to B of a file as it was before the change that is handed out
   pr-review threads          Claude's review threads, one JSON object each: the open ones, and the closed ones that got an answer
   pr-review resolve ID       resolves one of them
   pr-review finish BUGS      posts the summary comment; refused while a page is unread
@@ -57,9 +57,9 @@ def summary_comment():
     while True:
         comments = json.loads(run("gh", "api", f"repos/{repo}/issues/{number}/comments?per_page=100&page={page}"))
         for comment in comments:
-            match = MARKER.search(comment["body"])
-            if match and comment["user"]["login"] == "claude[bot]":
-                return comment["id"], match[1]
+            if comment["body"].startswith("## Claude review") and comment["user"]["login"] == "claude[bot]":
+                match = MARKER.search(comment["body"])
+                return comment["id"], match and match[1]
         if len(comments) < 100:
             return None, None
         page += 1
@@ -73,8 +73,9 @@ def have(commit):
 
 def read_before():
     """The commit that the last finished review read, and that commit merged into today's target branch. The difference between
-    that tree and HEAD is what the pull request changed since then, without what came in from the target branch. Both are None
-    when there was no such review or git can't make the tree; then everything is handed out. Looked up once for each run."""
+    that tree and HEAD is what the pull request changed since then, without what came in from the target branch. The commit is
+    None when there was no such review, and the tree also when git can't make it; then everything is handed out. Looked up once for
+    each run."""
     if not note("last"):
         _, commit = summary_comment()
         tree = None
@@ -87,13 +88,14 @@ def read_before():
                                        capture_output=True, text=True)
                 if merge.returncode in (0, 1):      # 1 is a conflict: its markers are in the tree, so its solution counts as new
                     tree = merge.stdout.split("\n")[0]
-        note("last", f"{commit} {tree}" if tree else "none none")
-    commit, tree = note("last").split()
-    return (None, None) if tree == "none" else (commit, tree)
+        note("last", f"{commit} {tree}")
+    return tuple(None if word == "None" else word for word in note("last").split())
 
 
 def last_read():
-    return read_before()[0]
+    """The commit since which the change is handed out, or None when everything is."""
+    commit, tree = read_before()
+    return commit if tree else None
 
 
 def start():
@@ -264,7 +266,7 @@ def mark_done(part, given):
 
 
 def old(path, first, last):
-    lines = run("git", "show", f"HEAD^1:{path}").split("\n")
+    lines = run("git", "show", f"{start()}:{path}").split("\n")
     for number, line in enumerate(lines[first - 1:last], first):
         print(f"{number:>6} {line[:400]}")
 
@@ -322,7 +324,7 @@ def finish(bugs, incomplete):
                   "Not read: " + ", ".join(f"`{path}`" for path in files)]
     else:
         lines += [f"{found} All {total:,} changed lines{since} were read, up to {head()[:9]}."]
-    seen = last_read() if left else head()
+    seen = read_before()[0] if left else head()
     body = "\n".join(lines) + (f"\n\n<!-- claude-review read={seen} -->" if seen else "")
     if os.environ.get("PR_REVIEW_DRY"):
         print(body)
