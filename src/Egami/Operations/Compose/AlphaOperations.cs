@@ -105,9 +105,12 @@ internal sealed class CopyAlphaOperation(Mask mask) : IRasterOperation, IAreaTra
 /// </summary>
 internal sealed class FlattenOperation(Rgba8 background, bool linear, Colors.LinearCurve? curve = null) : IRasterOperation, ILinearLight, IRunsOnViews
 {
+    /// <summary>Gets the background as values the raster stores, for a raster that is not in sRGB; only without <c>linear</c>.</summary>
+    internal RgbaF32? Stored { get; init; }
+
     public bool UsesLinearLight => linear;
 
-    public IRasterOperation WithCurve(Colors.LinearCurve curve) => new FlattenOperation(background, linear, curve);
+    public IRasterOperation WithCurve(Colors.LinearCurve curve) => new FlattenOperation(background, linear, curve) { Stored = Stored };
 
     public Size OutputSize(Size input)
     {
@@ -139,7 +142,7 @@ internal sealed class FlattenOperation(Rgba8 background, bool linear, Colors.Lin
         Colors.LinearCurve? light = linear ? curve ?? Colors.LinearCurve.Srgb : null;
         RowConverter<TPixel> converter = new(light, inksAsRgb: true);
         (float br, float bg, float bb) = light is null
-            ? (background.R / 255f, background.G / 255f, background.B / 255f)
+            ? Stored is RgbaF32 stored ? (stored.R, stored.G, stored.B) : (background.R / 255f, background.G / 255f, background.B / 255f)
             : (light.LinearFrom8[background.R], light.LinearFrom8[background.G], light.LinearFrom8[background.B]);
         if (converter.BlueFirst)
         {

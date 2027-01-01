@@ -79,7 +79,7 @@ internal static class DngWriter
     /// DNGPrivateData, RawDataUniqueID, OriginalRawFileName and OriginalRawFileData, PreviewDateTime, TimeCodes, FrameRate,
     /// ReelName, CameraLabel and ImageSequenceInfo.
     /// </summary>
-    private static readonly HashSet<int> Identifying = [50735, 50736, 50740, 50781, 50827, 50828, 50971, 51043, 51044, 51081, 51105, 52552];
+    private static readonly HashSet<int> Identifying = [50735, 50736, 50740, 50781, 50827, 50828, 50971, 51043, 51044, 51081, 51105, 52548];
 
     /// <summary>The JPEG quality of the previews: about the size Adobe DNG Converter's are at the same pixel size.</summary>
     private const int PreviewQuality = 80;
@@ -96,6 +96,9 @@ internal static class DngWriter
 
         // Offsets into the source file, to data that is not copied.
         ExtraCameraProfiles,
+
+        // A Content Credentials manifest store: it names who signed the source, and no longer matches the file written.
+        0xCD41,
 
         // RawImageDigest and NewRawImageDigest: the raw data is coded anew, so a source's digests no longer match it.
         50972, 51111,

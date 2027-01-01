@@ -268,9 +268,10 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
             return basePrimaries;
         }
 
-        if (alternate.Primaries is ColorPrimaries theirs && ColorProfile.Create(theirs, TransferFunction.Srgb).ToCodePoints() is ColorCodePoints coded)
+        // An ICC profile's s15.16 numbers give primaries back only to within some millionths.
+        if (alternate.Primaries is ColorPrimaries theirs && ColorProfile.NamedPrimaries(theirs, 1e-4) is byte named)
         {
-            return coded.Primaries;
+            return named;
         }
 
         SaveLosses.Report(context, heic ? "Heic.AlternateColorNotWritten" : "Avif.AlternateColorNotWritten", "The gain map's alternate color space has no H.273 primaries; the file names the base's, so its HDR colors can differ.");

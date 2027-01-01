@@ -6,6 +6,7 @@ using System.Runtime.Intrinsics.X86;
 using System.Text;
 
 using Egami.Metadata;
+using Egami.Operations.Compose;
 using Egami.Pixels;
 using Egami.Simd;
 using Egami.Streaming;
@@ -218,6 +219,21 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
         private readonly Raster<Rgb8> _base;
         private readonly RowWriter<Rgb8> _writer;
 
+        /// <summary>The raster over the sRGB <paramref name="background"/>, first brought into the raster's own color space.</summary>
+        private static Raster<TPixel> Flattened(Raster<TPixel> hdr, Rgba8 background)
+        {
+            using Raster<Rgba8> swatch = Raster.Create(1, 1, new Rgba8(background.R, background.G, background.B, 255), hdr.Context);
+            using Raster<TPixel> converted = swatch.ConvertColor<TPixel>(hdr.Metadata.GetColorProfile());
+            using Raster<RgbaF32> stored = converted.As<RgbaF32>();
+            RgbaF32 value = stored.Row(0)[0];
+            FlattenOperation flatten = new(Rounded(value), linear: false) { Stored = value };
+            return hdr.Derive(o => o.Add(flatten));
+
+            static Rgba8 Rounded(RgbaF32 c) => new(Byte(c.R), Byte(c.G), Byte(c.B), 255);
+
+            static byte Byte(float v) => (byte)Math.Clamp((v * 255f) + 0.5f, 0f, 255f);
+        }
+
         internal UltraHdrWriter(Stream output, Raster<TPixel> hdr, Colors.GainMapOptions options, JpegWriterOptions jpeg, EgamiContext context)
         {
             if (jpeg.ColorType != JpegColorType.Auto || jpeg.Precision != 8)
@@ -227,7 +243,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
 
             // The background goes under the HDR pixels before they are split into the SDR base and the map.
             using Raster<TPixel>? flat = jpeg.Background is Rgba8 background && TPixel.Layout.Alpha != AlphaKind.None
-                ? hdr.Derive(o => o.Flatten(background))
+                ? Flattened(hdr, background)
                 : null;
             (_base, _) = Colors.GainMap.Encode(flat ?? hdr, null, options);
             try
@@ -376,7 +392,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
         }
 
         JpegDetails? details = metadata.FormatDetails as JpegDetails;
-        WriteXmp(writer, (xmp ?? metadata.Xmp).Span, details is null ? default : details.ExtendedXmp.Span, details?.ExtendedXmpGuid);
+        WriteXmp(writer, xmp ?? metadata.Xmp, xmp is not null || metadata.XmpIsEdited, details is null ? default : details.ExtendedXmp.Span, details?.ExtendedXmpGuid);
         WritePhotoshop(writer, metadata, details?.PhotoshopResources ?? default);
 
         foreach (TextEntry entry in metadata.Text)
@@ -417,12 +433,14 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
     }
 
     /// <summary>
-    /// The XMP packet in one APP1 segment. A packet too large for one segment moves whole into extended XMP, behind a small
-    /// standard packet that names it by the MD5 of its bytes, as the XMP specification part 3 describes; an extended part read
-    /// from a JPEG is written back after the standard packet it came with.
+    /// The XMP packet in one APP1 segment. A packet too large for one segment continues in extended XMP, as the XMP
+    /// specification part 3 describes: one Egami wrote from parsed properties (<paramref name="rebuilt"/>) keeps what fits,
+    /// the gain map properties among it, in the standard packet; any other moves whole, behind a small standard packet that
+    /// names it by the MD5 of its bytes. An extended part read from a JPEG is written back after the packet it came with.
     /// </summary>
-    private static void WriteXmp(JpegBitWriter writer, ReadOnlySpan<byte> xmp, ReadOnlySpan<byte> extended, string? readGuid)
+    private static void WriteXmp(JpegBitWriter writer, ReadOnlyMemory<byte> packet, bool rebuilt, ReadOnlySpan<byte> extended, string? readGuid)
     {
+        ReadOnlySpan<byte> xmp = packet.Span;
         if (xmp.IsEmpty)
         {
             return;
@@ -443,7 +461,13 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
         }
 
         int maxStandard = ushort.MaxValue - 2 - XmpId.Length;
-        if (xmp.Length > maxStandard)
+        if (xmp.Length > maxStandard && rebuilt && ExtendedXmp.TrySplit(packet, out ReadOnlyMemory<byte> standard, out ReadOnlyMemory<byte> rest, out string restGuid))
+        {
+            xmp = standard.Span;
+            extended = rest.Span;
+            name = restGuid;
+        }
+        else if (xmp.Length > maxStandard)
         {
             extended = xmp;
             name = Guid(extended);

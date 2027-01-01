@@ -303,7 +303,7 @@ public sealed class RawDetails : FormatDetails
     internal int StoredOrientation { get; set; }
 
     /// <summary>Gets or sets whether the raw data is integers, which a mosaic loaded as floats holds scaled to 0 to 1.</summary>
-    internal bool IntegerData { get; set; }
+    internal bool? IntegerData { get; set; }
 
     /// <inheritdoc/>
     public override FormatDetails Copy()

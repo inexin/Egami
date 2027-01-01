@@ -43,6 +43,7 @@ internal sealed class FitsWriter : ExtendedWriter
         });
         int planes = IsGray<TPixel>() ? 1 : 3;
         FitsDetails? details = start.Metadata.FormatDetails as FitsDetails;
+        details = start.Options.StripMetadata ? details?.Stripped() : details;
         List<string> cards =
         [
             Card("SIMPLE", true, "conforms to FITS standard"),

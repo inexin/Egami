@@ -462,15 +462,7 @@ internal abstract class LayerFlattener
         if (_bytes + bytes > _context.Limits.MaxTotalBytes)
         {
             // The buffers kept for reuse are not needed: give them back first.
-            foreach (float[]? spare in (float[]?[])[_spareCanvas, _sparePlane])
-            {
-                if (spare is not null)
-                {
-                    Release(spare);
-                }
-            }
-
-            _spareCanvas = _sparePlane = null;
+            ReleaseSpares();
         }
 
         Charge(floats / _stride);
@@ -484,6 +476,20 @@ internal abstract class LayerFlattener
         _rented[buffer] = bytes;
         _bytes += bytes;
         return buffer;
+    }
+
+    /// <summary>Returns the buffers kept for reuse to the pool.</summary>
+    private protected void ReleaseSpares()
+    {
+        foreach (float[]? spare in (float[]?[])[_spareCanvas, _sparePlane])
+        {
+            if (spare is not null)
+            {
+                Release(spare);
+            }
+        }
+
+        _spareCanvas = _sparePlane = null;
     }
 
     /// <summary>Returns a buffer from <see cref="Allocate"/> to the pool.</summary>

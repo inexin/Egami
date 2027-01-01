@@ -1,6 +1,8 @@
+using System.Numerics;
 using System.Text;
 
 using Egami.Formats.Extended.Layers;
+using Egami.Formats.Extended.Layers.Filters;
 using Egami.Formats.Extended.Tests.Krita;
 using Egami.Formats.Extended.Tests.OpenRaster;
 using Egami.Formats.Extended.Tests.Xcf;
@@ -124,6 +126,143 @@ public class LayeredLimitTests
         LimitExceededException e = Assert.Throws<LimitExceededException>(() => Load(data, new SafetyLimits { MaxPixels = maxPixels }));
         Assert.Equal(nameof(SafetyLimits.MaxPixels), e.LimitName);
         Load(data, new SafetyLimits());
+    }
+
+    [Fact]
+    public void KritaFiltersThatNameOneSettingsFileShareIt()
+    {
+        byte[] data = KritaFilterMasks(3, _ => "m", [("m", "0;1;1.2;0;1")]);
+
+        using LayeredDocument document = LayeredImage.ReadLayers(new MemoryStream(data), context: EgamiContext.Default.WithExtendedFormats());
+        IReadOnlyList<LayeredFilter> filters = document.Layers[0].Filters;
+        Assert.Equal(3, filters.Count);
+        Assert.All(filters, f => Assert.Same(filters[0].Settings, f.Settings));
+        Assert.Equal("0;1;1.2;0;1", filters[0].Settings["lightness"]);
+    }
+
+    [Fact]
+    public void KritaFilterSettingsCountAgainstTheByteLimit()
+    {
+        string padded = "0;1;1.2;0;1" + new string(' ', 100_000);
+        byte[] data = KritaFilterMasks(20, i => $"m{i}", Enumerable.Range(0, 20).Select(i => ($"m{i}", padded)));
+        SafetyLimits limits = new() { MaxTotalBytes = 1 << 20 };
+
+        LimitExceededException e = Assert.Throws<LimitExceededException>(() => Load(data, limits));
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
+        e = Assert.Throws<LimitExceededException>(() => LayeredImage.ReadLayers(new MemoryStream(data), context: EgamiContext.Default.WithExtendedFormats() with { Limits = limits }).Dispose());
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
+
+        // One file that every mask names is read and counted once.
+        Load(KritaFilterMasks(20, _ => "m0", [("m0", padded)]), limits);
+    }
+
+    [Fact]
+    public void KritaFiltersWithTheSameLevelsShareOneGrid()
+    {
+        byte[] data = KritaFilterMasks(100, i => $"m{i % 2}", [("m0", "0;1;1.2;0;1"), ("m1", "0;1;1.2;0;1")]);
+        Load(data, SafetyLimits.Default);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        Load(data, SafetyLimits.Default);
+
+        // A grid is 431 KB, so one each would take 43 MB.
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 8 << 20);
+    }
+
+    [Fact]
+    public void KritaLightnessGridsCountAsFilterWork()
+    {
+        byte[] data = KritaFilterMasks(20, i => $"m{i}", Enumerable.Range(0, 20).Select(i => ($"m{i}", $"0;1;1.{i + 1:00};0;1")));
+
+        // 20 different grids of 35,937 colors; 64 times MaxPixels is 64,000.
+        LimitExceededException e = Assert.Throws<LimitExceededException>(() => Load(data, new SafetyLimits { MaxPixels = 1_000 }));
+        Assert.Equal(nameof(SafetyLimits.MaxPixels), e.LimitName);
+        Load(data, SafetyLimits.Default);
+    }
+
+    [Fact]
+    public void KritaCurveTablesCountAgainstTheByteLimit()
+    {
+        // Five curves are 5 tables of 4,097 values, 82 KB a filter: 8 MB for 100 that differ, 82 KB for 100 alike.
+        static byte[] Curves(Func<int, string> file, string? name = null, string layer = "", params (string, byte[])[] more)
+        {
+            string masks = KraFile.Masks(Enumerable.Range(0, 100).Select(i => KraFile.Mask(file(i), "filtermask", "filtername=\"perchannel\"")
+                .Replace($" name=\"{file(i)}\"", $" name=\"{name ?? file(i)}\"", StringComparison.Ordinal)).ToArray());
+            return KraFile.Create(
+                1,
+                1,
+                KraFile.Layer("p", attributes: layer, content: masks),
+                [
+                    .. KraFile.Paint("p", 1, 1, 4, (_, _) => [10, 100, 200, 255]),
+                    .. Enumerable.Range(0, 100).Select(file).Distinct().Select((name, n) => (KraFile.Path(name + ".filterconfig"), Encoding.UTF8.GetBytes(
+                        $"""<params version="1">{string.Concat(Enumerable.Range(0, 5).Select(c => $"<param name=\"curve{c}\">0,0;0.5,0.{n + 100};1,1;</param>"))}</params>"""))),
+                    .. more,
+                ]);
+        }
+
+        SafetyLimits limits = new() { MaxTotalBytes = 1 << 20 };
+        byte[] different = Curves(i => $"m{i}");
+
+        LimitExceededException e = Assert.Throws<LimitExceededException>(() => Load(different, limits));
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
+        e = Assert.Throws<LimitExceededException>(() => LayeredImage.ReadLayers(new MemoryStream(different), context: EgamiContext.Default.WithExtendedFormats() with { Limits = limits }).Dispose());
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
+
+        // Masks of one name are counted too.
+        e = Assert.Throws<LimitExceededException>(() => LayeredImage.ReadLayers(new MemoryStream(Curves(i => $"m{i}", "m")), context: EgamiContext.Default.WithExtendedFormats() with { Limits = limits }).Dispose());
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
+
+        // A hidden layer's too: a caller can show it and flatten.
+        e = Assert.Throws<LimitExceededException>(() => LayeredImage.ReadLayers(new MemoryStream(Curves(i => $"m{i}", "m", "visible=\"0\"")), context: EgamiContext.Default.WithExtendedFormats() with { Limits = limits }).Dispose());
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
+
+        // A mask's selection, already read when the tables pass the limit, is released.
+        WatchedMemory memory = new();
+        byte[] selected = Curves(i => $"m{i}", more: [(KraFile.Path("m0.pixelselection"), KraFile.Tiles(1, [])), (KraFile.Path("m0.pixelselection.defaultpixel"), [0])]);
+        Assert.Throws<LimitExceededException>(() => LayeredImage.ReadLayers(new MemoryStream(selected), context: EgamiContext.Default.WithExtendedFormats() with { Limits = limits, Memory = memory }).Dispose());
+        Assert.Equal(0, memory.Held);
+
+        Load(different, SafetyLimits.Default);
+        Load(Curves(_ => "m"), limits);
+    }
+
+    [Theory]
+    [InlineData(1L << 30, true)]
+    [InlineData(1L << 10, false)]
+    public void KritaLightnessGridsAreKeptOnlyWithinTheByteLimit(long maxBytes, bool kept)
+    {
+        KritaFilterCache cache = new(gray: false, floating: false, maxBytes);
+
+        Vector3[] first = cache.LightnessGrid((0, 1, 2, 0, 1), null, work: null);
+
+        Assert.Equal(kept, ReferenceEquals(first, cache.LightnessGrid((0, 1, 2, 0, 1), null, work: null)));
+    }
+
+    /// <summary>A layer with levels masks, mask <c>i</c> named <paramref name="file"/><c>(i)</c>, and their settings files.</summary>
+    private static byte[] KritaFilterMasks(int count, Func<int, string> file, IEnumerable<(string File, string Lightness)> settings)
+    {
+        string masks = KraFile.Masks(Enumerable.Range(0, count).Select(i => KraFile.Mask(file(i), "filtermask", "filtername=\"levels\"")).ToArray());
+        return KraFile.Create(
+            1,
+            1,
+            KraFile.Layer("p", content: masks),
+            [
+                .. KraFile.Paint("p", 1, 1, 4, (_, _) => [10, 100, 200, 255]),
+                .. settings.Select(s => (KraFile.Path(s.File + ".filterconfig"), Encoding.UTF8.GetBytes($"""<params version="1"><param name="lightness">{s.Lightness}</param></params>"""))),
+            ]);
+    }
+
+    [Fact]
+    public void FilterBuffersUseWhatTheCanvasesKeptForReuseHeld()
+    {
+        byte[] data = KraFile.Create(
+            256,
+            256,
+            KraFile.Layer("adjust", "adjustmentlayer", "filtername=\"invert\" compositeop=\"copy\"") + KraFile.Layer("paint"),
+            KraFile.Paint("paint", 256, 256, 4, (_, _) => [1, 2, 3, 255]));
+
+        // The root canvas and the filter's buffer take 32 bytes a pixel; a canvas kept for reuse would be 16 more.
+        Load(data, new SafetyLimits { MaxTotalBytes = 40 * 256 * 256 });
     }
 
     private static XcfEntry XcfLayer(int side) => new() { Width = side, Height = side, Pixels = new byte[side * side * 4] };

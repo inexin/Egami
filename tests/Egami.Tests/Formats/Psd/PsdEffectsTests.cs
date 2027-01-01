@@ -73,6 +73,34 @@ public class PsdEffectsTests
         Assert.Equal(Red, pixels.Row(Right - 1)[16]);
     }
 
+    /// <summary>The document's global light turns a shadow the same way whether the load keeps metadata or not.</summary>
+    [Fact]
+    public void AFlatteningLoadTakesTheGlobalLightWithoutReadingMetadata()
+    {
+        (string, byte[])[] blocks = Effects(("DrSh", Effect(
+            "DrSh",
+            ("Md  ", new EnumValue("BlnM", "Nrml")),
+            ("Clr ", Rgb(0, 0, 0)),
+            ("Opct", new Unit("#Prc", 100)),
+            ("uglg", true),
+            ("lagl", new Unit("#Ang", 90)),
+            ("Dstn", new Unit("#Pxl", 4)),
+            ("Ckmt", new Unit("#Prc", 100)),
+            ("blur", new Unit("#Pxl", 0)))));
+        // Resource 1037, the global light angle: 0 degrees, from the right, so the shadow falls to the left.
+        byte[] angle = [.. "8BIM"u8, 4, 13, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0];
+        byte[] file = Write(blocks, null, 255, (Left, Left, Right, Right), angle);
+
+        using Raster<Rgba8> read = Raster.Load<Rgba8>(file, options: new PsdReaderOptions { Composite = PsdComposite.Flatten });
+        using Raster<Rgba8> unread = Raster.Load<Rgba8>(file, options: new PsdReaderOptions { Composite = PsdComposite.Flatten, ReadMetadata = false });
+
+        Assert.Equal(new Rgba8(0, 0, 0, 255), unread.Row(16)[Left - 2]);
+        for (int y = 0; y < read.Height; y++)
+        {
+            Assert.True(read.Row(y).SequenceEqual(unread.Row(y)), $"Row {y} differs.");
+        }
+    }
+
     /// <summary>With the interior effects blended as a group, the fill opacity thins the content though only a shadow is on.</summary>
     [Fact]
     public void FillOpacityAppliesWithOnlyExteriorEffects()
@@ -406,7 +434,7 @@ public class PsdEffectsTests
     /// Writes the 32-pixel 8-bit RGB file: a white background over the canvas, then the red square with a transparency channel
     /// (opaque), its fill opacity and <paramref name="blocks"/>; the pattern table, if any, after the layer info.
     /// </summary>
-    private static byte[] Write((string Key, byte[] Data)[] blocks, byte[]? pattern, int fill, (int Top, int Left, int Bottom, int Right) square)
+    private static byte[] Write((string Key, byte[] Data)[] blocks, byte[]? pattern, int fill, (int Top, int Left, int Bottom, int Right) square, byte[]? resources = null)
     {
         using MemoryStream info = new();
         void I16(int v) { Span<byte> b = stackalloc byte[2]; BinaryPrimitives.WriteInt16BigEndian(b, (short)v); info.Write(b); }
@@ -486,7 +514,8 @@ public class PsdEffectsTests
         U16(8);
         U16(3);
         U32(0);
-        U32(0);
+        U32(resources?.Length ?? 0);
+        file.Write(resources);
         int global = pattern is null ? 0 : 12 + pattern.Length;
         U32(4 + info.Length + 4 + global);
         U32(info.Length);

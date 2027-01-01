@@ -144,6 +144,66 @@ public class TiffUnitBoundsTests
         Assert.InRange(p.A, expected.A - 2, Math.Min(255, expected.A + 2));
     }
 
+    [Fact]
+    public void ARegionOfAPageOfManySamplesCostsTheTilesItTouches()
+    {
+        // 512 x 512 pixels of 64 samples are 16 MB, one 64 x 64 tile 256 KB; every tile is the same block.
+        const int Tiles = 64, Samples = 64;
+        byte[] data = Tiff(
+            [new byte[64 * 64 * Samples]],
+            offsets => [Long(256, 512), Long(257, 512), Short(258, [.. Enumerable.Repeat((ushort)8, Samples)]), Short(259, 1), Short(262, 1),
+                Short(277, Samples), Short(322, 64), Short(323, 64), Long(324, [.. Enumerable.Repeat(offsets[0], Tiles)]),
+                Long(325, [.. Enumerable.Repeat(64u * 64 * Samples, Tiles)])]);
+        EgamiContext context = EgamiContext.Default with { Limits = SafetyLimits.Default with { MaxTotalBytes = 4 << 20 } };
+
+        using Raster<Gray8> part = Raster.Load<Gray8>(data, context, new ReaderOptions { Region = new Rect(0, 0, 64, 64) });
+
+        Assert.Equal(64, part.Width);
+        Assert.Throws<LimitExceededException>(() => Raster.Load<Gray8>(data, context));
+    }
+
+    [Fact]
+    public void PlanarJpegInksAreReadAsStored()
+    {
+        byte[] plane = GrayJpeg(40);
+        byte[] data = PlanarJpeg(plane, plane, plane, plane, Short(262, 5));
+
+        using Raster<Cmyk8> raster = Raster.Load<Cmyk8>(data);
+
+        Cmyk8 p = raster.GetPixel(8, 8);
+        Assert.InRange(p.C, 37, 43);
+        Assert.InRange(p.K, 37, 43);
+    }
+
+    [Fact]
+    public void PlanarJpegColorsWithAssociatedAlphaAreDividedByIt()
+    {
+        byte[] color = GrayJpeg(100);
+        byte[] data = PlanarJpeg(color, color, color, GrayJpeg(128), Short(262, 2), Short(338, 1));
+
+        using Raster<Rgba8> raster = Raster.Load<Rgba8>(data);
+
+        Rgba8 p = raster.GetPixel(8, 8);
+        Assert.InRange(p.R, 194, 204);
+        Assert.InRange(p.B, 194, 204);
+        Assert.InRange(p.A, 126, 130);
+    }
+
+    private static byte[] GrayJpeg(byte value)
+    {
+        using Raster<Gray8> gray = Raster.Create(16, 16, new Gray8(value));
+        MemoryStream stream = new();
+        gray.Save(stream, JpegFormat.Info, new JpegWriterOptions { Quality = 100 });
+        return stream.ToArray();
+    }
+
+    // A 16 x 16 page of four 8-bit samples, each plane a gray JPEG stream.
+    private static byte[] PlanarJpeg(byte[] first, byte[] second, byte[] third, byte[] fourth, params (int Tag, int Type, uint[] Values)[] more)
+        => Tiff(
+            [first, second, third, fourth],
+            offsets => [Long(256, 16), Long(257, 16), Short(258, 8, 8, 8, 8), Short(259, 7), Long(273, offsets), Short(277, 4), Long(278, 16),
+                Long(279, (uint)first.Length, (uint)second.Length, (uint)third.Length, (uint)fourth.Length), Short(284, 2), .. more]);
+
     private static byte[] WithoutAdobe(byte[] jpeg)
     {
         for (int at = 2; at + 4 <= jpeg.Length && jpeg[at] == 0xFF;)

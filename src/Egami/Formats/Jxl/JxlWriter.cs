@@ -15,7 +15,8 @@ namespace Egami.Formats.Jxl;
 
 /// <summary>
 /// Writes lossless JPEG XL (Phase 2.9.3): the raster's samples as they are (8 or 16 bit, half or single float; gray or RGB;
-/// alpha when it is not opaque everywhere), coded by <see cref="JxlLosslessEncoder"/> at the effort the options ask for. The
+/// alpha when it is not opaque everywhere), coded by <see cref="JxlLosslessEncoder"/> at the effort the options ask for;
+/// narrow-range gray is written as RGB. The
 /// color space is an enumerated encoding when it is sRGB, linear sRGB, PQ or HLG, else the ICC profile; EXIF and XMP go in
 /// boxes of the container, which a file without them does without, and the EXIF orientation also into the codestream header.
 /// Every pixel is needed before the first byte, so rows are gathered and encoded at <see cref="RowEncoder{TPixel}.Complete"/>.
@@ -249,6 +250,13 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             return (new JxlColorEncoding(), null);
         }
 
+        // Narrow-range gray is coded full range (ExpandsGray), so the space named is full range, whichever tag said narrow.
+        ColorProfile own = metadata.GetColorProfile();
+        if (ExpandsGray(gray, own) && (metadata.CodePoints is not null || !options.StripMetadata) && own.Transfer is TransferFunction shape)
+        {
+            return EncodingOf(ColorProfile.CreateGray(shape, own.White), gray: true);
+        }
+
         // A curve is saved in an ICC profile, so a picture with one names its colors by that profile.
         if (!gray && !options.StripMetadata && metadata.Hdr?.AdaptiveToneMap is not null && options.ProfileToWrite(metadata) is var curved && IccToneMap.CanHold(curved.Span))
         {
@@ -305,6 +313,12 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         // Without an ICC profile the primaries and gamma say what the colors are; a stripped profile leaves sRGB.
         return metadata.IccProfile.IsEmpty ? EncodingOf(metadata.GetColorProfile(), gray) : (new JxlColorEncoding(), null);
     }
+
+    /// <summary>
+    /// Gets whether lossy coding expands pixels under <paramref name="profile"/> to full range: gray in a narrow-range space,
+    /// as the gray spaces a JPEG XL file names are full range.
+    /// </summary>
+    internal static bool ExpandsGray(bool gray, ColorProfile profile) => gray && profile.IsNarrowRange;
 
     /// <summary>
     /// Gets <paramref name="profile"/> as an enumerated color encoding (a gray file takes its white point and curve), or as an
@@ -517,11 +531,17 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     private sealed class Encoder<TPixel>(Stream output, EncodeStart<TPixel> start, JxlWriterOptions options, List<JxlExtraPlane> extras, bool cmyk, float lossyDistance = 0) : RowEncoder<TPixel>
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        private readonly Planes _planes = new(TPixel.Layout, start.Width, start.Height);
+        private readonly Planes _planes = new(TPixel.Layout, start.Width, start.Height, lossyDistance == 0 && WritesGrayAsColor<TPixel>(start.Metadata, options));
         private readonly IntermediateRow _row = new(start.Width);
         private readonly int[]? _black = cmyk ? new int[start.Width * start.Height] : null;
         private Cmyk16[]? _inks;
         private int _rows;
+
+        // Lossy coding without XYB expands narrow-range gray, which the file names full range; lossless keeps the samples.
+        private readonly ColorTransform? _fullSignal = lossyDistance > 0 && start.Metadata.GetColorProfile() is var narrow
+            && ExpandsGray(TPixel.Layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha, narrow) ? ColorTransform.Create(narrow, narrow.FullRange) : null;
+
+        private TPixel[]? _expanded;
 
         public override void WriteRow(ReadOnlySpan<TPixel> row)
         {
@@ -548,6 +568,13 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
 
                 _rows++;
                 return;
+            }
+
+            if (_fullSignal is not null)
+            {
+                _expanded ??= new TPixel[start.Width];
+                _fullSignal.Apply<TPixel, TPixel>(row, _expanded);
+                row = _expanded;
             }
 
             switch (_planes.Kind)
@@ -582,7 +609,8 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         {
             ArgumentNullException.ThrowIfNull(raster);
             int threads = start.Context.MaxParallelism;
-            if (_black is not null || _planes.Kind != PixelChannelType.Unorm8 || _rows != 0 || (long)start.Width * start.Height < 1 << 18)
+            // The bands take the raster's own rows, so samples to expand go row by row.
+            if (_black is not null || _fullSignal is not null || _planes.Kind != PixelChannelType.Unorm8 || _rows != 0 || (long)start.Width * start.Height < 1 << 18)
             {
                 foreach (int y in base.WriteWhole(raster))
                 {
@@ -687,7 +715,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     {
         // In XYB through linear light, or with JxlLossyMode.Rgb and for CMYK the samples as they are.
         private readonly JxlLinearRows? _rows = CodesSamples<TPixel>(options, start.Metadata) ? null : new(start.Width, start.Height, XybProfile(start.Metadata), TPixel.Layout);
-        private readonly JxlOriginalRows? _original = CodesSamples<TPixel>(options, start.Metadata) ? new(start.Width, start.Height, start.Metadata.GetColorProfile(), TPixel.Layout) : null;
+        private readonly JxlOriginalRows? _original = CodesSamples<TPixel>(options, start.Metadata) ? new(start.Width, start.Height, SamplesProfile<TPixel>(start.Metadata), TPixel.Layout) : null;
         private readonly int _alphaBits = TPixel.Layout.ChannelType == PixelChannelType.Unorm8 ? 8 : 16;
         private readonly int[]? _alpha = TPixel.Layout.Alpha != AlphaKind.None ? new int[start.Width * start.Height] : null;
         private Rgba8[]? _rgba8;
@@ -806,6 +834,24 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     private static bool CodesSamples<TPixel>(JxlWriterOptions options, RasterMetadata metadata)
         where TPixel : unmanaged, IPixelType<TPixel>
         => options.LossyMode != JxlLossyMode.Perceptual || HasInks<TPixel>(metadata.GetColorProfile());
+
+    /// <summary>
+    /// Gets whether a lossless file holds gray pixels as RGB: JPEG XL names a gray space full range, so narrow-range gray
+    /// keeps both its samples and its range only under the narrow-range RGB profile.
+    /// </summary>
+    private static bool WritesGrayAsColor<TPixel>(RasterMetadata metadata, WriterOptions options)
+        where TPixel : unmanaged, IPixelType<TPixel>
+        => TPixel.Layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha
+            && metadata.GetColorProfile() is { IsNarrowRange: true, Model: ColorModel.Rgb }
+            && (metadata.CodePoints is not null || !options.StripMetadata);
+
+    /// <summary>Gets the profile samples coded as they are are read by: a CMYK one only for pixels that are its inks.</summary>
+    private static ColorProfile SamplesProfile<TPixel>(RasterMetadata metadata)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        ColorProfile profile = metadata.GetColorProfile();
+        return HasInks<TPixel>(profile) ? profile : XybProfile(metadata);
+    }
 
     /// <summary>Gets the profile XYB coding reads pixels by: RGB or gray pixels under a CMYK profile are sRGB.</summary>
     private static ColorProfile XybProfile(RasterMetadata metadata)
@@ -963,11 +1009,12 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         private readonly int[][] _color;
         private readonly int[]? _alpha;
 
-        internal Planes(PixelLayoutInfo layout, int width, int height)
+        /// <summary>Makes the planes of <paramref name="layout"/>'s samples, three of them for gray when <paramref name="asColor"/>.</summary>
+        internal Planes(PixelLayoutInfo layout, int width, int height, bool asColor = false)
         {
             _width = width;
             _height = height;
-            bool gray = layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha;
+            bool gray = !asColor && layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha;
             // Uninitialized: every row writes all its samples, and the encode refuses to start before every row came. Zeroing
             // a large image's planes on one thread took as long as filling them on all.
             _color = [.. Enumerable.Range(0, gray ? 1 : 3).Select(_ => GC.AllocateUninitializedArray<int>(width * height))];
@@ -1177,7 +1224,9 @@ public sealed class JxlWriterOptions : WriterOptions
     /// Gets whether to write lossless (Modular, every sample exact) or lossy (VarDCT in XYB) data, or <see langword="null"/>
     /// (the default) to keep the kind of the JPEG XL file the raster was read from (lossless for a Modular file without XYB),
     /// and write lossy otherwise, as cjxl does for PNG input. <see cref="Quality"/> 100 with no <see cref="Distance"/> also
-    /// writes lossless unless this is <see langword="false"/>.
+    /// writes lossless unless this is <see langword="false"/>. A lossless file of narrow-range gray (code points with
+    /// <see cref="ColorCodePoints.FullRange"/> off) holds it as RGB, the samples unchanged, since JPEG XL cannot say that a
+    /// gray space is narrow range: it loads as color.
     /// </summary>
     public bool? Lossless { get; init; }
 

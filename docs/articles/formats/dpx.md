@@ -38,7 +38,9 @@ What the header says that the pixels do not is kept in `RasterMetadata.FormatDet
 descriptor, depth, packing, byte order, transfer and colorimetric codes, and the file (name, time, creator, project,
 copyright), film (manufacturer, type, offset, prefix, count, format, frame position, sequence length, frame rate, frame id,
 slate) and television (timecode, user bits, frame rate) fields; `CineonDetails` the channels, depth, packing, orientation,
-text and film fields. The writers write them back, so a frame keeps its timecode and slate through a save.
+text and film fields. The writers write them back, so a frame keeps its timecode and slate through a save. With
+`StripMetadata` the text, film and television fields are left out; depth, packing, orientation and transfer stay, and DPX names
+Egami as the creator.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#dpx-details)]
 

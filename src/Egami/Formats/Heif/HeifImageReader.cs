@@ -517,8 +517,7 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         List<string> unsupported = [];
         if (file.Overlay is HeifOverlay overlay)
         {
-            int[] canvas = Overlay(file, codec, overlay, input, unsupported, out int channels, out int depth);
-            points = file.Nclx is null ? codec.CodePoints : file.CodePoints;
+            int[] canvas = Overlay(file, codec, overlay, input, unsupported, out int channels, out int depth, out points);
             rows = new PixelRows(channels, depth, (row, column, samples) =>
                 canvas.AsSpan((((y + row) * overlay.Width) + x + column) * channels, samples.Length).CopyTo(samples));
         }
@@ -713,7 +712,7 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
     }
 
     /// <summary>Gets the orientation that undoes another.</summary>
-    private static ImageOrientation Inverse(ImageOrientation orientation) => orientation switch
+    internal static ImageOrientation Inverse(ImageOrientation orientation) => orientation switch
     {
         ImageOrientation.Rotate90 => ImageOrientation.Rotate270,
         ImageOrientation.Rotate270 => ImageOrientation.Rotate90,
@@ -822,8 +821,9 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
     /// output depth), then each layer's output image (its clean aperture, irot and imir applied) converted to RGB and drawn over it in
     /// order at its offset, source over with its alpha image, clipped to the canvas.
     /// </summary>
-    private int[] Overlay(HeifImage file, IHeifCodec codec, HeifOverlay overlay, EgamiInput input, List<string> unsupported, out int channels, out int depth)
+    private int[] Overlay(HeifImage file, IHeifCodec codec, HeifOverlay overlay, EgamiInput input, List<string> unsupported, out int channels, out int depth, out ColorCodePoints points)
     {
+        points = file.CodePoints;
         bool mono = file.Monochrome, alpha = file.HasAlpha;
         int color = mono ? 1 : 3;
         channels = color + (alpha ? 1 : 0);
@@ -889,6 +889,8 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
             {
                 decoded = Spend(decoded, (long)itemWidth * itemHeight);
                 layer = Cell(file, codec, item, input);
+                // Read before the alpha image decodes, which may state another color and range.
+                points = file.Nclx is null ? codec.CodePoints : file.CodePoints;
                 // A stream may hold a larger picture than its item states; what was decoded past that counts too.
                 long pixels = Math.Max((long)layer.Width * layer.Height, layer.CodedPixels);
                 long larger = Math.Max(0, pixels - ((long)itemWidth * itemHeight));
@@ -910,7 +912,7 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
                     premultiplied = found.Premultiplied;
                 }
 
-                converter = Converter(new HeifConversion(layer, cover, premultiplied, file.Nclx is null ? codec.CodePoints : file.CodePoints, true));
+                converter = Converter(new HeifConversion(layer, cover, premultiplied, points, true));
                 if (!converter.Supported)
                 {
                     unsupported.Add("layer");

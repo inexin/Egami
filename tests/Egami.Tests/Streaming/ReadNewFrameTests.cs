@@ -1,3 +1,5 @@
+using Egami.Colors;
+using Egami.Formats;
 using Egami.Formats.Png;
 using Egami.Pixels;
 
@@ -41,6 +43,30 @@ public class ReadNewFrameTests
         {
             Assert.Equal(new Rgba8(1, 2, (byte)y, 255), frame.GetPixel(5, y));
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AGrayFrameConvertedToAnotherSpaceCarriesItsGrayProfile(bool incremental)
+    {
+        using MemoryStream file = new();
+        using (Raster<Gray8> gray = Raster.Create(8, 8, new Gray8(100)))
+        {
+            gray.Save(file, PngFormat.Info);
+        }
+
+        ReaderOptions options = new() { ConvertColorTo = ColorProfile.DisplayP3 };
+        using RasterDecoder decoder = incremental ? RasterDecoder.OpenIncremental(options: options) : RasterDecoder.Open(new MemoryStream(file.ToArray()), options: options);
+        if (incremental)
+        {
+            decoder.Append(file.ToArray());
+            decoder.EndOfInput();
+        }
+
+        using Raster<Gray8> frame = decoder.ReadFrame<Gray8>()!;
+
+        Assert.Equal(ColorModel.Gray, ColorProfile.FromIcc(frame.Metadata.IccProfile.Span).Model);
     }
 
     private static byte[] Png()

@@ -1055,6 +1055,23 @@ internal static class JxlImageDecoder
         }
     }
 
+    // The RGB space of a gray one: Rec. 709 primaries (Rec. 2100 for PQ and HLG) under its curve and white.
+    private static ColorProfile ColorForm(ColorProfile gray)
+    {
+        TransferFunction curve = gray.Transfer!;
+        if (curve.Equals(TransferFunction.Pq) || curve.Equals(TransferFunction.Hlg))
+        {
+            return curve.Equals(TransferFunction.Pq) ? ColorProfile.Rec2100Pq : ColorProfile.Rec2100Hlg;
+        }
+
+        if (gray.White == Chromaticity.D65 && (curve.Equals(TransferFunction.Srgb) || curve.Equals(TransferFunction.Linear)))
+        {
+            return curve.Equals(TransferFunction.Srgb) ? ColorProfile.Srgb : ColorProfile.LinearSrgb;
+        }
+
+        return ColorProfile.Create(ColorPrimaries.Rec709 with { White = gray.White }, curve);
+    }
+
     /// <summary>The metadata a load gives, from the headers and boxes alone.</summary>
     internal static RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
     {
@@ -1079,27 +1096,38 @@ internal static class JxlImageDecoder
 
         // The space the pixels are in (design question 4): the file's ICC profile, sRGB or linear sRGB by hint, else a profile written for it.
         JxlOutput output = file.Output!;
-        if (file.Icc is byte[] icc && !output.Linear && !output.IgnoresIcc)
+        ColorProfile space = output.Profile;
+
+        // Gray that loads as color (float or linear gray with alpha) takes the RGB space of the same curve and white, since
+        // a gray ICC profile cannot describe color pixels.
+        bool grayAsColor = h.ColorChannels == 1 && space.Model == ColorModel.Gray && space.Transfer is not null
+            && JxlReader.NaturalLayout(h, output.Linear).ChannelOrder is not (PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha);
+        if (grayAsColor)
+        {
+            space = ColorForm(space);
+        }
+
+        if (file.Icc is byte[] icc && !output.Linear && !output.IgnoresIcc && !grayAsColor)
         {
             metadata.IccProfile = icc;
             metadata.ColorSpace = ColorSpaceHint.EmbeddedIcc;
         }
-        else if (output.Profile == ColorProfile.Srgb)
+        else if (space == ColorProfile.Srgb)
         {
             metadata.ColorSpace = ColorSpaceHint.Srgb;
         }
-        else if (output.Profile == ColorProfile.LinearSrgb)
+        else if (space == ColorProfile.LinearSrgb)
         {
             metadata.ColorSpace = ColorSpaceHint.Linear;
         }
-        else if (output.Profile.IsEquivalentTo(ColorProfile.Rec2100Pq) || output.Profile.IsEquivalentTo(ColorProfile.Rec2100Hlg))
+        else if (space.IsEquivalentTo(ColorProfile.Rec2100Pq) || space.IsEquivalentTo(ColorProfile.Rec2100Hlg))
         {
             // PQ and HLG as the file says (design question 12), named by their H.273 code points.
-            metadata.CodePoints = output.Profile.IsEquivalentTo(ColorProfile.Rec2100Pq) ? ColorCodePoints.Rec2100Pq : ColorCodePoints.Rec2100Hlg;
+            metadata.CodePoints = space.IsEquivalentTo(ColorProfile.Rec2100Pq) ? ColorCodePoints.Rec2100Pq : ColorCodePoints.Rec2100Hlg;
         }
         else
         {
-            metadata.IccProfile = output.Profile.ToIcc();
+            metadata.IccProfile = space.ToIcc();
             metadata.ColorSpace = ColorSpaceHint.EmbeddedIcc;
         }
 

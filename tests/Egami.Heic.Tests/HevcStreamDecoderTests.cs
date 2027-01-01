@@ -412,6 +412,21 @@ public class HevcStreamDecoderTests
         }
     }
 
+    [Fact]
+    public void LeavesOutAPictureWhoseParameterSetsComeOnlyWithTheFirstIrapPicture()
+    {
+        // A stream cut out of a longer one: a trailing picture's slice, then the parameter sets and the stream from its start.
+        byte[] stream = File.ReadAllBytes(Stream);
+        byte[] trailing = Units(stream).First(unit => ((unit[3] >> 1) & 63) is 0 or 1);
+        using HevcStreamDecoder decoder = new();
+        List<string> frames = [];
+        decoder.Send([.. trailing, .. stream]);
+        Receive(decoder, frames);
+        decoder.Flush();
+        Receive(decoder, frames);
+        Assert.Equal(Expected, frames);
+    }
+
     /// <summary>The stream's NAL units, each with its start code.</summary>
     internal static IEnumerable<byte[]> Units(byte[] stream)
     {

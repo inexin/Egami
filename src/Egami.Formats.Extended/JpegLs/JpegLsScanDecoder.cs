@@ -54,6 +54,14 @@ internal sealed class JpegLsScanDecoder
         for (int i = 0; i < count; i++)
         {
             int id = body[2 * i];
+            for (int j = 0; j < i; j++)
+            {
+                if (body[2 * j] == id)
+                {
+                    throw new JpegLsDataException($"The scan names component {id} twice.");
+                }
+            }
+
             JpegLsComponent component = header.Components.FirstOrDefault(c => c.Id == id)
                 ?? throw new JpegLsDataException($"The scan names component {id}, which the frame does not have.");
             component.Table = body[(2 * i) + 1];

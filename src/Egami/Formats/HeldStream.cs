@@ -90,8 +90,17 @@ internal sealed class HeldStream(long length) : Stream
             return 0;
         }
 
-        foreach ((long start, byte[] bytes) in _held)
+        // The last range that starts at or before the position: a file of many pages holds many.
+        int low = 0, high = _held.Count - 1;
+        while (low <= high)
         {
+            int middle = (low + high) >>> 1;
+            (low, high) = _held[middle].Start <= at ? (middle + 1, high) : (low, middle - 1);
+        }
+
+        if (high >= 0)
+        {
+            (long start, byte[] bytes) = _held[high];
             if (at >= start && at - start < bytes.Length)
             {
                 int n = Math.Min(buffer.Length, bytes.Length - (int)(at - start));

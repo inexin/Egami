@@ -165,6 +165,7 @@ internal sealed class JxlLinearRows
         {
             // Decoded here too, so the highlights stay and the header's PQ or HLG tag is true.
             _grayHdr = true;
+            _fullSignal = profile.IsNarrowRange ? ColorTransform.Create(profile, profile.FullRange) : null;
             _pq = profile.Transfer!.Equals(TransferFunction.Pq);
             IntensityTarget = _pq ? 10000 : 1000;
         }
@@ -247,20 +248,31 @@ internal sealed class JxlLinearRows
     private void MakeFinite<TPixel>(int at)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
+        MakeFinite<TPixel>(Image.Color, at, _width, MaxSample);
+    }
+
+    /// <summary>
+    /// Makes the <paramref name="width"/> samples at <paramref name="at"/> of each color plane finite: NaN becomes 0, infinity
+    /// <paramref name="infinity"/> with its sign, and what is beyond the largest sample kept that sample.
+    /// </summary>
+    internal static void MakeFinite<TPixel>(float[][] color, int at, int width, float infinity)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
         if (TPixel.Layout.ChannelType is not (PixelChannelType.Float16 or PixelChannelType.Float32))
         {
             return;
         }
 
-        foreach (float[] plane in Image.Color)
+        foreach (float[] plane in color)
         {
-            Span<float> row = plane.AsSpan(at, _width);
+            Span<float> row = plane.AsSpan(at, width);
             for (int x = 0; x < row.Length; x++)
             {
                 float v = row[x];
                 if (!(MathF.Abs(v) <= MaxSample))
                 {
-                    row[x] = v > 0 ? MaxSample : v < 0 ? -MaxSample : 0;
+                    float most = float.IsInfinity(v) ? infinity : MaxSample;
+                    row[x] = v > 0 ? most : v < 0 ? -most : 0;
                 }
             }
         }
@@ -275,9 +287,13 @@ internal sealed class JxlLinearRows
         if (Image.IsGray)
         {
             GrayF32[] gray = ArrayPool<GrayF32>.Shared.Rent(_width);
-            if (_grayHdr)
+            if (_grayHdr && _fullSignal is null)
             {
                 PixelConvert.Convert(row, gray.AsSpan(0, _width));
+            }
+            else if (_grayHdr)
+            {
+                _fullSignal!.Apply<TPixel, GrayF32>(row, gray.AsSpan(0, _width));
             }
             else
             {

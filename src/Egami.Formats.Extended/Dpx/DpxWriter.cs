@@ -55,7 +55,7 @@ internal sealed class DpxWriter : ExtendedWriter
             throw new NotSupportedException($"A DPX file holds up to 4 GB; this image needs {size} bytes.");
         }
 
-        byte[] header = Header(start.Width, start.Height, channels, bits, storage, transfer, options.BigEndian, (uint)size, dpx);
+        byte[] header = Header(start.Width, start.Height, channels, bits, storage, transfer, options.BigEndian, (uint)size, start.Options.StripMetadata ? dpx?.Stripped() : dpx);
         return (channels, bits > 8) switch
         {
             (1, false) => new FilmEncoder<TPixel, Gray8>(output, header, start.Width, bits, storage, options.BigEndian),
@@ -195,6 +195,7 @@ internal sealed class CineonWriter : ExtendedWriter
     {
         start.ReportLosses("Cineon", SaveKeeps.Wide);
         CineonDetails? details = start.Metadata.FormatDetails as CineonDetails;
+        details = start.Options.StripMetadata ? details?.Stripped() : details;
         long rowBytes = FilmEncoder.RowBytes(DpxStorage.Filled10A, (long)start.Width * 3);
         long size = CineonReader.HeaderLength + CineonReader.FilmLength + (rowBytes * start.Height);
         if (size > uint.MaxValue)

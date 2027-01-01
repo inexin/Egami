@@ -767,23 +767,35 @@ internal sealed class HeifRewrite : MetadataRewrite
             }
         }
 
-        (int turns, int? mirror) = Transform(orientation);
-        List<HeifAssociation> added = [];
-        if (turns != 0)
-        {
-            added.Add(new HeifAssociation(Property(properties, AvifProperties.Irot, (byte)turns), true));
-        }
-
-        if (mirror is int axis)
-        {
-            added.Add(new HeifAssociation(Property(properties, AvifProperties.Imir, (byte)axis), true));
-        }
-
         foreach (uint id in turned)
         {
-            if (_heif.Item(id) is not HeifItem item || _image.OrientationOf(item) != _image.Orientation || !(IsImage(item) || id == primary.Id))
+            if (_heif.Item(id) is not HeifItem item || !(IsImage(item) || id == primary.Id))
             {
                 continue;
+            }
+
+            // An item stored turned otherwise than the primary image (a gain map or thumbnail) keeps that difference: its own
+            // turn, then the primary's old one undone, then the new one.
+            // A tone map or sample transform is made from items that carry their turn already: stored otherwise, it stays.
+            ImageOrientation own = _image.OrientationOf(item);
+            if (own != _image.Orientation && (item.Type == HeifImage.Tmap || item.Type == HeifImage.Sato))
+            {
+                continue;
+            }
+
+            ImageOrientation next = own == _image.Orientation
+                ? orientation
+                : HeifImage.Combine(HeifImage.Combine(own, HeifImageReader.Inverse(_image.Orientation)), orientation);
+            (int turns, int? mirror) = Transform(next);
+            List<HeifAssociation> added = [];
+            if (turns != 0)
+            {
+                added.Add(new HeifAssociation(Property(properties, AvifProperties.Irot, (byte)turns), true));
+            }
+
+            if (mirror is int axis)
+            {
+                added.Add(new HeifAssociation(Property(properties, AvifProperties.Imir, (byte)axis), true));
             }
 
             if (!items.TryGetValue(id, out List<HeifAssociation>? associations))

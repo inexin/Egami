@@ -280,6 +280,93 @@ public class JxlWritingCheckTests
     }
 
     [Theory]
+    [InlineData(true, JxlLossyMode.Perceptual)]
+    [InlineData(false, JxlLossyMode.Perceptual)]
+    [InlineData(true, JxlLossyMode.Rgb)]
+    [InlineData(false, JxlLossyMode.Rgb)]
+    [InlineData(true, JxlLossyMode.Modular)]
+    [InlineData(false, JxlLossyMode.Modular)]
+    public void LossyNarrowRangeGrayHdrKeepsItsBlackAndWhite(bool pq, JxlLossyMode mode)
+    {
+        ColorCodePoints codes = (pq ? ColorCodePoints.Rec2100Pq : ColorCodePoints.Rec2100Hlg) with { FullRange = false };
+        foreach ((byte stored, int expected) in new[] { ((byte)16, 0), ((byte)126, 128) })
+        {
+            using Raster<Gray8> source = Raster.Create<Gray8>(64, 64, new Gray8(stored));
+            source.Metadata.CodePoints = codes;
+
+            using Raster<Gray8> back = Raster.Load<Gray8>(Save(source, new JxlWriterOptions { Lossless = false, LossyMode = mode }));
+
+            Assert.InRange((int)back.GetPixel(32, 32).L, Math.Max(0, expected - 3), expected + 3);
+
+            // The same with alpha, which keeps its samples, and from a raster large enough to be written in bands.
+            using Raster<GrayAlpha8> alpha = Raster.Create<GrayAlpha8>(600, 600, new GrayAlpha8(stored, 100));
+            alpha.Metadata.CodePoints = codes;
+
+            using Raster<RgbaF32> both = Raster.Load<RgbaF32>(Save(alpha, new JxlWriterOptions { Lossless = false, LossyMode = mode }));
+
+            RgbaF32 pixel = both.GetPixel(300, 300);
+            Assert.InRange(pixel.G * 255, expected - 3, expected + 3);
+            Assert.InRange(pixel.A * 255, 97, 103);
+        }
+    }
+
+    [Fact]
+    public async Task LosslessNarrowRangeGrayKeepsItsSamplesAndRangeAsColor()
+    {
+        ColorCodePoints codes = ColorCodePoints.Rec2100Pq with { FullRange = false };
+        JxlWriterOptions lossless = new() { Lossless = true };
+        using Raster<Gray8> gray = Narrow(new Gray8(16), codes);
+        Check(Save(gray, lossless), new Rgba16(16 * 257, 16 * 257, 16 * 257, 65535), codes);
+
+        using MemoryStream later = new();
+        await gray.SaveAsync(later, JxlFormat.Info, lossless, TestContext.Current.CancellationToken);
+        Check(later.ToArray(), new Rgba16(16 * 257, 16 * 257, 16 * 257, 65535), codes);
+
+        using Raster<GrayAlpha16> alpha = Narrow(new GrayAlpha16(30000, 20000), codes);
+        Check(Save(alpha, lossless), new Rgba16(30000, 30000, 30000, 20000), codes);
+
+        // Large enough to be written in bands.
+        using Raster<Gray8> large = Raster.Create<Gray8>(600, 600, new Gray8(126));
+        large.Metadata.CodePoints = codes;
+        Check(Save(large, lossless), new Rgba16(126 * 257, 126 * 257, 126 * 257, 65535), codes);
+
+        using Raster<Gray8> animation = Narrow(new Gray8(40), codes);
+        animation.Frames.Add(animation.Frames[0]).Row(3)[3] = new Gray8(200);
+        using Raster frames = Raster.Load(Save(animation, lossless));
+        Assert.Equal(2, frames.FrameCount);
+        Assert.Equal(ColorModel.Rgb, frames.Metadata.GetColorProfile().Model);
+        Assert.True(frames.Metadata.GetColorProfile().IsNarrowRange);
+        using Raster<Rgb8> second = frames.As<Rgb8>();
+        Assert.Equal(new Rgb8(40, 40, 40), second.GetPixel(2, 2));
+
+        using Raster<Gray8> bottom = Narrow(new Gray8(16), codes);
+        using Raster<Gray8> top = Narrow(new Gray8(235), codes);
+        using MemoryStream layered = new();
+        JxlImage.WriteLayers(layered, 32, 32, [new JxlLayer(bottom.As<Gray8>()), new JxlLayer(top.As<Gray8>())], lossless);
+        Check(layered.ToArray(), new Rgba16(235 * 257, 235 * 257, 235 * 257, 65535), codes);
+
+        static Raster<TPixel> Narrow<TPixel>(TPixel color, ColorCodePoints codes)
+            where TPixel : unmanaged, IPixelType<TPixel>
+        {
+            Raster<TPixel> raster = Raster.Create(32, 32, color);
+            raster.Metadata.CodePoints = codes;
+            return raster;
+        }
+
+        // The samples as they went in, under a profile that says they are narrow range.
+        static void Check(byte[] file, Rgba16 expected, ColorCodePoints codes)
+        {
+            using Raster back = Raster.Load(file);
+            ColorProfile profile = back.Metadata.GetColorProfile();
+            Assert.Equal(ColorModel.Rgb, profile.Model);
+            Assert.True(profile.IsNarrowRange);
+            Assert.Equal(ColorProfile.FromCodePoints(codes)!.Transfer, profile.Transfer);
+            using Raster<Rgba16> pixels = back.As<Rgba16>();
+            Assert.Equal(expected, pixels.GetPixel(8, 8));
+        }
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void LossyGrayHdrKeepsItsHighlights(bool pq)

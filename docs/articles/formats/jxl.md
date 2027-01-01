@@ -107,6 +107,10 @@ orientation. `JxlWriterOptions` follows cjxl's own knobs, so the same numbers gi
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#save)]
 
+The one raster a lossless file holds in another layout is narrow-range gray (code points with the full-range flag off, as in
+broadcast video): JPEG XL cannot say that a gray space is narrow range, so the file holds the samples unchanged as RGB under
+the narrow-range RGB profile, and it loads as color.
+
 Lossless files give back every pixel exactly, in the raster's own precision: 8 or 16-bit, half or single float, gray or RGB,
 with alpha when it is not opaque everywhere. The effort follows cjxl's: 1 is its fast path, 7 learns a context tree and tries
 palettes and color transforms, 8 and 9 learn from more properties, try more color transforms and weighted predictor settings
@@ -158,7 +162,7 @@ screenshot comes out about as small as with cjxl `--buffering=0`, where cjxl's d
 `Perceptual`, the default, codes in XYB and tunes everything for the eye: errors go where Butteraugli says they show least.
 That suits photos, but not data whose values matter as numbers, such as scientific, medical or print images, or images
 compared by PSNR. `LossyMode` picks one of two other ways, both coding the samples in the image's own color space, with its
-ICC profile kept as it is, gray as gray and CMYK with its black as an extra channel:
+ICC profile kept as it is, gray as gray (narrow-range gray expanded to full range) and CMYK with its black as an extra channel:
 
 - `Rgb` writes VarDCT without XYB and without a color transform, tuned for the mean squared error as cjxl's
   `--disable_perceptual_optimizations` is: flat quantization, no Gaborish or edge-preserving filter, and quantization weights

@@ -96,7 +96,7 @@ public enum DpxTransfer
     ZHomogeneous = 12,
 }
 
-/// <summary>Details only DPX has, kept in <see cref="RasterMetadata.FormatDetails"/>. The writer writes the text, film and television fields back.</summary>
+/// <summary>Details only DPX has, kept in <see cref="RasterMetadata.FormatDetails"/>. The writer writes the text, film and television fields back, unless <see cref="WriterOptions.StripMetadata"/> is set.</summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="dpx-details"/>
 /// </example>
@@ -197,9 +197,20 @@ public sealed class DpxDetails : FormatDetails
 
     /// <inheritdoc/>
     public override FormatDetails Copy() => (DpxDetails)MemberwiseClone();
+
+    /// <summary>Returns a copy with only what says how the samples are stored and read.</summary>
+    internal DpxDetails Stripped()
+    {
+        DpxDetails copy = (DpxDetails)MemberwiseClone();
+        (copy.FileName, copy.CreationTime, copy.Creator, copy.Project, copy.Copyright) = ("", "", "", "", "");
+        (copy.Description, copy.InputDevice, copy.Timecode, copy.UserBits, copy.FrameRate) = ("", "", null, null, null);
+        (copy.FilmManufacturer, copy.FilmType, copy.FilmOffset, copy.FilmPrefix, copy.FilmCount, copy.FilmFormat) = ("", "", "", "", "", "");
+        (copy.FramePosition, copy.SequenceLength, copy.FrameId, copy.SlateInfo) = (null, null, "", "");
+        return copy;
+    }
 }
 
-/// <summary>Details only Cineon has, kept in <see cref="RasterMetadata.FormatDetails"/>. The writer writes the text and film fields back.</summary>
+/// <summary>Details only Cineon has, kept in <see cref="RasterMetadata.FormatDetails"/>. The writer writes the text and film fields back, unless <see cref="WriterOptions.StripMetadata"/> is set.</summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="cineon"/>
 /// </example>
@@ -261,6 +272,10 @@ public sealed class CineonDetails : FormatDetails
 
     /// <inheritdoc/>
     public override FormatDetails Copy() => (CineonDetails)MemberwiseClone();
+
+    /// <summary>Returns a copy with only what says how the samples are stored and read.</summary>
+    internal CineonDetails Stripped()
+        => new() { Channels = Channels, BitsPerSample = BitsPerSample, Packing = Packing, Orientation = Orientation };
 }
 
 /// <summary>Options for reading DPX and Cineon.</summary>

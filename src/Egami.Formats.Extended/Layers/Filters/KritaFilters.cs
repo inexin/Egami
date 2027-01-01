@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Egami.Formats.Extended.Layers.Filters;
 
@@ -9,13 +11,15 @@ namespace Egami.Formats.Extended.Layers.Filters;
 /// </summary>
 internal static class KritaFilters
 {
-    private const int Grid = 33;
+    /// <summary>The colors a side of the grid a lightness curve is read through.</summary>
+    public const int Grid = 33;
 
     /// <summary>Returns the filter, or <see langword="null"/> when Egami has none for it or for its settings.</summary>
     /// <param name="filter">The filter as the file has it.</param>
     /// <param name="gray">Whether the pixels are gray.</param>
     /// <param name="floating">Whether their values reach past 0 and 1.</param>
-    public static LayerFilter? Create(LayeredFilter filter, bool gray, bool floating)
+    /// <param name="cache">Where the filter's lightness grid is kept.</param>
+    public static LayerFilter? Create(LayeredFilter filter, bool gray, bool floating, KritaFilterCache cache)
     {
         LayerFilter? made = filter.Operation switch
         {
@@ -24,7 +28,7 @@ internal static class KritaFilters
             "desaturate" => Desaturate(filter),
 
             // For gray pixels these keep their channels in another order, which no file has shown.
-            "levels" when !gray => Levels(filter),
+            "levels" when !gray => Levels(filter, cache),
             "perchannel" when !gray => Curves(filter),
             "hsvadjustment" when !gray => HueSaturation(filter),
             _ => null,
@@ -82,7 +86,7 @@ internal static class KritaFilters
     /// Levels on each color channel, or on CIE L* alone, the color kept. A level is
     /// <c>black;white;gamma;output black;output white</c>, each 0 to 1 but gamma.
     /// </summary>
-    private static LayerFilter? Levels(LayeredFilter filter)
+    private static LayerFilter? Levels(LayeredFilter filter, KritaFilterCache cache)
     {
         string mode = Text(filter, "mode");
         if (mode.Length == 0 || mode == "lightness")
@@ -98,13 +102,14 @@ internal static class KritaFilters
             // Krita's exports fit a color-managed transform as it is commonly precomputed: the curve as 256 entries, and the
             // whole conversion as a grid of 33 colors a side, interpolated.
             float[]? curve = Table(level);
+            var levels5 = (level[0], level[1], level[2], level[3], level[4]);
             // Made when the filter first draws: a filter is also built only to see whether Egami applies it.
-            Lazy<Vector3[]> grid = new(() => LightnessGrid(curve));
             return new LayerFilter(pixels =>
             {
-                Vector3[] made = grid.Value;
+                Vector3[] made = cache.LightnessGrid(levels5, curve, pixels.Work);
                 pixels.MapColors(c => Interpolate(made, c));
-            });
+            })
+            { Tables = TableBytes(curve) };
         }
 
         if (mode != "channels")
@@ -124,11 +129,12 @@ internal static class KritaFilters
 
         float[]? red = Table(levels[0]), green = Table(levels[1]), blue = Table(levels[2]), alpha = Table(levels[3]);
         LayerFilter colors = Colors(c => new Vector3(Look(red, c.X), Look(green, c.Y), Look(blue, c.Z)));
-        return alpha is null ? colors : new LayerFilter(pixels =>
+        LayerFilter levelled = alpha is null ? colors : new LayerFilter(pixels =>
         {
             colors.Run(pixels);
             pixels.MapAlpha(a => Look(alpha, a));
         });
+        return levelled with { Tables = TableBytes(red, green, blue, alpha) };
 
         // A level is a table of 256 entries in Krita's exports; null for one that changes nothing.
         static float[]? Table(float[]? level) => level is null or [0, 1, 1, 0, 1] ? null : [.. Enumerable.Range(0, 256).Select(i => Apply(level, i / 255f))];
@@ -230,15 +236,27 @@ internal static class KritaFilters
             Look(curves[0], Look(curves[1], c.X)),
             Look(curves[0], Look(curves[2], c.Y)),
             Look(curves[0], Look(curves[3], c.Z))));
-        return curves[4] is null ? colors : new LayerFilter(pixels =>
+        LayerFilter curved = curves[4] is null ? colors : new LayerFilter(pixels =>
         {
             colors.Run(pixels);
             pixels.MapAlpha(a => Look(curves[4], a));
         });
+        return curved with { Tables = TableBytes(curves) };
+    }
+
+    private static long TableBytes(params ReadOnlySpan<float[]?> tables)
+    {
+        long bytes = 0;
+        foreach (float[]? table in tables)
+        {
+            bytes += (long)(table?.Length ?? 0) * sizeof(float);
+        }
+
+        return bytes;
     }
 
     /// <summary>Returns the grid's colors with their CIE L* read through the curve.</summary>
-    private static Vector3[] LightnessGrid(float[]? curve)
+    public static Vector3[] LightnessGrid(float[]? curve)
     {
         Vector3[] grid = new Vector3[Grid * Grid * Grid];
         for (int i = 0; i < grid.Length; i++)
@@ -437,5 +455,92 @@ internal static class KritaFilters
             static float Inverse(float f) => f * f * f > Epsilon ? f * f * f : ((116 * f) - 16) / Kappa;
             static float Encoded(float v) => FilterPixels.Encode(Math.Clamp(v, 0, 1));
         }
+    }
+}
+
+/// <summary>
+/// The Krita filters of one document: each is made once for its operation and settings, which filters that name one settings
+/// file share, and lightness grids are shared by equal levels. The lookup tables and grids kept take no more than a byte limit;
+/// what does not fit is made again when it is needed.
+/// </summary>
+/// <param name="gray">Whether the document's pixels are gray.</param>
+/// <param name="floating">Whether their values reach past 0 and 1.</param>
+/// <param name="maxBytes">The most the tables and grids kept may take.</param>
+internal sealed class KritaFilterCache(bool gray, bool floating, long maxBytes)
+{
+    // A grid takes 431 KB, so only so many are kept.
+    private const int KeptGrids = 64;
+
+    // The first grids are part of any load's cost; each one made after them counts as filter work.
+    private const int FreeGrids = 8;
+
+    private readonly ConcurrentDictionary<(string Operation, IReadOnlyDictionary<string, object> Settings), LayerFilter?> _made = new();
+    private readonly Dictionary<(float, float, float, float, float), Vector3[]> _grids = [];
+    private int _gridsMade;
+    private long _kept;
+
+    /// <summary>Returns how to apply a filter, or <see langword="null"/> for one Egami does not apply.</summary>
+    public LayerFilter? Filter(LayeredFilter filter) => Filter(filter, out _);
+
+    /// <summary>
+    /// <see cref="Filter(LayeredFilter)"/>, with the bytes of the lookup tables this call made, for a load to count.
+    /// </summary>
+    public LayerFilter? Filter(LayeredFilter filter, out long tables)
+    {
+        tables = 0;
+        if (filter.IsBlended)
+        {
+            return null;
+        }
+
+        var key = (filter.Operation, filter.Settings);
+        if (!_made.TryGetValue(key, out LayerFilter? made))
+        {
+            made = KritaFilters.Create(filter, gray, floating, this);
+            tables = made?.Tables ?? 0;
+            if (TryKeep(tables) && !_made.TryAdd(key, made))
+            {
+                Interlocked.Add(ref _kept, -tables);
+            }
+        }
+
+        return made is null ? null : made with { Opacity = filter.Opacity };
+    }
+
+    /// <summary>Returns the grid for a lightness curve, made from <paramref name="levels"/>.</summary>
+    public Vector3[] LightnessGrid((float, float, float, float, float) levels, float[]? curve, LayerWork? work)
+    {
+        lock (_grids)
+        {
+            if (_grids.TryGetValue(levels, out Vector3[]? grid))
+            {
+                return grid;
+            }
+
+            if (_gridsMade >= FreeGrids)
+            {
+                work?.Add(KritaFilters.Grid * KritaFilters.Grid * KritaFilters.Grid);
+            }
+
+            _gridsMade++;
+            grid = KritaFilters.LightnessGrid(curve);
+            if (_grids.Count < KeptGrids && TryKeep((long)grid.Length * Unsafe.SizeOf<Vector3>()))
+            {
+                _grids.Add(levels, grid);
+            }
+
+            return grid;
+        }
+    }
+
+    private bool TryKeep(long bytes)
+    {
+        if (Interlocked.Add(ref _kept, bytes) <= maxBytes)
+        {
+            return true;
+        }
+
+        Interlocked.Add(ref _kept, -bytes);
+        return false;
     }
 }

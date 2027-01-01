@@ -39,6 +39,16 @@ internal sealed class XmpFieldList : IReadOnlyList<XmpField>
         _fields.Add(field);
     }
 
+    /// <summary>
+    /// Replaces the fields with <paramref name="fields"/>, whose names the caller knows to differ, without reading their names.
+    /// </summary>
+    public void Reset(IEnumerable<XmpField> fields)
+    {
+        _fields.Clear();
+        _fields.AddRange(fields);
+        _positions = null;
+    }
+
     public bool Remove(XmpField field) => Dropped(_fields.Remove(field) ? 1 : 0) > 0;
 
     public int RemoveAll(Predicate<XmpField> match) => Dropped(_fields.RemoveAll(match));
@@ -69,7 +79,8 @@ internal sealed class XmpFieldList : IReadOnlyList<XmpField>
 
     private int IndexOf(XmpName name)
     {
-        if (_positions is null)
+        Dictionary<XmpName, int>? positions = _positions;
+        if (positions is null)
         {
             if (_fields.Count <= Few)
             {
@@ -84,13 +95,16 @@ internal sealed class XmpFieldList : IReadOnlyList<XmpField>
                 return -1;
             }
 
-            _positions = new(_fields.Count);
+            // Several threads may read at once, so the index is shared only once it is whole.
+            positions = new(_fields.Count);
             for (int i = 0; i < _fields.Count; i++)
             {
-                _positions.Add(_fields[i].Name, i);
+                positions.Add(_fields[i].Name, i);
             }
+
+            _positions = positions;
         }
 
-        return _positions.TryGetValue(name, out int at) ? at : -1;
+        return positions.TryGetValue(name, out int at) ? at : -1;
     }
 }

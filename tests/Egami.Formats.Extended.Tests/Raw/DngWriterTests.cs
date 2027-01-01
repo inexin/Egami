@@ -67,6 +67,38 @@ public class DngWriterTests
         Assert.Equal(da.Model, db.Model);
     }
 
+    [Fact]
+    public void AMosaicDescribedByHandIsWrittenAsIntegers()
+    {
+        using Raster<Gray16> mosaic = Raster.Create(64, 48, new Gray16(4000));
+        mosaic.Metadata.FormatDetails = new RawDetails
+        {
+            Output = RawOutput.Mosaic,
+            CfaPattern = "RGGB",
+            CfaWidth = 2,
+            CfaHeight = 2,
+            BlackLevels = [512],
+            WhiteLevels = [16383],
+        };
+        using MemoryStream saved = new();
+
+        mosaic.Save(saved, RawFormat.Info);
+
+        using Raster<Gray16> loaded = Raster.Load<Gray16>(saved.ToArray(), Context, Mosaic);
+        Assert.Equal(new Gray16(4000), loaded.GetPixel(10, 10));
+    }
+
+    [Fact]
+    public void AStripOfMosaicsIsNotSavedAsOneColorFilterArray()
+    {
+        using Raster<Gray16> mosaic = Raster.Load<Gray16>(Source().Build(), Context, Mosaic);
+
+        using Raster strip = Raster.Append([mosaic, mosaic], spacing: 1);
+
+        // The areas and the pattern are the first mosaic's, so the strip is written as what it shows, not as a CFA.
+        Assert.True(Assert.IsType<RawDetails>(strip.Metadata.FormatDetails).Moved);
+    }
+
     [Theory]
     [InlineData(DngCompression.LosslessJpeg)]
     [InlineData(DngCompression.None)]
@@ -172,6 +204,42 @@ public class DngWriterTests
         using MemoryStream saved = new();
         mosaic.Save(saved, RawFormat.Info);
         SameMosaic(raw, saved.ToArray());
+    }
+
+    [Fact]
+    public void AFloatMosaicLoadedAsIntegersIsSavedWithItsLevels()
+    {
+        DngFile dng = new() { Width = 16, Height = 16, White = 1, Black = [0.02] };
+        dng.FloatSamples = [.. Enumerable.Range(0, 16 * 16).Select(i => 0.02f + (i / 512f))];
+        dng.Bits = 32;
+        byte[] raw = dng.Build();
+        using Raster<Gray16> mosaic = Raster.Load<Gray16>(raw, Context, Mosaic);
+
+        using MemoryStream saved = new();
+        mosaic.Save(saved, RawFormat.Info);
+
+        using Raster<Gray16> back = Raster.Load<Gray16>(saved.ToArray(), Context, Mosaic);
+        Assert.Equal(mosaic.Row(7).ToArray(), back.Row(7).ToArray());
+        using Raster<Rgb16> before = Raster.Load<Rgb16>(raw, Context);
+        using Raster<Rgb16> after = Raster.Load<Rgb16>(saved.ToArray(), Context);
+        Assert.True(Raster.Compare(before, after).Overall.Psnr > 60, $"PSNR {Raster.Compare(before, after).Overall.Psnr:F1} dB");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConversionLeavesOutWhatNamesTheSource(bool strip)
+    {
+        DngFile dng = Source();
+        dng.ExtraIfd0.Add(TiffTag.Undefined(52545, "the manifest store"u8.ToArray()));
+        dng.ExtraIfd0.Add(TiffTag.Undefined(52548, "the sequence's name"u8.ToArray()));
+        dng.ExtraIfd0.Add(TiffTag.Ascii(52552, "the profile group"));
+
+        byte[] converted = Convert(dng.Build(), new DngWriterOptions { StripMetadata = strip });
+
+        Assert.Equal(-1, converted.AsSpan().IndexOf("the manifest store"u8));
+        Assert.Equal(strip, converted.AsSpan().IndexOf("the sequence's name"u8) < 0);
+        Assert.True(converted.AsSpan().IndexOf("the profile group"u8) >= 0);
     }
 
     [Fact]

@@ -34,6 +34,7 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
         J2kPixels pixels = J2kPixels.Create(file, stream.Components, Mode(options));
         int width = stream.Width - stream.OffsetX;
         int height = stream.Height - stream.OffsetY;
+        (RasterAccess access, long working) = Holding(stream, pixels, options);
         return new RasterInfo
         {
             Format = Jpeg2000Format.Info,
@@ -44,8 +45,8 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
             ImageCount = 1,
             HasMetadata = !file.Xmp.IsEmpty || !file.Icc.IsEmpty || file.Capture is not null || file.Display is not null,
             EstimatedBytes = (long)width * height * pixels.Layout.BytesPerPixel,
-            Access = Holding(stream, pixels, options).Access,
-            WorkingBytes = Holding(stream, pixels, options).Bytes,
+            Access = access,
+            WorkingBytes = working,
         };
     }
 

@@ -141,6 +141,19 @@ public class AvifGainMapTests(ITestOutputHelper output)
     }
 
     /// <summary>PQ (SMPTE ST 2084) to linear light with SDR white, 203 cd/m², at 1.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(9)]
+    [InlineData(12)]
+    public void AnAlternateProfileReadFromIccKeepsItsPrimaries(byte primaries)
+    {
+        // An ICC profile gives its primaries back only to within the rounding of its numbers.
+        ColorProfile alternate = ColorProfile.FromIcc(ColorProfile.FromCodePoints(new ColorCodePoints(primaries, 13, 0, true))!.ToIcc());
+        GainMapInfo info = new() { UseBaseColorSpace = false, AlternateProfile = alternate };
+
+        Assert.Equal(primaries, Egami.Formats.Avif.AvifWriter.AlternatePrimaries(info, 2, EgamiContext.Default, heic: false));
+    }
+
     private static double Pq(ushort code)
     {
         const double M1 = 2610.0 / 16384, M2 = 2523.0 / 4096 * 128, C1 = 3424.0 / 4096, C2 = 2413.0 / 4096 * 32, C3 = 2392.0 / 4096 * 32;

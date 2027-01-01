@@ -9,6 +9,9 @@ internal sealed record LayerFilter(Action<FilterPixels> Run)
     /// <summary>Gets how far the filtered picture can reach past the pixels it is made from.</summary>
     public int Reach { get; init; }
 
+    /// <summary>Gets the bytes of the lookup tables made with the filter, which it holds for as long as it lives.</summary>
+    public long Tables { get; init; }
+
     /// <summary>Gets whether the filter needs the whole canvas, not only where the pixels are.</summary>
     public bool WholeCanvas { get; init; }
 

@@ -9,18 +9,21 @@ namespace Egami.Formats.Jxl;
 /// <summary>
 /// Fills <see cref="JxlLinearImage"/> row by row for the lossy modes without XYB (<see cref="JxlLossyMode.Rgb"/> and
 /// <see cref="JxlLossyMode.Modular"/>): each sample as it is in the raster's own color space, 0 to 1 (floats keep their range);
-/// gray in all three planes, CMYK as 1 − C, 1 − M and 1 − Y with 1 − K as black, as JPEG XL stores ink.
+/// gray in all three planes, CMYK as 1 − C, 1 − M and 1 − Y with 1 − K as black, as JPEG XL stores ink. Narrow-range gray is
+/// expanded, as the file names a gray space full range.
 /// </summary>
 internal sealed class JxlOriginalRows
 {
     private readonly int _width;
     private readonly bool _cmyk;
+    private readonly ColorTransform? _fullSignal;
 
     internal JxlOriginalRows(int width, int height, ColorProfile profile, PixelLayoutInfo layout)
     {
         _width = width;
         _cmyk = profile.Model == ColorModel.Cmyk;
         bool gray = !_cmyk && (layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha || profile.Model == ColorModel.Gray);
+        _fullSignal = JxlWriter.ExpandsGray(gray, profile) ? ColorTransform.Create(profile, profile.FullRange) : null;
         if (profile.IsHdr && profile.Transfer is TransferFunction transfer)
         {
             IntensityTarget = transfer.Equals(TransferFunction.Pq) ? 10000 : 1000;
@@ -66,7 +69,15 @@ internal sealed class JxlOriginalRows
         if (Image.IsGray)
         {
             GrayF32[] gray = ArrayPool<GrayF32>.Shared.Rent(_width);
-            PixelConvert.Convert(row, gray.AsSpan(0, _width));
+            if (_fullSignal is null)
+            {
+                PixelConvert.Convert(row, gray.AsSpan(0, _width));
+            }
+            else
+            {
+                _fullSignal.Apply<TPixel, GrayF32>(row, gray.AsSpan(0, _width));
+            }
+
             for (int x = 0; x < _width; x++)
             {
                 float l = gray[x].L;
@@ -74,6 +85,7 @@ internal sealed class JxlOriginalRows
             }
 
             ArrayPool<GrayF32>.Shared.Return(gray);
+            JxlLinearRows.MakeFinite<TPixel>(color, at, _width, 1);
             return;
         }
 
@@ -100,5 +112,6 @@ internal sealed class JxlOriginalRows
         }
 
         ArrayPool<RgbaF32>.Shared.Return(pooled);
+        JxlLinearRows.MakeFinite<TPixel>(color, at, _width, 1);
     }
 }

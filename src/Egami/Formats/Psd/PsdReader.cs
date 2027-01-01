@@ -438,6 +438,9 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
         {
             switch (id)
             {
+                // Kept for drawing layers that were not drawn after all.
+                case 1039 when !options.ReadMetadata && !file.IsLayered:
+                    break;
                 case 1039 when !converted:
                     metadata.IccProfile = data;
                     metadata.ColorSpace = ColorSpaceHint.EmbeddedIcc;

@@ -31,7 +31,7 @@ public static class SgiFormat
 /// </example>
 public sealed class SgiDetails : FormatDetails
 {
-    /// <summary>Gets or sets the image name from the header, up to 79 ASCII characters. The writer writes it back.</summary>
+    /// <summary>Gets or sets the image name from the header, up to 79 ASCII characters. The writer writes it back, unless <see cref="WriterOptions.StripMetadata"/> is set.</summary>
     public string Name { get; set; } = "";
 
     /// <summary>Gets or sets whether the rows were run-length coded.</summary>

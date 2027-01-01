@@ -615,6 +615,7 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
         {
             "exif" or "APP1" when state.Metadata.Exif is not null => MetadataBlocks.Exif,
             "iptc" when state.Metadata.HasIptc => MetadataBlocks.Iptc,
+            "xmp" when !state.Metadata.Xmp.IsEmpty => MetadataBlocks.Xmp,
             _ when entry.Key == "XML:com.adobe.xmp" && !state.Metadata.Xmp.IsEmpty => MetadataBlocks.Xmp,
             _ => MetadataBlocks.None,
         };
@@ -1341,8 +1342,7 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
         ReadOnlySpan<byte> chrm = png.Chromaticities.Span;
         if (chrm.Length == 32)
         {
-            // The values are signed: a primary outside the visible colors has negative ones. Egami keeps such primaries, though
-            // it cannot convert by them.
+            // Values are read as signed, so the negative ones some writers give a primary outside the visible colors are kept.
             Colors.ColorPrimaries primaries = new(Xy(chrm[8..]), Xy(chrm[16..]), Xy(chrm[24..]), Xy(chrm));
             target.Primaries = primaries.IsValid || PngWriter.IsImaginary(primaries) ? primaries : null;
         }

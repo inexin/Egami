@@ -1,6 +1,10 @@
 using Egami.Formats;
 using Egami.Formats.Ani;
+using Egami.Formats.Extended;
+using Egami.Formats.Extended.Dpx;
+using Egami.Formats.Extended.Fits;
 using Egami.Formats.Extended.Raw;
+using Egami.Formats.Extended.Sgi;
 using Egami.Formats.Gif;
 using Egami.Formats.Jpeg;
 using Egami.Formats.Png;
@@ -78,6 +82,37 @@ public sealed class StripBlocksTests : IDisposable
 
         // The maker on its own: the unique camera model, which a DNG must have, holds it with the model.
         static bool Names(string path) => File.ReadAllBytes(path).AsSpan().IndexOf("Marked Maker\0"u8) >= 0;
+    }
+
+    [Theory]
+    [InlineData("dpx")]
+    [InlineData("cin")]
+    [InlineData("fits")]
+    [InlineData("sgi")]
+    public void StripLeavesOutTheNamesInAHeader(string extension)
+    {
+        EgamiContext context = new EgamiContext().WithExtendedFormats();
+        string name = "in." + extension;
+        using (Raster<Rgb8> image = Raster.Create(4, 4, new Rgb8(200, 10, 10)))
+        {
+            image.Metadata.FormatDetails = extension switch
+            {
+                "dpx" => new DpxDetails { Creator = "Marked Maker" },
+                "cin" => new CineonDetails { Label = "Marked Maker" },
+                "fits" => new FitsDetails { Header = new FitsHeader([new FitsCard("OBSERVER", "Marked Maker")]) },
+                _ => new SgiDetails { Name = "Marked Maker" },
+            };
+            using FileStream file = File.Create(_tool.PathOf(name));
+            image.Save(file, context.Formats.Single(f => f.Extensions.Contains(extension)));
+        }
+
+        Assert.True(Names(_tool.PathOf(name)));
+        ToolRun run = _tool.Run("run", name, "save", "bare." + extension, "--strip", "+", "save", "kept." + extension);
+        Assert.True(run.Code == 0, run.Error);
+        Assert.False(Names(_tool.PathOf("bare." + extension)));
+        Assert.True(Names(_tool.PathOf("kept." + extension)));
+
+        static bool Names(string path) => File.ReadAllBytes(path).AsSpan().IndexOf("Marked Maker"u8) >= 0;
     }
 
     // A file with one block of the kind its format keeps in its details.

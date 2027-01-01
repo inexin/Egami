@@ -121,6 +121,13 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
             FinishPicture(output, cancellationToken);
         }
 
+        if (_dpb.AwaitsIrap && !nal.IsIrap)
+        {
+            // Left out without reading its header: the parameter sets it names may come only with the first IRAP picture.
+            _skipping = true;
+            return;
+        }
+
         HevcSliceHeader? header = _store.Parse(nal, out _);
         if (header is null)
         {

@@ -895,7 +895,10 @@ internal static class FormatPipeline
         long limit = context.Limits.MaxTotalBytes;
         using HeldStream held = new(stream.Length - start);
         held.Add(0, first, first.Length);
-        for (long block = first.Length; ; block = Math.Min(block * 2, Array.MaxLength / 2))
+        long block = first.Length;
+        long lastStart = 0, lastEnd = first.Length;
+        int far = 0;
+        while (true)
         {
             held.Restart();
             try
@@ -911,7 +914,26 @@ internal static class FormatPipeline
             {
             }
 
+            // The block grows while the reads stay together; a read far from the last one (a TIFF's next directory, behind its
+            // page) starts small again, so what is held stays near what is asked for. After many far reads the small start grows
+            // too, up to 64 times, as each read means one more pass; and such a block takes no more than a sixteenth of what the
+            // limit has left. Reads that stay together may take all that is left when the rest of the file fits it, and else half,
+            // which leaves room for what is read elsewhere; either way a file read in order takes few passes.
+            long missing = held.Missing!.Value.At;
+            bool near = missing >= lastStart - block && missing <= lastEnd + block;
+            far += near ? 0 : 1;
+            long floor = (long)first.Length << Math.Min(far / 16, 6);
+            long left = Math.Max(limit - held.Held, 1);
+            long most = held.Length - held.Held <= left ? left : Math.Max(left / 2, 1);
+            block = near
+                ? Math.Min(Math.Clamp(block * 2, floor, Math.Max(floor, Array.MaxLength / 2)), most)
+                : Math.Min(floor, Math.Max(left / 16, 1));
             (long at, int count) = held.Wanted(block);
+            if (held.Held + count > limit)
+            {
+                (at, count) = held.Wanted(1);
+            }
+
             if (held.Held + count > limit)
             {
                 throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limit, held.Held + count);
@@ -926,6 +948,7 @@ internal static class FormatPipeline
             }
 
             held.Add(at, bytes, count);
+            (lastStart, lastEnd) = (at, at + count);
         }
     }
 
