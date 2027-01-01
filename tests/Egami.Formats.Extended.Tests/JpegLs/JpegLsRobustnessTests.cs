@@ -154,6 +154,21 @@ public sealed class JpegLsRobustnessTests
 
     private static byte[] Segment(byte marker, byte[] body) => [0xFF, marker, (byte)((body.Length + 2) >> 8), (byte)(body.Length + 2), .. body];
 
+    [Fact]
+    public void RefusesAScanThatNamesAComponentTwice()
+    {
+        using Raster<Gray8> raster = Raster.Create<Gray8>(16, 16, new Gray8(7));
+        byte[] coded = TestImages.Save(raster, "JPEG-LS");
+        int scan = Scan(coded, 0);
+        byte id = coded[scan + 5];
+
+        // The scan header again, for two components, both the frame's one, in lines.
+        byte[] file = [.. coded[..scan], 0xFF, 0xDA, 0, 10, 2, id, 0, id, 0, 0, 1, 0, .. coded[(scan + 10)..]];
+
+        CorruptDataException e = Assert.Throws<CorruptDataException>(() => Raster.Load(file, TestImages.Context));
+        Assert.Contains("twice", e.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>Returns where the <paramref name="index"/>th scan's SOS marker is.</summary>
     private static int Scan(byte[] coded, int index)
     {
