@@ -66,6 +66,16 @@ public class ImageLimitTests
         Assert.Equal(Rgba8.Black, image.GetPixel(10, 10));
     }
 
+    [Fact]
+    public void APicturePatternScaledPastFiniteNumbersDoesNotThrow()
+    {
+        Picture picture = Record(new RectF(0, 0, 10, 10), c => c.FillRect(new RectF(0, 0, 5, 10), Black));
+        using Raster<Rgba8> image = Raster.Create(8, 8, Rgba8.White);
+        using RasterCanvas<Rgba8> canvas = image.CreateCanvas();
+
+        canvas.FillRect(new RectF(0, 0, 8, 8), new PicturePaint(picture) { LocalMatrix = Matrix3x2.CreateScale(1e30f) });
+    }
+
     [Theory]
     [InlineData(1f)]
     [InlineData(2.5f)]

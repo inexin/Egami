@@ -112,5 +112,5 @@ public sealed record class PicturePaint : Paint
 
     // The pixels across a tile that many device pixels wide. Matrices that come to a whole number of them may be a rounding
     // error above it, which must not make the tile a pixel wider and have it resampled.
-    private static int TilePixels(double device) => (int)Math.Clamp(Math.Ceiling(device - (device * 1e-5)), 1, MaxTilePixels);
+    private static int TilePixels(double device) => (int)Math.Clamp(Math.Ceiling(device * (1 - 1e-5)), 1, MaxTilePixels);
 }
