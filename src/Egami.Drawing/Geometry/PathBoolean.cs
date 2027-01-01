@@ -247,7 +247,7 @@ internal static class PathBoolean
 
         // Once the curves of an operation have been cut this often, parts of one curve lying on each other are told apart from
         // curves that only run close, and are not cut: drawings that stay below it come out as they always have. Such parts
-        // cannot cross one another, so no crossing goes unfound.
+        // lie within the merge distance of each other where both are, and apart they cannot meet again, being monotone.
         private const int ManyCuts = 1 << 16;
         private long _cuts;
         private readonly List<Edge> _live = [];
