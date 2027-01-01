@@ -70,6 +70,39 @@ public class ShadowLayerTests
     }
 
     [Fact]
+    public void AShadowTooFarForTheMemoryLimitLeavesTheLayerAsLargeAsThePicture()
+    {
+        // The limit holds the filter on a layer the size of the picture, not on one grown by the shadow's offset.
+        EgamiContext context = new() { Limits = SafetyLimits.Default with { MaxTotalBytes = 2_500_000 } };
+        using Raster<Rgba8> image = Raster.Create(200, 200, White, context);
+        using (RasterCanvas<Rgba8> canvas = image.CreateCanvas())
+        {
+            canvas.SaveLayer(new LayerOptions { Filter = o => o.DropShadow(200, 200, 0, Black, new DropShadowOptions { Expand = false }) });
+            canvas.FillRect(new RectF(80, 80, 40, 40), new SolidPaint(Black));
+            canvas.Restore();
+        }
+
+        Assert.Equal(Black, image.GetPixel(100, 100));
+    }
+
+    [Fact]
+    public void ShadowLayersInsideOneAnotherAreMeasuredAgainstThePicture()
+    {
+        using Raster<Rgba8> image = Raster.Create(100, 100, White);
+        using (RasterCanvas<Rgba8> canvas = image.CreateCanvas())
+        {
+            // The outer layer holds what lies far to the left; growing it as far down again would be too much.
+            canvas.SaveLayer(new LayerOptions { Filter = o => o.DropShadow(10_000, 0, 0, Black, new DropShadowOptions { Expand = false }) });
+            canvas.SaveLayer(new LayerOptions { Filter = o => o.DropShadow(0, -500, 0, Black, new DropShadowOptions { Expand = false }) });
+            canvas.FillRect(new RectF(30, 530, 40, 40), new SolidPaint(Black));
+            canvas.Restore();
+            canvas.Restore();
+        }
+
+        Assert.Equal(White, image.GetPixel(50, 50));
+    }
+
+    [Fact]
     public void AShadowThatKeepsTheSizeReachesItsOffsetAndBlur()
     {
         DropShadowOptions keep = new() { Expand = false, Method = BlurMethod.Exact };

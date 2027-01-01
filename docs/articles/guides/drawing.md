@@ -158,7 +158,8 @@ half-opacity layer fade as one. The layer covers only its bounds inside the clip
 an `OperationReach`), so a blur near the clip's edge still sees what was drawn just outside it. `Backdrop` runs a chain on what
 lies behind the layer first, for frosted glass, and `Isolated = false` starts the layer from the backdrop. A drop shadow's
 reach is its offset and blur; one that would make the layer more than sixteen times the picture (and more than four million
-pixels) leaves the layer as large as the picture, so a shadow cast from further off does not show.
+pixels), or too large to filter within the context's `MaxTotalBytes`, leaves the layer as large as the picture, so a shadow
+cast from further off does not show.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Paints.cs#layers)]
 
