@@ -45,6 +45,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Egami.Formats.Extended.Tests" />
     <InternalsVisibleTo Include="Egami.Cli" />
+    <InternalsVisibleTo Include="Egami.Video.Cli" />
     <InternalsVisibleTo Include="Egami.Fuzz" />
     <InternalsVisibleTo Include="Egami.Benchmarks" />
   </ItemGroup>

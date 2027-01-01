@@ -24,13 +24,29 @@ public class StripHeaderTests
         {
             "DPX" => new DpxDetails
             {
-                FileName = Mark, CreationTime = Mark, Creator = Mark, Project = Mark, Copyright = Mark, Description = Mark,
-                InputDevice = Mark, FilmFormat = Mark, FrameId = Mark, SlateInfo = Mark, FilmPrefix = Mark,
+                FileName = Mark,
+                CreationTime = Mark,
+                Creator = Mark,
+                Project = Mark,
+                Copyright = Mark,
+                Description = Mark,
+                InputDevice = Mark,
+                FilmFormat = Mark,
+                FrameId = Mark,
+                SlateInfo = Mark,
+                FilmPrefix = Mark,
             },
             "Cineon" => new CineonDetails
             {
-                FileName = Mark, CreationDate = Mark, Label = Mark, InputDevice = Mark, DeviceModel = Mark, DeviceSerial = Mark,
-                FilmFormat = Mark, FrameId = Mark, SlateInfo = Mark,
+                FileName = Mark,
+                CreationDate = Mark,
+                Label = Mark,
+                InputDevice = Mark,
+                DeviceModel = Mark,
+                DeviceSerial = Mark,
+                FilmFormat = Mark,
+                FrameId = Mark,
+                SlateInfo = Mark,
             },
             "FITS" => new FitsDetails
             {
