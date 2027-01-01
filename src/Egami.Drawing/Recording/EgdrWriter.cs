@@ -115,6 +115,11 @@ internal sealed class EgdrWriter
     private readonly Dictionary<EncodedImage, int> _encoded = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<(Picture, float), int> _pictures = [];
     private readonly Dictionary<Picture, bool> _scaled = new(ReferenceEqualityComparer.Instance);
+
+    // The most scales one picture is written for, so that a file stays in proportion to its pictures however they are drawn; a
+    // further scale takes the nearest of them.
+    private const int MaxScales = 16;
+    private readonly Dictionary<Picture, List<float>> _scales = new(ReferenceEqualityComparer.Instance);
     private readonly Stack<Matrix3x2> _saved = new();
 
     // The transform of the call being written, and the scale the picture holding it is drawn under.
@@ -218,7 +223,8 @@ internal sealed class EgdrWriter
     private int DrawingIndex(Picture picture, float scale = 1)
     {
         // A picture whose images of blurred glyphs depend on the scale it is drawn under is written once for each scale.
-        (Picture, float) key = (picture, DependsOnScale(picture) ? scale : 1);
+        scale = DependsOnScale(picture) ? WrittenScale(picture, scale) : 1;
+        (Picture, float) key = (picture, scale);
         if (_pictures.TryGetValue(key, out int index))
         {
             return index;
@@ -301,6 +307,27 @@ internal sealed class EgdrWriter
         _matrix = outerMatrix;
         _scale = outerScale;
         return index;
+    }
+
+    private float WrittenScale(Picture picture, float scale)
+    {
+        if (!_scales.TryGetValue(picture, out List<float>? written))
+        {
+            _scales[picture] = written = [];
+        }
+
+        if (written.Contains(scale))
+        {
+            return scale;
+        }
+
+        if (written.Count < MaxScales)
+        {
+            written.Add(scale);
+            return scale;
+        }
+
+        return written.MinBy(other => MathF.Abs(MathF.Log(other / scale)));
     }
 
     // The scale of what is drawn under a transform within the picture being written.

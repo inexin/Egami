@@ -108,6 +108,34 @@ public class BlurredColorGlyphTests
         AssertSameExtent(recorder.Finish());
     }
 
+    [Fact]
+    public void APictureDrawnAtManyScalesIsWrittenForAFewOfThem()
+    {
+        var recorder = new PictureRecorder(new RectF(0, 0, 100, 100));
+        recorder.DrawTextOnPath("\U0001F600", new PathBuilder().MoveTo(20, 60).LineTo(90, 60).ToPath(), new Font(ColrV0.Value, 40), new SolidPaint(Rgba8.Black) { Blur = new MaskBlur(4) });
+        Picture glyph = recorder.Finish();
+
+        long one = SavedLength(1), many = SavedLength(200);
+
+        Assert.InRange(many, one, 40 * one);
+
+        long SavedLength(int scales)
+        {
+            var parent = new PictureRecorder(new RectF(0, 0, 100, 100));
+            for (int i = 0; i < scales; i++)
+            {
+                parent.DrawPicture(glyph, Matrix3x2.CreateScale(1 + (i * 0.001f)));
+            }
+
+            using var stream = new MemoryStream();
+            parent.Finish().Save(stream);
+            stream.Position = 0;
+            using Raster<Rgba8> loaded = Picture.Load(stream).ToRaster<Rgba8>();
+            Assert.Contains(Pixels(loaded), p => p.A > 0);
+            return stream.Length;
+        }
+    }
+
     // The same but for the rounding of colors under little alpha, which the two blend modes do not share.
     private static void AssertSamePixels(Raster<Rgba8> expected, Raster<Rgba8> actual)
     {
