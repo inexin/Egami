@@ -14,6 +14,46 @@ namespace Egami.Tests.Metadata;
 /// </summary>
 public class XmpTests
 {
+    // A container given one that holds it takes a copy. In a process of its own, as a loop of them overflows the stack.
+    [Fact]
+    public void AContainerAddedToWhatItHoldsIsCopied()
+    {
+        if (!ChildProcess.IsChild)
+        {
+            ChildProcess.AssertPasses(typeof(XmpTests), nameof(AContainerAddedToWhatItHoldsIsCopied));
+            return;
+        }
+
+        ChildProcess.OnSmallStack(() =>
+        {
+            XmpArray a = new(XmpArrayKind.Bag), b = new(XmpArrayKind.Bag);
+            a.Add(b);
+            b.Add(a);
+            Assert.NotSame(a, b[0]);
+
+            XmpName x = new("urn:test", "x"), y = new("urn:test", "y");
+            XmpStruct first = new(), second = new();
+            first.Set(x, second);
+            second.Set(y, first);
+            Assert.True(second.TryGet(y, out object? held));
+            Assert.NotSame(first, held);
+
+            XmpStruct root = new();
+            XmpArray list = new(XmpArrayKind.Sequence);
+            root.Set(x, list);
+            list.Add(root);
+            Assert.NotSame(root, list[0]);
+
+            // Taken out again, it still names what held it.
+            XmpArray outer = new(XmpArrayKind.Bag), inner = new(XmpArrayKind.Bag);
+            outer.Add(inner);
+            outer.RemoveAt(0);
+            inner.Add(outer);
+            inner.Add("text");
+            Assert.NotSame(outer, inner[0]);
+        });
+    }
+
     // ExifTool's group names for the corpus's namespaces.
     private static readonly Dictionary<string, string> Groups = new(StringComparer.Ordinal)
     {
