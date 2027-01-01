@@ -266,6 +266,23 @@ public class PlaybackCostTests
         Assert.Contains(warnings, w => w.Contains("cross too often", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void ResolvingAnOutlineForAFrameIsChargedToTheClipsBudget()
+    {
+        PathBuilder circles = new();
+        for (int i = 0; i < 15; i++)
+        {
+            circles.AddOval(new RectF(i * 2, 0, 100, 100));
+        }
+
+        Path costly = circles.ToPath();
+        GdiPlusWorkBudget budget = new() { Left = 1000 };
+        Assert.NotNull(PathOverlaps.Resolve(costly, 0.01f, out _, budget));
+        Assert.True(budget.Left <= 0);
+        Assert.Null(PathOverlaps.Resolve(costly, 0.01f, out _, budget));
+        Assert.NotNull(PathOverlaps.Resolve(Path.Rect(new RectF(0, 0, 50, 50)), 0.01f, out _, budget));
+    }
+
     /// <summary>A pen of two strips, 12 wide: the middle third of its width stays empty.</summary>
     private static byte[] Compound(int id) =>
         Object(2, id, 0, 0x400, 0, 12f, 4, 0f, 0.3f, 0.7f, 1f, Version, 0, Black);

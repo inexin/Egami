@@ -315,7 +315,7 @@ internal sealed partial class GdiPlayer
             return;
         }
 
-        if (PathOverlaps.Resolve(region, 0.01f, out _) is Path outline && Edges(outline, d) is Path strips
+        if (PathOverlaps.Resolve(region, 0.01f, out _, _report.Clips) is Path outline && Edges(outline, d) is Path strips
             && PathOverlaps.Affords(_report.Clips, outline, strips))
         {
             FillRegion(outline.Intersect(strips), brush);

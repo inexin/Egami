@@ -37,24 +37,48 @@ internal static class PathOverlaps
         return fits && !(spent && work > CheapWork);
     }
 
+    // The same for one path; without a budget only the bound on one run applies.
+    private static bool Affords(GdiPlusWorkBudget? budget, Path path)
+    {
+        if (budget is null)
+        {
+            return Fits(path);
+        }
+
+        bool spent = budget.Left <= 0;
+        if (spent && path.Verbs.Length > CheapVerbs)
+        {
+            return false;
+        }
+
+        bool fits = GdiPlusPathCost.FitsTogether(out long work, path);
+        budget.Spend(work);
+        return fits && !(spent && work > CheapWork);
+    }
+
     /// <summary>Whether the solver's work on a path is within its budget (<see cref="GdiPlusPathCost"/>).</summary>
     internal static bool Fits(Path path) => GdiPlusPathCost.Fits(path);
 
     /// <summary>
     /// Returns the path simplified as <see cref="Path.Simplify"/> does, or null when that is past the budget.
     /// <paramref name="once"/> is the path, but for one past the budget whose contours are copies, one of each
-    /// (<see cref="WithoutCopies(Path)"/>).
+    /// (<see cref="WithoutCopies(Path)"/>). A playback gives its <paramref name="budget"/>, which each run is charged to.
     /// </summary>
-    internal static Path? Resolve(Path path, float tolerance, out Path once)
+    internal static Path? Resolve(Path path, float tolerance, out Path once, GdiPlusWorkBudget? budget = null)
     {
         once = path;
-        if (Fits(path))
+        if (budget is { Left: <= 0 } && path.Verbs.Length > CheapVerbs)
+        {
+            return null;
+        }
+
+        if (Affords(budget, path))
         {
             return path.Simplify(tolerance);
         }
 
         once = WithoutCopies(path);
-        if (once != path && Fits(once))
+        if (once != path && Affords(budget, once))
         {
             return once.Simplify(tolerance);
         }
@@ -76,7 +100,7 @@ internal static class PathOverlaps
             }
 
             Path part = Join(island, path.FillRule);
-            if (!Fits(part))
+            if (!Affords(budget, part))
             {
                 return null;
             }
