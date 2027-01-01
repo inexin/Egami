@@ -11,7 +11,7 @@ public class BooleanBoundsTests
 
     [Fact]
     [Trait("Category", "Timing")]
-    public void CurvesRunningAlongEachOtherForPartOfTheirLengthShareOneBudget()
+    public void CurvesRunningAlongEachOtherForPartOfTheirLengthAreNotCutApart()
     {
         // Two hundred stretches of one curve, each lying along every other for part of its length.
         Stopwatch watch = Stopwatch.StartNew();
@@ -62,6 +62,64 @@ public class BooleanBoundsTests
         Path outside = squares.Xor(Huge);
         Assert.Equal(alone.Contours.Count + 1, outside.Contours.Count);
         Assert.Equal(alone.Verbs.Length + 6, outside.Verbs.Length);
+    }
+
+    [Fact]
+    public void ManyCrossingCirclesAreFilledByParity()
+    {
+        // 150 circles of radius 100 about points of a square of 100: every two cross, many thousand crossings in all.
+        (Path circles, Vector2[] centres) = CrossingCircles(150, Vector2.Zero);
+        AssertParity(circles.Simplify(), centres);
+    }
+
+    [Fact]
+    public void CirclesStillCrossAfterCurvesRunningTogether()
+    {
+        // Sixty copies of a circle, each a thousandth of a unit along from the last, then 150 crossing circles beside them.
+        PathBuilder builder = new();
+        for (int i = 0; i < 60; i++)
+        {
+            builder.AddCircle(new Vector2(500 + (i * 0.002f), 500), 400);
+        }
+
+        (Path circles, Vector2[] centres) = CrossingCircles(150, new Vector2(2000, 0));
+        builder.AddPath(circles);
+        AssertParity(builder.ToPath(FillRule.EvenOdd).Simplify(), centres);
+    }
+
+    private static (Path Path, Vector2[] Centres) CrossingCircles(int count, Vector2 at)
+    {
+        Random random = new(1);
+        Vector2[] centres = [.. Enumerable.Range(0, count).Select(_ => at + new Vector2(random.NextSingle() * 100, random.NextSingle() * 100))];
+        PathBuilder builder = new();
+        foreach (Vector2 centre in centres)
+        {
+            builder.AddCircle(centre, 100);
+        }
+
+        return (builder.ToPath(FillRule.EvenOdd), centres);
+    }
+
+    // A point clear of every circle is filled when it lies in an odd number of them.
+    private static void AssertParity(Path result, Vector2[] centres)
+    {
+        int looked = 0;
+        for (int y = 0; y < 40; y++)
+        {
+            for (int x = 0; x < 40; x++)
+            {
+                Vector2 point = centres[0] + new Vector2((x * 6.13f) - 120, (y * 6.07f) - 120);
+                if (centres.Any(c => Math.Abs(Vector2.Distance(c, point) - 100) < 0.1f))
+                {
+                    continue;
+                }
+
+                looked++;
+                Assert.Equal(centres.Count(c => Vector2.Distance(c, point) < 100) % 2 == 1, result.Contains(point));
+            }
+        }
+
+        Assert.True(looked > 400, $"{looked}");
     }
 
     private static Path Stretches(int count)

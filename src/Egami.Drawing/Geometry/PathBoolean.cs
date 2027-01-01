@@ -245,13 +245,9 @@ internal static class PathBoolean
         private const int SubdivisionBudget = 20_000;
         private int _budget;
 
-        // How many all the pairs of curves of one operation may together be cut into beyond the few each is always allowed, so
-        // that curves running along each other cost in proportion to how many there are and not to how many pairs they make.
-        private const int SharedBudget = 1 << 18, SharedBudgetPerPiece = 256, LeastBudget = 32;
-        private long _shared;
-
-        // Once an operation has cut this many, parts of one curve lying on each other are told apart from curves that only
-        // run close, and are not cut: drawings that stay below it come out as they always have.
+        // Once the curves of an operation have been cut this often, parts of one curve lying on each other are told apart from
+        // curves that only run close, and are not cut: drawings that stay below it come out as they always have. Such parts
+        // cannot cross one another, so no crossing goes unfound.
         private const int ManyCuts = 1 << 16;
         private long _cuts;
         private readonly List<Edge> _live = [];
@@ -349,8 +345,6 @@ internal static class PathBoolean
             {
                 return Path.Empty;
             }
-
-            _shared = SharedBudget + ((long)SharedBudgetPerPiece * _pieces.Count);
 
             Intersect();
             BuildEdges();
@@ -626,11 +620,9 @@ internal static class PathBoolean
             }
             else
             {
-                long left = _shared - _cuts;
-                int allowed = left >= SubdivisionBudget ? SubdivisionBudget : (int)Math.Max(left, LeastBudget);
-                _budget = allowed;
+                _budget = SubdivisionBudget;
                 Subdivide(a, b, a, b, 0, 1, 0, 1, 0, found);
-                _cuts += allowed - _budget;
+                _cuts += SubdivisionBudget - _budget;
             }
         }
 
@@ -872,8 +864,8 @@ internal static class PathBoolean
         /// </summary>
         private void Subdivide(Segment a, Segment b, Segment sa, Segment sb, double a0, double a1, double b0, double b1, int depth, List<(double A, double B)> found)
         {
-            // Pathological pairs (huge loops running along each other) would cut without end: past the pair's budget, or what is
-            // left of the operation's, each pair of pieces is decided as if it were straight.
+            // Pathological pairs (huge loops running along each other) would cut without end: past the budget, each pair of
+            // pieces is decided as if it were straight.
             bool exhausted = --_budget < 0;
             // Pieces are monotone, so their ends bound them; merging bends ends by less than the merge distance, which the margin
             // covers.
