@@ -5,7 +5,7 @@
   pr-review next PART        the next unread page of a part: a diff with 20 lines around each change, ending with a code
   pr-review done PART CODE   notes that this page was read in full
   pr-review old PATH A B     lines A to B of a file as it was before the change
-  pr-review threads          Claude's review threads, one JSON object each: the open ones, and the closed ones whose answer is not a fix
+  pr-review threads          Claude's review threads, one JSON object each: the open ones, and the closed ones that got an answer
   pr-review resolve ID       resolves one of them
   pr-review finish BUGS      posts the summary comment; refused while a page is unread
   pr-review finish BUGS --incomplete   the same, and the comment says what was not read
@@ -13,7 +13,7 @@
 
 The environment gives PR_REVIEW_DIR (a folder for its notes), PR_NUMBER and GITHUB_REPOSITORY. The checkout is GitHub's merge
 commit of the pull request, so the change is HEAD^1..HEAD. After a push, only what changed since the last finished review is
-handed out, with the lines around it: the summary comment names the commit that review read.
+handed out: the summary comment names the commit that review read.
 """
 import fnmatch, hashlib, json, os, re, subprocess, sys
 
@@ -65,16 +65,40 @@ def summary_comment():
         page += 1
 
 
-def last_read():
-    """The commit the last finished review read, when it can be had. Looked up once for each run."""
-    if not os.path.exists(os.path.join(STATE, "last")):
+def have(commit):
+    """Whether the commit is here or can be fetched into the shallow checkout."""
+    return not subprocess.run(["git", "cat-file", "-e", commit + "^{commit}"], capture_output=True).returncode or \
+        not subprocess.run(["git", "fetch", "-q", "--depth=1", "origin", commit], capture_output=True).returncode
+
+
+def read_before():
+    """The commit that the last finished review read, and that commit merged into today's target branch. The difference between
+    that tree and HEAD is what the pull request changed since then, without what came in from the target branch. Both are None
+    when there was no such review or git can't make the tree; then everything is handed out. Looked up once for each run."""
+    if not note("last"):
         _, commit = summary_comment()
-        if commit and subprocess.run(["git", "cat-file", "-e", commit], capture_output=True).returncode:
-            if subprocess.run(["git", "fetch", "-q", "--depth=1", "origin", commit], capture_output=True).returncode:
-                commit = None
-        note("last", commit or "none")
-    commit = note("last")
-    return None if commit == "none" else commit
+        tree = None
+        if commit and have(commit):
+            target = run("git", "rev-parse", "HEAD^1").strip()
+            base = json.loads(run("gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/compare/{target}...{commit}?per_page=1",
+                                  check=False) or "{}").get("merge_base_commit", {}).get("sha")
+            if base and have(base):
+                merge = subprocess.run(["git", "merge-tree", "--write-tree", f"--merge-base={base}", target, commit],
+                                       capture_output=True, text=True)
+                if merge.returncode in (0, 1):      # 1 is a conflict: its markers are in the tree, so its solution counts as new
+                    tree = merge.stdout.split("\n")[0]
+        note("last", f"{commit} {tree}" if tree else "none none")
+    commit, tree = note("last").split()
+    return (None, None) if tree == "none" else (commit, tree)
+
+
+def last_read():
+    return read_before()[0]
+
+
+def start():
+    """What the change is compared with: the target branch, or after a push what was read before."""
+    return read_before()[1] or "HEAD^1"
 
 
 def matches(path, patterns):
@@ -82,21 +106,27 @@ def matches(path, patterns):
 
 
 def hunks(old, new, context, path=None):
-    """Yields (path, [(sign, new line number, text)]) for each hunk; a removed line has the number of the line after it."""
+    """Yields (path, [(sign, new line number, text)]) for each hunk; a removed line has the number of the line after it. A file that
+    is gone is one line that says so."""
     command = ["git", "-c", "core.quotepath=off", "diff", "--no-color", "--no-ext-diff", "-M", f"-U{context}", old, new]
-    name, lines, number = None, None, 0
+    name, before, deleted, lines, number = None, None, False, None, 0
     for line in run(*command, "--", *([path] if path else [])).split("\n"):
         if line.startswith("diff --git "):
             if lines:
                 yield name, lines
             name, lines = None, None
         elif lines is None and line.startswith("+++ "):
-            name = line[6:].rstrip("\t") if line != "+++ /dev/null" else None
-        elif lines is None and line.startswith("--- ") and line != "--- /dev/null":
-            pass
+            name = line[6:].rstrip("\t") if line != "+++ /dev/null" else before
+            deleted = line == "+++ /dev/null"
+        elif lines is None and line.startswith("--- "):
+            before = line[6:].rstrip("\t")
         elif name and (match := re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(,0)?", line)):
             if lines:
                 yield name, lines
+            if deleted:
+                yield name, [("-", 1, "(this file was deleted)")]
+                name = None
+                continue
             lines, number = [], int(match[1]) + bool(match[2])   # an empty side names the line before it
         elif lines is not None and line[:1] in ("+", "-", " "):
             lines.append((line[0], number, line[1:].rstrip("\r")))
@@ -105,62 +135,27 @@ def hunks(old, new, context, path=None):
         yield name, lines
 
 
-def since(lines, added, gone):
-    """Cuts a hunk down to what is new since the last review: yields runs of lines with CONTEXT lines around each new one, and the
-    new ones of the run. A line of the pull request's own that the last push removed is in no diff against the target branch, so
-    it is put back in as a removed line: code that went is part of the change too."""
-    first = lines[0][1]
-    gone = [line for line in gone if line[1] >= first]
-    shown, new = [], []
-    for line in lines:
-        while gone and line[0] != "-" and gone[0][1] <= line[1]:
-            new.append(len(shown))
-            shown.append(gone.pop(0))
-        if line[0] != " " and line in added:
-            new.append(len(shown))
-        shown.append(line)
-    start = 0
-    for at, index in enumerate(new):
-        if at + 1 == len(new) or new[at + 1] - index > 2 * CONTEXT:
-            low = max(0, new[start] - CONTEXT)
-            yield shown[low:index + CONTEXT + 1], {shown[i] for i in new[start:at + 1]}
-            start = at + 1
-
-
 def pieces(skipped=None):
-    """Each piece of the change that has to be read: (kind, path, lines, the lines that are new since the last review)."""
-    last = last_read()
-    fresh = {}
-    if last:
-        for path, lines in hunks(last, "HEAD", 0):
-            fresh.setdefault(path, []).extend(lines)
-    found, olds = [], {}
-    for path, lines in hunks("HEAD^1", "HEAD", CONTEXT):
+    """Each piece of the change that has to be read: (kind, path, lines)."""
+    found = []
+    for path, lines in hunks(start(), "HEAD", CONTEXT):
         if matches(path, SKIP):
             if skipped is not None and path not in skipped:
                 skipped.append(path)
             continue
-        runs = [(lines, None)]
-        if last:
-            if path not in olds:
-                olds[path] = set(run("git", "show", f"HEAD^1:{path}", check=False).replace("\r", "").split("\n"))
-            changed = fresh.get(path, [])
-            runs = since(lines, set(changed), [line for line in changed if line[0] == "-" and line[2] not in olds[path]])
-        for lines, new in runs:
-            for start in range(0, len(lines), PIECE_LINES):
-                piece = ("light" if matches(path, LIGHT) else "code", path, lines[start:start + PIECE_LINES], new)
-                if changes(piece):
-                    found.append(piece)
+        for first in range(0, len(lines), PIECE_LINES):
+            piece = ("light" if matches(path, LIGHT) else "code", path, lines[first:first + PIECE_LINES])
+            if changes(piece):
+                found.append(piece)
     if skipped is not None:
-        for line in run("git", "diff", "--numstat", "HEAD^1", "HEAD").splitlines():
+        for line in run("git", "diff", "--numstat", start(), "HEAD").splitlines():
             if line.startswith("-\t-\t"):
                 skipped.append(line.split("\t")[2] + " (binary)")
     return found
 
 
 def changes(piece):
-    """How many lines of a piece have to be read: the changed ones, or after a push the new ones."""
-    return sum(line in piece[3] if piece[3] is not None else line[0] != " " for line in piece[2])
+    return sum(line[0] != " " for line in piece[2])
 
 
 def parts(skipped=None):
@@ -199,13 +194,11 @@ def parts(skipped=None):
 
 
 def render(piece):
-    _, path, lines, new = piece
+    _, path, lines = piece
     out = [f"=== {path}"]
-    for line in lines:
-        sign, number, text = line
-        mark = "*" if new and line in new else " "
+    for sign, number, text in lines:
         shown = text if len(text) <= 400 else text[:400] + " [... line cut]"
-        out.append(f"{mark}{sign}{'' if sign == '-' else number:>6} {shown}")
+        out.append(f"{sign}{'' if sign == '-' else number:>6} {shown}")
     return "\n".join(out) + "\n\n"
 
 
@@ -253,8 +246,8 @@ def show_next(part):
         print(f"{part} is FINISHED: every page is read.")
         return
     index = left[0]
-    print(f"{part}, page {index + 1} of {len(split[part])}" + (". Lines marked * are new since the last review, which read the rest: "
-                                                             "look for bugs that the marked lines make or leave." if last_read() else "") + "\n")
+    print(f"{part}, page {index + 1} of {len(split[part])}" +
+          (". This is only what changed since the last review, which read the rest." if last_read() else "") + "\n")
     print("".join(render(piece) for piece in split[part][index]), end="")
     print(f"End of the page. When you have read all of it: pr-review done {part} {code(part, index)}")
 
@@ -277,12 +270,12 @@ def old(path, first, last):
 
 
 def threads():
-    """Claude's threads. A closed one is left out when it got no answer or the answer says that the bug is fixed."""
+    """Claude's open threads in full, then the newest 50 closed ones that got an answer, shortened."""
     owner, repo = os.environ["GITHUB_REPOSITORY"].split("/")
     query = """query($owner:String!,$repo:String!,$pr:Int!,$after:String){repository(owner:$owner,name:$repo){pullRequest(number:$pr){
       reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}
       nodes{id isResolved comments(first:20){nodes{author{login} path line body}}}}}}}"""
-    after = []
+    after, closed = [], []
     while True:
         data = json.loads(run("gh", "api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"repo={repo}",
                               "-F", f"pr={os.environ['PR_NUMBER']}", *after))
@@ -295,9 +288,11 @@ def threads():
             if not thread["isResolved"]:
                 yield {"id": thread["id"], "state": "open", "path": first["path"], "line": first["line"], "body": first["body"],
                        "replies": answers}
-            elif answers and not any(answer.lower().startswith("fixed") for answer in answers):
-                yield {"state": "closed", "path": first["path"], "body": first["body"][:400], "replies": [a[:300] for a in answers]}
+            elif answers:
+                closed.append({"state": "closed", "path": first["path"], "title": first["body"].split("\n")[0][:160],
+                               "replies": [answer[:200] for answer in answers[-2:]]})
         if not found["pageInfo"]["hasNextPage"]:
+            yield from closed[-50:]
             return
         after = ["-f", f"after={found['pageInfo']['endCursor']}"]
 

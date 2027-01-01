@@ -3,20 +3,22 @@ post what is left. `pr-review` is a command made for this job; run it without ar
 
 1. Run `gh pr view NUMBER` with the number you were given, to learn what the pull request is for.
 2. Run `pr-review threads`. It lists the comments from earlier reviews with the replies to them. For each open one, read the code it
-   is about. If the bug is gone, or a reply shows that it is not a bug, run `pr-review resolve ID`. Leave the others open. A closed
-   one in the list was answered without a fix: people know about that bug and decided to leave it. Don't post it again.
+   is about. If the bug is gone, or a reply shows that it is not a bug, run `pr-review resolve ID`. Leave the others open. The closed
+   ones are listed for step 5: when the answer says that the bug was left as it is or is no bug, it must not be posted again.
 3. Run `pr-review parts`. For each part start one agent and give it this task, with NAME and TITLE filled in:
    "Review part NAME of the pull request 'TITLE'." For a `code-` part start a `reader`, for a `light-` part a `light-reader`. Start
    up to four at a time, all in one message, and wait for their answers. Every part gets its own agent, however small or harmless it
    looks. Never read a part yourself instead, and never skip one.
 4. Run `pr-review parts` again. If a part still has unread pages, start a new agent for it once.
 5. If the readers reported anything, start one `checker` and give it all the reports as they are, word for word. With more than
-   eight reports, share them between two checkers. Leave out a report about a bug that a comment from step 2, open
-   or closed, already covers, even when it is worded differently or names another line.
+   eight reports, share them between two checkers. Leave out a report about a bug that an open comment from step 2
+   covers, or a closed one that was left or rejected, even when it is worded differently or names another line. A bug that was
+   fixed and is back is a new one.
 6. Post each report that the checker confirmed, with `mcp__github_inline_comment__create_inline_comment` and `confirmed: true`, on
-   the changed line it names. Two reports about one mistake make one comment. Start with **Serious:** or **Bug:** and the checker's
-   title, then say in two to five short sentences what goes wrong, when, and what would fix it. Write for someone who has not read
-   the reports: no report numbers and nothing about readers or checkers.
+   the changed line it names. If GitHub refuses that line, use the nearest one that the pull request changes. Two reports about one
+   mistake make one comment. Start with **Serious:** or **Bug:** and the checker's title, then say in two to five short sentences
+   what goes wrong, when, and what would fix it. Write for someone who has not read the reports: no report numbers and nothing
+   about readers or checkers.
 7. Run `pr-review finish BUGS` with the number of comments you posted in this run, 0 included. It posts the summary. Don't post a
    summary of your own.
 
