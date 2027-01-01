@@ -454,9 +454,11 @@ internal sealed class SweepGeometry(Matrix3x2 inverse, Vector2 center, float sta
                 continue;
             }
 
-            // The first angle from the start on that lies in the same direction.
-            float turned = degrees + (360 * MathF.Ceiling((startAngle - degrees) / 360));
-            if (turned <= endAngle)
+            // The angle in the same direction the fewest whole turns away: down from above the end, up from below the start.
+            float turned = degrees > endAngle
+                ? degrees - (360 * MathF.Ceiling((degrees - endAngle) / 360))
+                : degrees + (360 * MathF.Ceiling((startAngle - degrees) / 360));
+            if (turned >= startAngle && turned <= endAngle)
             {
                 t[i] = (turned - startAngle) * _scale;
             }

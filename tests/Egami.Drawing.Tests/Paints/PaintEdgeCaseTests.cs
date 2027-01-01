@@ -49,6 +49,19 @@ public class PaintEdgeCaseTests
             GradientTests.Pixels(new SweepGradient(new Vector2(50, 50), from, to, new GradientStop(0, Red), new GradientStop(0.5f, Green), new GradientStop(1, Blue)), 100, 100);
     }
 
+    [Theory]
+    [InlineData(-450, 270)]
+    [InlineData(90, 810)]
+    [InlineData(-400, 300)]
+    public void ASweepLongerThanOneTurnRunsOnAcrossTheXAxis(float start, float end)
+    {
+        var sweep = new SweepGradient(new Vector2(50, 50), start, end, new GradientStop(0, Red), new GradientStop(1, Blue));
+        RgbaF32[] pixels = GradientTests.Pixels(sweep, 100, 100);
+
+        // Just above and just below the positive x axis.
+        GradientTests.Close(pixels[(50 * 100) + 95], pixels[(49 * 100) + 95], 0.01f);
+    }
+
     [Fact]
     public void ASweepLeavesAnglesOutsideItsRangeAtTheNearerEndOfTheCircle()
     {
