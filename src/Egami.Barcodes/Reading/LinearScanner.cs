@@ -170,7 +170,36 @@ internal static class LinearScanner
         }
 
         /// <summary>Whether a read that <see cref="IsAt"/> takes is of a symbol of its own: see <see cref="Apart"/>.</summary>
-        public bool IsApart(Reads reads, Vector2 from, Vector2 to) => Apart(reads.Image, reads.Swapped, Top, Bottom, (from, to));
+        public bool IsApart(Reads reads, Vector2 from, Vector2 to)
+        {
+            // A read as far off as one already found apart, on the same side, has the same light band between: it is not looked
+            // for again, as every line of the other symbol would ask.
+            Vector2 down = Vector2.Normalize(new Vector2(Top.From.Y - Top.To.Y, Top.To.X - Top.From.X));
+            float at = Vector2.Dot((from + to) / 2, down);
+            if (at >= _apartBelow || at <= _apartAbove)
+            {
+                return true;
+            }
+
+            if (!Apart(reads.Image, reads.Swapped, Top, Bottom, (from, to)))
+            {
+                return false;
+            }
+
+            if (at > Vector2.Dot((Top.From + Top.To) / 2, down))
+            {
+                _apartBelow = at;
+            }
+            else
+            {
+                _apartAbove = at;
+            }
+
+            return true;
+        }
+
+        // The nearest places found apart to either side, measured across the lines.
+        private float _apartBelow = float.PositiveInfinity, _apartAbove = float.NegativeInfinity;
 
         /// <summary>Widens the lines the symbol was read on with another read.</summary>
         public void Cover(Vector2 from, Vector2 to)
