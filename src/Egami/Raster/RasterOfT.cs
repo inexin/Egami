@@ -751,7 +751,12 @@ public sealed class Raster<TPixel> : Raster
         Colors.ColorModel model = Colors.ColorTransform.ModelOf<TTo>() ?? Colors.ColorModel.Rgb;
         if (model is Colors.ColorModel.Gray or Colors.ColorModel.Rgb && !metadata.IccProfile.IsEmpty)
         {
-            metadata.IccProfile = metadata.ProfileForm(metadata.IccProfile, model == Colors.ColorModel.Gray);
+            // Set only when it changes: setting a profile reads its gain curve again, over what the metadata holds now.
+            ReadOnlyMemory<byte> icc = metadata.ProfileForm(metadata.IccProfile, model == Colors.ColorModel.Gray);
+            if (!icc.Equals(metadata.IccProfile))
+            {
+                metadata.IccProfile = icc;
+            }
         }
 
         return new Raster<TTo>(frames, metadata, Context);
