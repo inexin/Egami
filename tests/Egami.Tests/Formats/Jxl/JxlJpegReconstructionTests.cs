@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using Egami.Formats;
 using Egami.Formats.Jxl;
+using Egami.Pixels;
 
 namespace Egami.Tests.Formats.Jxl;
 
@@ -33,6 +34,25 @@ public class JxlJpegReconstructionTests
     }
 
     public static TheoryData<string> ConformanceJpegs => ["bench_oriented_brg", "bench_oriented_brg_5", "cafe", "cafe_5", "grayscale_jpeg", "grayscale_jpeg_5"];
+
+    [Fact]
+    public void SubsampledChromaCountsAtItsOwnSizeAgainstTheBudget()
+    {
+        using Raster<Rgb8> image = Raster.Create<Rgb8>(1024, 1024, new Rgb8(90, 120, 200));
+        using MemoryStream jpeg = new();
+        image.Save(jpeg, Egami.Formats.Jpeg.JpegFormat.Info, new Egami.Formats.Jpeg.JpegWriterOptions { Subsampling = Egami.Formats.Jpeg.ChromaSubsampling.Subsample420 });
+
+        // The 4:2:0 frame needs about 7 MB of coefficients; three full-size channels would need 13 MB.
+        EgamiContext context = EgamiContext.Default with { Limits = SafetyLimits.Default with { MaxTotalBytes = 10_000_000 } };
+        using MemoryStream jxl = new();
+        jpeg.Position = 0;
+        JxlImage.RecompressJpeg(jpeg, jxl, context);
+        using MemoryStream back = new();
+        jxl.Position = 0;
+        JxlImage.ReconstructJpeg(jxl, back, context);
+
+        Assert.Equal(jpeg.ToArray(), back.ToArray());
+    }
 
     private static byte[] Reconstruct(string path)
     {

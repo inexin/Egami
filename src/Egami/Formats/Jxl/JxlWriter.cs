@@ -687,7 +687,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     {
         // In XYB through linear light, or with JxlLossyMode.Rgb and for CMYK the samples as they are.
         private readonly JxlLinearRows? _rows = CodesSamples<TPixel>(options, start.Metadata) ? null : new(start.Width, start.Height, XybProfile(start.Metadata), TPixel.Layout);
-        private readonly JxlOriginalRows? _original = CodesSamples<TPixel>(options, start.Metadata) ? new(start.Width, start.Height, start.Metadata.GetColorProfile(), TPixel.Layout) : null;
+        private readonly JxlOriginalRows? _original = CodesSamples<TPixel>(options, start.Metadata) ? new(start.Width, start.Height, SamplesProfile<TPixel>(start.Metadata), TPixel.Layout) : null;
         private readonly int _alphaBits = TPixel.Layout.ChannelType == PixelChannelType.Unorm8 ? 8 : 16;
         private readonly int[]? _alpha = TPixel.Layout.Alpha != AlphaKind.None ? new int[start.Width * start.Height] : null;
         private Rgba8[]? _rgba8;
@@ -806,6 +806,14 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     private static bool CodesSamples<TPixel>(JxlWriterOptions options, RasterMetadata metadata)
         where TPixel : unmanaged, IPixelType<TPixel>
         => options.LossyMode != JxlLossyMode.Perceptual || HasInks<TPixel>(metadata.GetColorProfile());
+
+    /// <summary>Gets the profile samples coded as they are are read by: a CMYK one only for pixels that are its inks.</summary>
+    private static ColorProfile SamplesProfile<TPixel>(RasterMetadata metadata)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        ColorProfile profile = metadata.GetColorProfile();
+        return HasInks<TPixel>(profile) ? profile : XybProfile(metadata);
+    }
 
     /// <summary>Gets the profile XYB coding reads pixels by: RGB or gray pixels under a CMYK profile are sRGB.</summary>
     private static ColorProfile XybProfile(RasterMetadata metadata)

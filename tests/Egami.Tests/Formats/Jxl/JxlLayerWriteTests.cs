@@ -1,4 +1,5 @@
 using Egami.Formats.Jxl;
+using Egami.Metadata;
 using Egami.Pixels;
 
 namespace Egami.Tests.Formats.Jxl;
@@ -108,6 +109,29 @@ public class JxlLayerWriteTests
             Assert.Equal(new Rgba16(1000, 2000, 3000, 65535), first.Row(5)[5]);
             using Raster<Gray8> second = read[1].Raster.As<Gray8>();
             Assert.Equal(new Gray8(77), second.Row(1)[1]);
+        }
+        finally
+        {
+            Dispose(read);
+        }
+    }
+
+    [Theory]
+    [InlineData(0.002f, 7)]
+    [InlineData(0.0015f, 5)]
+    public void ALinearLayerIsConvertedFromItsOwnSamples(float linear, byte expected)
+    {
+        using Raster<Rgba8> bottom = Raster.Create<Rgba8>(8, 8, new Rgba8(0, 0, 0, 255));
+        using Raster<RgbaF32> top = Raster.Create<RgbaF32>(8, 8, new RgbaF32(linear, linear, linear, 1));
+        top.Metadata.ColorSpace = ColorSpaceHint.Linear;
+        using MemoryStream file = new();
+        JxlImage.WriteLayers(file, 8, 8, [new JxlLayer(bottom.As<Rgba8>()), new JxlLayer(top.As<RgbaF32>())]);
+        file.Position = 0;
+        IReadOnlyList<JxlLayer> read = JxlImage.ReadLayers(file);
+        try
+        {
+            using Raster<Rgba8> second = read[1].Raster.As<Rgba8>();
+            Assert.InRange((int)second.GetPixel(4, 4).G, expected - 1, expected + 1);
         }
         finally
         {

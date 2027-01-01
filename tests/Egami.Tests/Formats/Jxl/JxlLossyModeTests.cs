@@ -79,6 +79,57 @@ public class JxlLossyModeTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RgbPixelsUnderACmykProfileAreWrittenAsSrgbWithoutXyb(bool asLayer)
+    {
+        using Raster<Rgb8> source = Raster.Create<Rgb8>(64, 64, new Rgb8(105, 105, 105));
+        source.Metadata.IccProfile = ColorProfile.Fogra39.ToIcc();
+        JxlWriterOptions options = new() { Lossless = false, LossyMode = JxlLossyMode.Rgb };
+        byte[] file;
+        if (asLayer)
+        {
+            using Raster<Cmyk8> first = Raster.Create<Cmyk8>(64, 64, new Cmyk8(0, 0, 0, 0));
+            first.Metadata.IccProfile = source.Metadata.IccProfile;
+            using MemoryStream output = new();
+
+            // An RGB file type, so the CMYK first layer is written by the plain formula.
+            JxlImage.WriteLayers(output, 64, 64, [new JxlLayer(first.As<Rgb8>()), new JxlLayer(source.As<Rgb8>())], options);
+            file = output.ToArray();
+        }
+        else
+        {
+            file = Save(source, options);
+        }
+
+        using Raster back = Raster.Load(file);
+
+        Assert.NotEqual(ColorModel.Cmyk, back.Metadata.GetColorProfile().Model);
+        using Raster<Rgb8> rgb = back.As<Rgb8>();
+        Assert.InRange((int)rgb.GetPixel(32, 32).G, 102, 108);
+    }
+
+    [Theory]
+    [InlineData(JxlLossyMode.Rgb, float.NaN)]
+    [InlineData(JxlLossyMode.Rgb, float.PositiveInfinity)]
+    public void ASampleThatIsNotFiniteSpoilsOnlyItsPixelWithoutXyb(JxlLossyMode mode, float value)
+    {
+        using Raster<RgbF32> color = Raster.Create<RgbF32>(64, 64, new RgbF32(0.5f, 0.5f, 0.5f));
+        using Raster<GrayF32> gray = Raster.Create<GrayF32>(64, 64, new GrayF32(0.5f));
+        color.Row(1)[1] = new RgbF32(value, 0.5f, 0.5f);
+        gray.Row(1)[1] = new GrayF32(value);
+
+        foreach (Raster source in new Raster[] { color, gray })
+        {
+            using MemoryStream output = new();
+            source.Save(output, JxlFormat.Info, new JxlWriterOptions { Lossless = false, LossyMode = mode });
+            using Raster<RgbF32> back = Raster.Load<RgbF32>(output.ToArray());
+            Assert.InRange(back.GetPixel(40, 40).G, 0.4f, 0.6f);
+            Assert.InRange(back.GetPixel(4, 4).G, 0.4f, 0.6f);
+        }
+    }
+
+    [Theory]
     [InlineData(JxlLossyMode.Rgb)]
     [InlineData(JxlLossyMode.Modular)]
     [InlineData(JxlLossyMode.Perceptual)]

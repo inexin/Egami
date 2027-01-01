@@ -101,9 +101,15 @@ internal sealed class JxlVarDct
         }
 
         long blocks = (long)BlocksX * BlocksY;
-        // What is allocated here: per block a type, a multiplier, a sigma and three LF samples twice, and, when the
-        // coefficients are kept, 64 of them a channel.
-        long bytes = blocks * (1 + 4 + 4 + (3 * 2 * 4) + (keepCoefficients || _hasH || _hasV ? 3 * 64 * 4 : 0));
+        // What is allocated here: per block a type, a multiplier and a sigma, and per block of each channel's own size an LF
+        // sample twice and, when the coefficients are kept, 64 of them.
+        long planeBlocks = 0;
+        for (int c = 0; c < 3; c++)
+        {
+            planeBlocks += (long)PlaneBlocksX(c) * PlaneBlocksY(c);
+        }
+
+        long bytes = (blocks * (1 + 4 + 4)) + (planeBlocks * ((2 * 4) + (keepCoefficients || _hasH || _hasV ? 64 * 4 : 0)));
         if (bytes > limits.MaxTotalBytes)
         {
             throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limits.MaxTotalBytes, bytes);

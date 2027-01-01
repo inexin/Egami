@@ -282,6 +282,23 @@ public class JxlWritingCheckTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public void LossyNarrowRangeGrayHdrKeepsItsBlackAndWhite(bool pq)
+    {
+        ColorCodePoints codes = (pq ? ColorCodePoints.Rec2100Pq : ColorCodePoints.Rec2100Hlg) with { FullRange = false };
+        foreach ((byte stored, int expected) in new[] { ((byte)16, 0), ((byte)126, 128) })
+        {
+            using Raster<Gray8> source = Raster.Create<Gray8>(64, 64, new Gray8(stored));
+            source.Metadata.CodePoints = codes;
+
+            using Raster<Gray8> back = Raster.Load<Gray8>(Save(source, new JxlWriterOptions { Lossless = false }));
+
+            Assert.InRange((int)back.GetPixel(32, 32).L, Math.Max(0, expected - 3), expected + 3);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public void LossyGrayHdrKeepsItsHighlights(bool pq)
     {
         using Raster<Gray16> source = Raster.Create<Gray16>(64, 64, new Gray16(49000));

@@ -74,8 +74,8 @@ internal sealed partial class JxlWriter
             return layer.As<TPixel>();
         }
 
-        using Raster<TPixel> pixels = layer.As<TPixel>();
-        return pixels.ConvertColor<TPixel>(to);
+        // From the layer's own pixels: rounding them to the file's type first would band linear light in the darks.
+        return layer.ConvertColor<TPixel>(to);
     }
 
     private static void WriteLayers<TPixel>(Stream output, int width, int height, IReadOnlyList<JxlLayer> layers, JxlWriterOptions options, EgamiContext context, bool alpha)

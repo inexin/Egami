@@ -74,6 +74,7 @@ internal sealed class JxlOriginalRows
             }
 
             ArrayPool<GrayF32>.Shared.Return(gray);
+            JxlLinearRows.MakeFinite<TPixel>(color, at, _width, 1);
             return;
         }
 
@@ -100,5 +101,6 @@ internal sealed class JxlOriginalRows
         }
 
         ArrayPool<RgbaF32>.Shared.Return(pooled);
+        JxlLinearRows.MakeFinite<TPixel>(color, at, _width, 1);
     }
 }

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Egami.Colors;
 using Egami.Formats;
 using Egami.Formats.Jxl;
+using Egami.Formats.Png;
 using Egami.Metadata;
 using Egami.Pixels;
 
@@ -18,6 +19,28 @@ public class JxlColorTests
     private static readonly string Corpus = Path.Combine(AppContext.BaseDirectory, "images", "jxl");
 
     public static TheoryData<string> IccConformanceCases => ["grayscale", "grayscale_5", "patches", "progressive"];
+
+    [Fact]
+    public void GrayThatLoadsAsColorTakesAnRgbProfile()
+    {
+        using Raster<GrayAlpha8> source = Raster.Create<GrayAlpha8>(16, 16, new GrayAlpha8(78, 200));
+        using MemoryStream file = new();
+        source.Save(file, JxlFormat.Info, new JxlWriterOptions { Lossless = true });
+        JxlReaderOptions linear = new() { LinearOutput = true };
+
+        // Linear gray with alpha has no pixel type of its own, so it loads as color.
+        using Raster loaded = Raster.Load(file.ToArray(), options: linear);
+
+        Assert.Equal(PixelChannelOrder.Rgba, loaded.Layout.ChannelOrder);
+        Assert.Equal(ColorModel.Rgb, loaded.Metadata.GetColorProfile().Model);
+        using MemoryStream png = new();
+        loaded.Save(png, PngFormat.Info);
+        using Raster<Rgba8> back = Raster.Load<Rgba8>(png.ToArray());
+
+        // The light is still tagged as linear, so converting to sRGB gives the gray that went in.
+        using Raster<Rgba8> srgb = back.ConvertColor<Rgba8>(ColorProfile.Srgb);
+        Assert.InRange((int)srgb.GetPixel(8, 8).G, 76, 80);
+    }
 
     [Theory]
     [InlineData("duck-d1.jxl", "sRGB")]
