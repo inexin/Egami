@@ -227,6 +227,19 @@ public class OdgRenderingTests
     }
 
     [Fact]
+    public void AnEmptyNumberFormatWritesNoPageNumber()
+    {
+        const string Field = "<draw:frame svg:width=\"40mm\" svg:height=\"10mm\"><draw:text-box><text:p><text:page-number>9</text:page-number>/<text:page-count style:num-format=\"\">9</text:page-count></text:p></draw:text-box></draw:frame>";
+        const string Page = "<draw:page draw:master-page-name=\"Default\">" + Field + "</draw:page>";
+        string file = System.Text.Encoding.UTF8.GetString(OdgFiles.Flat(Page + Page));
+
+        OdgDocument document = Read(System.Text.Encoding.UTF8.GetBytes(file.Replace("fo:page-width=", "style:num-format=\"\" fo:page-width=", StringComparison.Ordinal)));
+
+        static string Said(IReadOnlyList<OdgItem> items) => string.Concat(((OdgShape)items[0]).Text!.Paragraphs[0].Runs.Select(r => r.Text));
+        Assert.Equal("/", Said(document.Pages[1].Items));
+    }
+
+    [Fact]
     public void TheNearerStylesFontWins()
     {
         OdgShape shape = Shape(
