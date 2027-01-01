@@ -87,10 +87,10 @@ pixels write a 2D image; colour pixels write a cube of three planes, red, green 
 A raster read from FITS keeps its header cards: everything but the cards the structure needs (such as `SIMPLE`, `BITPIX`,
 `NAXISn`, `BSCALE`, `BZERO`, `BLANK`, `EXTEND` and the extension and compression keywords), which the writer makes again. A raster loaded
 with a stretch no longer holds the physical values, so `DATAMIN`, `DATAMAX` and `BUNIT` are dropped from it.
-With `StripMetadata`, of the file's cards only those that say what the pixels are and where they lie are written: `DATAMIN`,
-`DATAMAX`, `BUNIT`, `BAYERPAT`, `XBAYROFF`, `YBAYROFF`, `ROWORDER` and the world coordinate cards (such as `CTYPEn`, `CRVALn`,
-`CRPIXn`, `CDELTn`, the `CD` and `PC` matrices, `EQUINOX`, `RADESYS` and SIP distortion). The observer, object, instrument,
-history and comment cards are among those left out. `FitsWriterOptions.Cards` are written either way.
+With `StripMetadata`, of the file's cards only those that say what the pixel values are get written: `DATAMIN`, `DATAMAX`,
+`BUNIT`, `BAYERPAT`, `XBAYROFF`, `YBAYROFF` and `ROWORDER`. The observer, object, instrument, history and comment cards are
+left out, as are the world coordinate cards (`CTYPEn`, `CRVALn`, `EQUINOX` and the rest) and any other that says where the
+observation was made or pointed. The cards the structure and the scaling need are written as always, and so are `FitsWriterOptions.Cards`.
 `FitsWriterOptions.Cards` adds more cards; a value of any number type is written, a `DateTime`, `DateTimeOffset` or `DateOnly` as ISO 8601 text in UTC (a `DateTime` of unspecified kind as it is), and a value of another type makes the save throw `ArgumentException`. Long strings are written as CONTINUE cards, keywords longer than eight characters
 as HIERARCH, and characters outside printable ASCII are dropped, as the standard asks.
 

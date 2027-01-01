@@ -50,7 +50,7 @@ public class StripHeaderTests
             },
             "FITS" => new FitsDetails
             {
-                Header = new FitsHeader([new FitsCard("OBSERVER", Mark), new FitsCard("HISTORY", null, Mark), new FitsCard("CTYPE1", "RA---TAN")]),
+                Header = new FitsHeader([new FitsCard("OBSERVER", Mark), new FitsCard("HISTORY", null, Mark), new FitsCard("CTYPE1", "RA---TAN"), new FitsCard("BAYERPAT", "RGGB")]),
             },
             _ => new SgiDetails { Name = Mark },
         };
@@ -61,7 +61,8 @@ public class StripHeaderTests
         Assert.DoesNotContain(Mark, stripped, StringComparison.Ordinal);
         if (format == "FITS")
         {
-            Assert.Contains("RA---TAN", stripped, StringComparison.Ordinal);
+            Assert.DoesNotContain("RA---TAN", stripped, StringComparison.Ordinal);
+            Assert.Contains("BAYERPAT", stripped, StringComparison.Ordinal);
         }
     }
 
