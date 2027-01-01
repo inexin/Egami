@@ -148,7 +148,7 @@ public class C2paSigningTests
     {
         (_, C2paSigningResult result) = Sign(Image(true));
         EgamiDiagnostic warning = Assert.Single(result.Warnings, w => w.Id == "Signing.NoTimeStamp");
-        Assert.Contains("2027-01-01", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("2048-01-01", warning.Message, StringComparison.Ordinal);
     }
 
     [Fact]

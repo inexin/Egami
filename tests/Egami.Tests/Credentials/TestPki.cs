@@ -214,7 +214,7 @@ internal sealed record CertificateShape
 internal static class TestPki
 {
     internal static readonly DateTimeOffset Start = new(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
-    internal static readonly DateTimeOffset End = new(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    internal static readonly DateTimeOffset End = new(2048, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     /// <summary>The time the tests validate at.</summary>
     internal static readonly DateTimeOffset Now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
