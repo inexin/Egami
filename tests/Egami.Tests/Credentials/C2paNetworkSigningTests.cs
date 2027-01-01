@@ -267,6 +267,13 @@ public class C2paNetworkSigningTests
     }
 
     [Fact]
+    public void ARequiredTimeStampNeedsAnAuthority()
+    {
+        C2paSigningOptions options = new() { Time = Pki.Now, RequireTimeStamp = true };
+        Assert.Throws<ArgumentException>(() => Sign(Image(true), options: options));
+    }
+
+    [Fact]
     public void AClientIsNeededToFetchAnything()
     {
         C2paSigningOptions stamp = new() { Time = Pki.Now, TimeStampUrl = TsaUrl };

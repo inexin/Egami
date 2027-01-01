@@ -447,6 +447,11 @@ public abstract partial class Raster
             throw new ArgumentException("The time stamp authority's address must be an http or https URL.", nameof(options));
         }
 
+        if (options.RequireTimeStamp && options.TimeStampUrl is null)
+        {
+            throw new ArgumentException("A required time stamp needs an authority to ask: set C2paSigningOptions.TimeStampUrl.", nameof(options));
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
 
         // The layout reads the file in several places: a stream that cannot seek is held in memory.

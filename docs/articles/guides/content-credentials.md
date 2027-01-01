@@ -222,7 +222,7 @@ and a hard binding (the C2PA data hash, or for HEIF files the BMFF hash) covers 
   stops verifying then. The token is checked before it is kept: its signature, the hash and the nonce it echoes, and, when
   `ContentCredentialsOptions.TimeStampTrustAnchors` is set in `C2paSigningOptions.Validation`, the authority's chain. An authority
   that fails or answers wrongly gives a `Signing.TimeStampFailed` warning and a file without a time stamp, or with
-  `RequireTimeStamp`, an `InvalidOperationException`. With `StapleOcsp`, each certificate of the chain that names an OCSP
+  `RequireTimeStamp`, an `InvalidOperationException`; `RequireTimeStamp` without a `TimeStampUrl` is an `ArgumentException`. With `StapleOcsp`, each certificate of the chain that names an OCSP
   responder is asked, and the answers go in the signature as `rVals` (13.5.2); a certificate the responder says is revoked
   gives a `Signing.CertificateRevoked` warning (the answer is stapled all the same) and one that cannot be asked a
   `Signing.OcspFailed` or `Signing.OcspSkipped` one. The values are kept only with a time stamp (10.3.2.6): without a
