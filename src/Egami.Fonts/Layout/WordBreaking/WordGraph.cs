@@ -25,12 +25,8 @@ namespace Egami.Fonts.Layout.WordBreaking;
 internal sealed class WordGraph
 {
     private const byte Version = 1;
-    // A graph of some ten times the largest word list's is read whatever the file's size. A longer one, up to the longest of
-    // all, is read only from a file of a 32nd of its length or more: a word list's graph compresses a few times, while a file
-    // made to fill memory compresses far better.
+    // Some ten times the graph of the largest word list.
     private const int MaxGraphLength = 1 << 24;
-    private const int LongestGraphLength = 1 << 28;
-    private const int MaxGraphExpansion = 32;
 
     private readonly byte[] _graph;
     private readonly char[] _alphabet;
@@ -228,12 +224,10 @@ internal sealed class WordGraph
             throw new InvalidDataException($"Word dictionary version {head[4]} is not supported.");
         }
 
-        long size = stream.CanSeek ? stream.Length - stream.Position : 0;
-        int maxLength = (int)Math.Clamp(size * MaxGraphExpansion, MaxGraphLength, LongestGraphLength);
         using DeflateStream inflate = new(stream, CompressionMode.Decompress, leaveOpen: true);
         try
         {
-            return ReadBody(inflate, trusted, maxLength);
+            return ReadBody(inflate, trusted);
         }
         catch (EndOfStreamException e)
         {
@@ -241,7 +235,7 @@ internal sealed class WordGraph
         }
     }
 
-    private static WordGraph ReadBody(Stream inflate, bool trusted, int maxGraphLength)
+    private static WordGraph ReadBody(Stream inflate, bool trusted)
     {
         int count = ReadVarint(inflate);
         int maxLength = ReadVarint(inflate);
@@ -266,7 +260,7 @@ internal sealed class WordGraph
         }
 
         int length = ReadVarint(inflate);
-        if (length > maxGraphLength)
+        if (length > MaxGraphLength)
         {
             throw new InvalidDataException("The word dictionary's graph is too large.");
         }
