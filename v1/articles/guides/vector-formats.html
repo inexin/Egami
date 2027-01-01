@@ -118,7 +118,8 @@ foreach (EgamiDiagnostic warning in drawing.Warnings)
 a form control. A file that is not a drawing or is broken past reading throws an <code>EgamiException</code>, and a file of any size or
 shape finishes: <code>VectorLoadOptions.Context</code> sets the limits (the package's size, what its parts inflate to) and the diagnostics
 handler. A package whose entries' headers claim more than <code>MaxTotalBytes</code> together is refused before any is read; the same
-goes for the ZIP files of CorelDRAW. An OpenDocument drawing's XML nodes, style properties, path points, text and pictures are also limited as a whole, the
+goes for the ZIP files of CorelDRAW. What a CorelDRAW or CMX load keeps (what it inflates, its pictures and text, and the
+arrowheads, dashes and gradient stops it makes for its shapes) counts against <code>MaxTotalBytes</code> too. An OpenDocument drawing's XML nodes, style properties, path points, text and pictures are also limited as a whole, the
 first four in proportion to <code>MaxTotalBytes</code>: past a limit <code>Load</code> throws a <code>LimitExceededException</code>, except that further
 pictures are left out with an <code>Odg.PictureSkipped</code> warning.</p>
 <h2 id="drawing">Drawing</h2>

@@ -838,7 +838,8 @@ drawn much smaller is not prefiltered.</li>
 so text measures differently from Windows (<a href="#fonts-that-are-not-installed">Fonts that are not installed</a>).</li>
 <li>Drawing onto 16-bit bitmaps does not dither, and <code>SourceCopy</code> with antialiasing blends its edges with what is below instead of
 making them transparent.</li>
-<li>Compound pens draw their strips on both sides of the line, and <code>PathGradientBrush.FocusScales</code> is kept but not drawn.</li>
+<li>Compound pens draw their strips on both sides of the line, and one of more than 64 strips, too many for its path, or on a
+path that crosses itself too often or whose strips come to more than half a million line segments, draws as one line. <code>PathGradientBrush.FocusScales</code> is kept but not drawn.</li>
 <li>A WMF without a placeable header is read as WMF, sized by its first window extent; GDI+ converts it to EMF first, so its
 size, header and records differ. Metafiles are drawn by Egami.Metafiles, which is close to GDI+ but not equal to it.</li>
 <li>A recorded metafile holds Egami's records, not GDI+'s: shapes in device pixels with their pen outlines, a hatch as a hatch
