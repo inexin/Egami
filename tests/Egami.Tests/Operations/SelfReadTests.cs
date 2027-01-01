@@ -163,6 +163,67 @@ public class SelfReadTests
     }
 
     [Theory]
+    [InlineData("reverse", false)]
+    [InlineData("reverse", true)]
+    [InlineData("drop", false)]
+    [InlineData("drop", true)]
+    public void AMeasuredStepReadsTheRasterItDrawsAsItRunsAfterFramesMove(string move, bool changedFirst)
+    {
+        using Raster<Rgb8> raster = Frames();
+        using Raster<Rgb8> expected = Frames();
+        using Raster<Rgb8> original = Frames();
+
+        // The step draws the raster's own first frame, which the frame step has moved or dropped.
+        raster.Apply(o => Move(o).Within(new Rect(0, 0, 4, 1), s => Draw(s, raster).Equalize()), TestContext.Current.CancellationToken);
+
+        expected.Apply(o => Move(o), TestContext.Current.CancellationToken);
+        expected.Apply(o => o.Within(new Rect(0, 0, 4, 1), s => Draw(s, original)), TestContext.Current.CancellationToken);
+        expected.Apply(o => o.Within(new Rect(0, 0, 4, 1), s => s.Equalize()), TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected.Frames.Count, raster.Frames.Count);
+        for (int i = 0; i < expected.Frames.Count; i++)
+        {
+            Assert.Equal(expected.Frames[i].Row(0).ToArray(), raster.Frames[i].Row(0).ToArray());
+        }
+
+        RasterOps Move(RasterOps ops) => move == "reverse" ? ops.Reverse() : ops.DropZeroDelay();
+
+        RasterOps Draw(RasterOps scope, Raster<Rgb8> drawn)
+        {
+            if (changedFirst)
+            {
+                scope.Invert();
+            }
+
+            return scope.DrawImage(drawn, new Point(2, 0), 0.5f);
+        }
+
+        static Raster<Rgb8> Frames()
+        {
+            Raster<Rgb8> raster = Ramp();
+            ReadOnlySpan<byte> values = [20, 40, 80, 200, 250, 10, 30, 90];
+            for (int f = 0; f < 2; f++)
+            {
+                using Raster<Rgb8> next = Ramp();
+                for (int x = 0; x < 4; x++)
+                {
+                    byte v = values[(f * 4) + x];
+                    next.Row(0)[x] = new Rgb8(v, v, v);
+                }
+
+                raster.Frames.Add(next.Frames[0]);
+            }
+
+            for (int f = 0; f < raster.Frames.Count; f++)
+            {
+                raster.Frames[f].Metadata.Delay = TimeSpan.FromMilliseconds(f == 0 ? 0 : 100);
+            }
+
+            return raster;
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void AScopeThatFailsWhileItIsMeasuredReturnsTheCopiesItsStepsTook(bool nested)

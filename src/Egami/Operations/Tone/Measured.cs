@@ -520,9 +520,11 @@ internal sealed class MeasuredScopeOperation(IMeasuredScope scope) : IMeasuredSt
                 }
 
                 // Where a step reads the very raster the chain is changing, the copies stand in for its frames until the step is
-                // measured, so it reads the pixels as the steps before have left them, as it will when the chain runs.
+                // measured, so it reads the pixels as the steps before have left them, as it will when the chain runs. A step
+                // reads that raster's first frame: where a frame step has moved or dropped it, the scope does not run on it first,
+                // and the step reads it as it is.
                 changing = k > 0 && inner.InPlace ? Changing(resolved, k + 1, frames[0]) : null;
-                own = changing?.ExchangePlanes(copies);
+                own = changing is not null && ReferenceEquals(changing.Frames[0].Plane, frames[0]) ? changing.ExchangePlanes(copies) : null;
                 for (int f = 0; f < copies.Count; f++)
                 {
                     ScopeRunner.Run(resolved.GetRange(0, k), new OperationInput<TPixel>(copies[f], copies[f], context, f, cancellationToken), area);
