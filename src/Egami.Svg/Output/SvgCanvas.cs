@@ -78,6 +78,10 @@ public sealed partial class SvgCanvas : Canvas
 
     private SvgNumbers Num => _out.Numbers;
 
+    // For the transform an element is placed with: its translation is in the canvas's units, which a picture drawn larger
+    // than it is scales up too.
+    private SvgNumbers Placed => At(Matrix3x2.Identity).Numbers;
+
     /// <summary>The formats for coordinates and lengths that a transform scales on the way to the page.</summary>
     private (SvgNumbers Numbers, SvgPathFormat Path) At(Matrix3x2 transform) => _out.At(transform, _detail);
 
@@ -179,7 +183,7 @@ public sealed partial class SvgCanvas : Canvas
         _body.Open("a", new SvgAttrs().Add("xlink:href", annotation.Value).Add("clip-path", ClipRef));
         _body.Empty("path", new SvgAttrs()
             .Add("d", Path.Rect(area).ToSvg(At(Matrix).Path))
-            .Add("transform", Num.Transform(Matrix))
+            .Add("transform", Placed.Transform(Matrix))
             .Add("fill", "#000")
             .Add("fill-opacity", "0"));
         _body.Close();
@@ -340,7 +344,7 @@ public sealed partial class SvgCanvas : Canvas
         {
             inner = Child(SvgOutput.DefDepth + 1, "path", new SvgAttrs()
                 .Add("d", clip.ToSvg(At(matrix).Path))
-                .Add("transform", Num.Transform(matrix))
+                .Add("transform", Placed.Transform(matrix))
                 .Add("clip-rule", clip.FillRule == FillRule.EvenOdd ? "evenodd" : null)
                 .Add("shape-rendering", antialias ? null : "crispEdges")
                 .Add("clip-path", parent is null ? null : $"url(#{parent})"));

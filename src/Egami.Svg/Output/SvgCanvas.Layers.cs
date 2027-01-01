@@ -135,7 +135,7 @@ public sealed partial class SvgCanvas
         bool clipped = OpenClip(style);
         _body.Empty("use", new SvgAttrs()
             .Add("xlink:href", "#" + id)
-            .Add("transform", Num.Transform(full))
+            .Add("transform", Placed.Transform(full))
             .Add("opacity", opacity < 1 ? SvgNumbers.Unit(opacity) : null)
             .Add("style", clipped ? null : style));
         CloseClip(clipped);
@@ -152,7 +152,7 @@ public sealed partial class SvgCanvas
             inner._detail = _detail * (float.IsFinite(scale) && scale > 0 ? scale : 1);
             inner.SetMatrix(Matrix3x2.CreateTranslation(-b.X, -b.Y));
             picture.Playback(inner);
-            return SvgMarkup.Element("g", new SvgAttrs().Add("id", id).Add("transform", inner.Num.Transform(Matrix3x2.CreateTranslation(b.X, b.Y))), inner.Finish(), _out.Compact, SvgOutput.DefDepth);
+            return SvgMarkup.Element("g", new SvgAttrs().Add("id", id).Add("transform", inner.Placed.Transform(Matrix3x2.CreateTranslation(b.X, b.Y))), inner.Finish(), _out.Compact, SvgOutput.DefDepth);
         });
     }
 
