@@ -227,7 +227,7 @@ public sealed partial class Graphics
 
         float scale = MathF.Sqrt(MathF.Abs(full.GetDeterminant()));
         float width = GdiPlusPens.DeviceWidth(geometry.Width, scale);
-        GdiPlusPenOutline outline = PenOutlines.Outline(world, geometry, width);
+        GdiPlusPenOutline outline = PenOutlines.Outline(world, geometry, width, GdiPlusPens.FlatteningScale(full));
         Path body = outline.Outline.WithFillRule(FillRule.NonZero).Transform(full);
         Path? clip = outline.Clip?.Transform(full);
         Path[] caps = [.. outline.Caps.Select(c => c.Transform(full))];

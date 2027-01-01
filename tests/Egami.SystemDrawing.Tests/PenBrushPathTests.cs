@@ -231,6 +231,50 @@ public class PenBrushPathTests
         Assert.Equal(0xFF, b.GetPixel(3, 0).R);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStrokeUnderALargeUnitFollowsItsCurve(bool compound)
+    {
+        // A circle of radius one inch drawn at 96 dots an inch: a ring of radius 96 around (192, 192).
+        using Bitmap b = new(384, 384);
+        using (Graphics g = Graphics.FromImage(b))
+        {
+            g.Clear(Color.White);
+            g.PageUnit = GraphicsUnit.Inch;
+            using Pen pen = new(Color.Black, compound ? 0.06f : 0.02f);
+            if (compound)
+            {
+                pen.CompoundArray = [0, 0.4f, 0.6f, 1];
+            }
+
+            g.DrawEllipse(pen, 1, 1, 2, 2);
+        }
+
+        for (int i = 0; i < 64; i++)
+        {
+            double x = Math.Cos(i * Math.Tau / 64), y = Math.Sin(i * Math.Tau / 64);
+            Assert.True(
+                Enumerable.Range(-3, 7).Any(d => b.GetPixel((int)(192 + (x * (96 + d))), (int)(192 + (y * (96 + d)))).R < 128),
+                $"no ink at {i} of 64 around the circle");
+        }
+    }
+
+    [Fact]
+    public void AnOutlineUnderAScaledPenFollowsItsCurve()
+    {
+        // A pen 0.1 wide stretched 50 times: the outline of a circle of radius 2 runs close to radius 2 all the way round.
+        using Pen pen = new(Color.Black, 0.1f);
+        pen.ScaleTransform(50, 50);
+        using GraphicsPath path = new();
+        path.AddEllipse(-200, -200, 400, 400);
+        for (int i = 0; i < 64; i++)
+        {
+            double x = Math.Cos(i * Math.Tau / 64), y = Math.Sin(i * Math.Tau / 64);
+            Assert.True(path.IsOutlineVisible(new PointF((float)(x * 200), (float)(y * 200)), pen), $"not on the outline at {i} of 64");
+        }
+    }
+
     [Fact]
     public void TextureBrushWithAttributesIsDrawnOnce()
     {

@@ -293,7 +293,9 @@ internal static class GdiPlusData
             case >= 1 and <= 6:
                 {
                     Path? left = RegionNode(d, ref at, depth + 1, fits), right = RegionNode(d, ref at, depth + 1, fits);
-                    if (left is not null && right is not null && fits?.Invoke(left, right) == false)
+                    bool fills = GdiPlusRegions.FillsInfinite((int)type);
+                    Path? a = left ?? (fills ? GdiPlusRegions.Huge : null), b = right ?? (fills ? GdiPlusRegions.Huge : null);
+                    if (a is not null && b is not null && fits?.Invoke(a, b) == false)
                     {
                         throw new ArgumentException("An EMF+ region's outlines cross too often to combine.");
                     }

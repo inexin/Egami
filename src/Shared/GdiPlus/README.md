@@ -11,6 +11,7 @@ attributes. Neither package depends on the other.
 | `GdiPlusBrushes.cs` | Wrap modes, hatch tiles and their scale, blend factors and preset colors as gradient stops (gamma-corrected brushes mix with Egami.Drawing's `GradientInterpolation.GdiPlusGamma`), path gradients as Gouraud meshes |
 | `GdiPlusHatches.cs` | The 8 by 8 tiles of the 53 hatch styles, measured from what GDI+ draws |
 | `GdiPlusRegions.cs` | Region combine modes over paths, with null for the infinite region |
+| `GdiPlusPathCost.cs` | The estimate of what a path operation costs the path solver, asked before combining regions or working out compound strips |
 | `GdiPlusStringFormat.cs` | The string format model, its flag values, the hotkey prefix and tab stop positions |
 | `GdiPlusImageAttributes.cs` | Image attributes per color adjust type: color and gray matrices, gamma, threshold, color key, remap table, output channel, wrap mode and clamp color |
 | `GdiPlusData.cs` | The serialized forms in [MS-EMFPLUS] 2.2 both need: paths and point types, points, rectangles and region trees |

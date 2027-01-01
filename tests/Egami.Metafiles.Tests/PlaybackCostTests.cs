@@ -1,0 +1,188 @@
+using System.Numerics;
+using System.Text;
+
+using Egami.Fonts;
+using Egami.Pixels;
+
+using static Egami.Metafiles.Tests.MetafileBytes;
+
+namespace Egami.Metafiles.Tests;
+
+/// <summary>
+/// EMF+ brushes under text lie where they lie under shapes, curves stay round when scaled, and path operations that would take
+/// too long are not run.
+/// </summary>
+public class PlaybackCostTests
+{
+    private const uint Version = 0xDBC01002, Black = 0xFF000000, Red = 0xFFFF0000, Blue = 0xFF0000FF;
+    private const int Inline = 0x8000, Compressed = 0x4000;
+
+    private static (Raster<Rgba8> Raster, List<string> Warnings) Draw(params byte[][] records)
+    {
+        List<string> warnings = [];
+        FontCollection fonts = new();
+        fonts.Add(EmfImageTextTests.Noto);
+        MetafileRenderOptions options = new()
+        {
+            Width = 200,
+            Height = 200,
+            Antialias = false,
+            Fonts = fonts,
+            Background = new RgbaF32(1, 1, 1, 1),
+            Context = EgamiContext.Default with { Diagnostics = d => warnings.Add(d.Message) },
+        };
+        using MemoryStream stream = new(EmfPlus(records));
+        return (Metafile.Load(stream).Rasterize<Rgba8>(options), warnings);
+    }
+
+    private static byte[] Points(IEnumerable<(int X, int Y)> points) =>
+        [.. points.SelectMany(p => BitConverter.GetBytes((short)p.X).Concat(BitConverter.GetBytes((short)p.Y)))];
+
+    /// <summary>An EMF+ path: compressed points and their types, padded.</summary>
+    private static byte[] PathData(IReadOnlyList<(int X, int Y)> points, Func<int, byte> type)
+    {
+        byte[] types = [.. Enumerable.Range(0, points.Count).Select(type)];
+        return Values(Version, points.Count, Compressed, Points(points), types, new byte[(4 - (types.Length % 4)) % 4]);
+    }
+
+    /// <summary>Squares of 100 units lying over one another: every edge crosses many others.</summary>
+    private static byte[] Squares(int count)
+    {
+        Random random = new(3);
+        List<(int, int)> points = [];
+        for (int i = 0; i < count; i++)
+        {
+            int x = random.Next(100), y = random.Next(100);
+            points.AddRange([(x, y), (x + 100, y + 7), (x + 103, y + 100), (x, y + 100)]);
+        }
+
+        return PathData(points, i => (byte)(i % 4 == 0 ? 0 : i % 4 == 3 ? 0x81 : 1));
+    }
+
+    private static byte[] Gradient(int id) => Object(1, id, 4, 0, 0, 0f, 0f, 100f, 100f, Red, Blue, 0, 0);
+
+    [Theory]
+    [InlineData(0, 2f)]
+    [InlineData(0, 1f)]
+    [InlineData(2, 1f)]
+    public void AGradientUnderTextLiesWhereItLiesUnderAShape(int formatFlags, float scale)
+    {
+        // Text on the right of a page with a red to blue gradient across it, and under it a rectangle filled with the same.
+        float em = 30 / scale, x = 70 / scale;
+        bool vertical = (formatFlags & 2) != 0;
+        (Raster<Rgba8> raster, List<string> warnings) = Draw(
+            Plus(0x402E, 0, scale, scale),
+            Object(6, 1, em, 2, 0, 0, 9, Encoding.Unicode.GetBytes("Noto Sans"), new byte[2]),
+            Object(7, 2, 0x1000 | formatFlags, 0, 0, 0, 0, 0, 0f, 0, 0f, 0f, 1f, 0, 0, 0),
+            Gradient(0),
+            Plus(0x401C, 1, 0, 2, 4, x, 0f, vertical ? 60 / scale : 100 / scale, vertical ? 120 / scale : 60 / scale, Encoding.Unicode.GetBytes("HHHH")),
+            Plus(0x400A, 0, 0, 1, 0f, 160 / scale, 200 / scale, 20 / scale));
+        using (raster)
+        {
+            int checkedPixels = 0;
+            for (int y = 0; y < 150; y++)
+            {
+                for (int px = 0; px < 200; px++)
+                {
+                    Rgba8 text = raster.Row(y)[px], rect = raster.Row(170)[px];
+                    // Only pixels the text covers whole: an edge pixel is mixed with the white behind it.
+                    if (text.G == 0)
+                    {
+                        checkedPixels++;
+                        Assert.True(Math.Abs(text.R - rect.R) <= 12, $"{px},{y}: {text.R},{text.B} against {rect.R},{rect.B}");
+                        Assert.InRange(Math.Abs(text.B - rect.B), 0, 12);
+                    }
+                }
+            }
+
+            Assert.True(checkedPixels > 50, $"{checkedPixels} {string.Join("; ", warnings)}");
+        }
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void ACostlyPathIsNotCombinedWithNoClip(int mode)
+    {
+        (Raster<Rgba8> raster, List<string> warnings) = Draw(
+            Object(3, 1, Squares(300)[4..]),
+            Plus(0x4033, (mode << 8) | 1));
+        raster.Dispose();
+        Assert.Contains(warnings, w => w.Contains("cross too often", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void ACostlyPathIsNotCombinedWithTheInfiniteRegion(int mode)
+    {
+        byte[] path = Squares(300);
+        (Raster<Rgba8> raster, List<string> warnings) = Draw(
+            Object(4, 1, 2, mode, 0x10000003, 0x10000001, path.Length, path),
+            Plus(0x4013, Inline | 1, Red));
+        raster.Dispose();
+        Assert.Contains(warnings, w => w.Contains("region", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>A pen of two strips, 12 wide: the middle third of its width stays empty.</summary>
+    private static byte[] Compound(int id) =>
+        Object(2, id, 0, 0x400, 0, 12f, 4, 0f, 0.3f, 0.7f, 1f, Version, 0, Black);
+
+    [Fact]
+    public void ACompoundPenAlongAPathThatCrossesItselfOverAndOverIsDrawnWhole()
+    {
+        (int, int)[] zigzag = [.. Enumerable.Range(0, 60).Select(i => (i % 2 == 0 ? i * 2 : 120 - (i * 2), i % 2 == 0 ? 20 : 180))];
+        (Raster<Rgba8> raster, List<string> warnings) = Draw(
+            Object(3, 1, PathData(zigzag, i => (byte)(i == 0 ? 0 : 1))[4..]),
+            Compound(2),
+            Plus(0x4015, 1, 2));
+        raster.Dispose();
+        Assert.Contains(warnings, w => w.Contains("one line", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ACompoundPenAlongAScaledCircleKeepsItsStrips()
+    {
+        // A circle of radius 40 drawn twice as large: the strips are 7 pixels wide with 10 between them.
+        (Raster<Rgba8> raster, List<string> warnings) = Draw(
+            Plus(0x402E, 0, 2f, 2f),
+            Compound(1),
+            Plus(0x400F, Compressed | 1, Points([(10, 10), (80, 80)])));
+        using (raster)
+        {
+            Assert.Empty(warnings);
+            Assert.True(raster.Row(100)[100 - 80].G > 128);
+            Assert.True(raster.Row(100)[100 - 80 + 8].G < 128);
+            Assert.True(raster.Row(100)[100 - 80 - 8].G < 128);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStrokeUnderAScaleFollowsItsCurve(bool compound)
+    {
+        // A circle of radius 2 drawn 45 times as large: a ring of radius 90 around (100, 100).
+        const float scale = 45;
+        byte[] pen = compound
+            ? Object(2, 1, 0, 0x400, 0, 4 / scale, 4, 0f, 0.4f, 0.6f, 1f, Version, 0, Black)
+            : Object(2, 1, 0, 0, 0, 3 / scale, Version, 0, Black);
+        (Raster<Rgba8> raster, _) = Draw(
+            Plus(0x402D, 0, 100f, 100f),
+            Plus(0x402E, 0, scale, scale),
+            pen,
+            Plus(0x400F, 1, -2f, -2f, 4f, 4f));
+        using (raster)
+        {
+            for (int i = 0; i < 64; i++)
+            {
+                Vector2 way = new(MathF.Cos(i * MathF.Tau / 64), MathF.Sin(i * MathF.Tau / 64));
+                Assert.True(
+                    Enumerable.Range(-3, 7).Any(d => raster.Row((int)(100 + (way.Y * (90 + d))))[(int)(100 + (way.X * (90 + d)))].G < 128),
+                    $"no ink at {i} of 64 around the circle");
+            }
+        }
+    }
+}
