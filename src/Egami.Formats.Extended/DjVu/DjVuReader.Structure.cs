@@ -281,35 +281,17 @@ internal sealed partial class DjVuReader
                 }
             }
 
-            foreach ((Jb2Shape drawn, int x, int y, int color) in decoder.Blits)
+            foreach ((Jb2Shape shape, int x, int y, int color) in decoder.Blits)
             {
-                Jb2Shape shape = drawn;
-                int left = x, top = y;
-                if (decoder.Crops.TryGetValue(drawn, out (Jb2Shape Cropped, int Left, int Top) crop))
-                {
-                    (shape, left, top) = (crop.Cropped, x + crop.Left, y + crop.Top);
-                }
-
+                // A shape drawn without going into the library is kept once too.
                 if (!numbers.TryGetValue(shape, out int number))
                 {
-                    // A shape drawn without going into the library: cropped too, and kept once.
-                    Jb2Shape cropped = shape.Cropped(out int cropLeft, out int cropTop);
-                    if (cropped.Width == 0)
-                    {
-                        continue;
-                    }
-
                     number = sharedCount + shapes.Count;
                     numbers.Add(shape, number);
-                    shapes.Add(Pack(cropped));
-                    (left, top) = (left + cropLeft, top + cropTop);
-                    numbers.TryAdd(cropped, number);
+                    shapes.Add(Pack(shape));
                 }
 
-                if (ShapeAt(shared, shapes, number, sharedCount).Width > 0)
-                {
-                    blits.Add(new DjVuBlit(number, left, top, color));
-                }
+                blits.Add(new DjVuBlit(number, x, y, color));
             }
 
             return "JB2";
@@ -342,11 +324,6 @@ internal sealed partial class DjVuReader
         }
 
         return null;
-    }
-
-    private static DjVuShape ShapeAt(DjVuSharedShapes? shared, List<DjVuShape> shapes, int number, int sharedCount)
-    {
-        return number < sharedCount ? shared!.Shapes[number] : shapes[number - sharedCount];
     }
 
     /// <summary>Packs a JB2 shape's pixels into rows of bits, most significant first.</summary>

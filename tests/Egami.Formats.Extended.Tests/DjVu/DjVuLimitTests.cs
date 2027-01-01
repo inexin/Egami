@@ -184,6 +184,122 @@ public sealed class DjVuLimitTests
         Assert.Throws<LimitExceededException>(() => book.ReadPage(0, TestContext.Current.CancellationToken));
     }
 
+    /// <summary>Returns the pixel bytes of every JB2 shape reachable from <paramref name="value"/>'s fields, each shape once.</summary>
+    private static long ShapeBytes(object value)
+    {
+        HashSet<object> seen = new(ReferenceEqualityComparer.Instance);
+        long bytes = 0;
+        Visit(value);
+        return bytes;
+
+        void Visit(object? item)
+        {
+            switch (item)
+            {
+                case null:
+                    break;
+                case Jb2Shape shape:
+                    bytes += seen.Add(shape) ? shape.Pixels.Length : 0;
+                    break;
+                case Jb2Decoder decoder:
+                    for (Type? type = decoder.GetType(); type is not null && type != typeof(object); type = type.BaseType)
+                    {
+                        foreach (FieldInfo field in type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly))
+                        {
+                            Visit(field.GetValue(decoder));
+                        }
+                    }
+
+                    break;
+                case System.Runtime.CompilerServices.ITuple tuple:
+                    for (int i = 0; i < tuple.Length; i++)
+                    {
+                        Visit(tuple[i]);
+                    }
+
+                    break;
+                case System.Collections.IDictionary map:
+                    Visit(map.Keys);
+                    Visit(map.Values);
+                    break;
+                case System.Collections.IEnumerable list when item is not (byte[] or int[] or ushort[]):
+                    foreach (object? entry in list)
+                    {
+                        Visit(entry);
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(8)]
+    public void ARecordedMaskHoldsNoShapeItDoesNotCount(int record)
+    {
+        const int Side = 200;
+        static bool Dot(int x, int y) => x == Side / 2 && y == Side / 2;
+        DjVuWriter.Jb2 jb2 = new(Side, Side);
+        for (int i = 0; i < 20; i++)
+        {
+            _ = record switch
+            {
+                3 => jb2.DrawnShape(Side, Side, Dot),
+                8 => jb2.ImageShape(Side, Side, Dot),
+                _ => jb2.LibraryShape(Side, Side, Dot, drawn: record == 1),
+            };
+        }
+
+        byte[] data = jb2.End();
+        using EgamiInput input = new(new MemoryStream(data), TestImages.Context, default);
+        DjVuBudget budget = new(input);
+        Jb2Decoder decoder = Jb2Decoder.Decode(data, 0, data.Length, false, _ => null, budget, record: true);
+        Assert.Null(decoder.Problem);
+        Assert.InRange(ShapeBytes(decoder), 0, budget.Held);
+        Assert.InRange(budget.Held, 0, (Side * Side) + (20 * 1024));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ShapesDrawnWithoutBeingKeptCountAgainstTheMemoryLimit(bool atAPlace)
+    {
+        // Black at both ends, so nothing of a shape can be cropped away.
+        static bool Ends(int x, int y) => y is 0 or 3999;
+        DjVuWriter.Jb2 jb2 = new(8, 4000);
+        for (int i = 0; i < 500; i++)
+        {
+            _ = atAPlace ? jb2.ImageShape(1, 4000, Ends) : jb2.DrawnShape(1, 4000, Ends);
+        }
+
+        byte[] data = Masked(8, 4000, jb2.End());
+        SafetyLimits limits = new() { MaxTotalBytes = 4 << 20 };
+        using (Raster whole = Raster.Load(data, Limited(limits)))
+        {
+            Assert.Equal(4000, whole.Height);
+        }
+
+        using DjVuBook book = DjVuBook.Open(data, Limited(limits));
+        Assert.Throws<LimitExceededException>(() => book.ReadPage(0, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void ARecordedShapeIsItsBlackPixelsAtTheirPlace()
+    {
+        static bool Block(int x, int y) => x is >= 2 and < 4 && y is >= 1 and < 4;
+        byte[] jb2 = new DjVuWriter.Jb2(16, 16)
+            .DrawnShape(8, 8, Block).DrawnShape(4, 4, static (_, _) => false).ImageShape(8, 8, Block).LibraryShape(8, 8, Block, drawn: true).Repeat(8).End();
+        using DjVuBook book = DjVuBook.Open(Masked(16, 16, jb2), TestImages.Context);
+
+        using DjVuPage page = book.ReadPage(0, TestContext.Current.CancellationToken);
+
+        Assert.Equal(4, page.Blits.Count);
+        Assert.All(page.Blits, b => Assert.Equal((2, 3), (page.Shapes[b.Shape].Width, page.Shapes[b.Shape].Height)));
+    }
+
     [Fact]
     public void ACancelledTokenStopsAPageRead()
     {
