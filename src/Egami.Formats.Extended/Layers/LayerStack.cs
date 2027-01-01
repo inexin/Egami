@@ -267,7 +267,7 @@ internal static class LayerStack
 
             long working = (long)bounds.Width * bounds.Height * filter.WorkingPerPixel;
             flattener.Hold(working);
-            filter.Apply(buffer, bounds.X, bounds.Y);
+            filter.Apply(buffer with { Work = filtering }, bounds.X, bounds.Y);
             flattener.Drop(working);
         }
 
