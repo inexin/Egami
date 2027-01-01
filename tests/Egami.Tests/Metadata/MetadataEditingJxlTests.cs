@@ -55,6 +55,24 @@ public class MetadataEditingJxlTests
         Assert.Equal(Codestream(file), Codestream(removed));
     }
 
+    // A JPEG XL file may hold several xml boxes: the first is the XMP, the rest are other documents.
+    [Fact]
+    public void ChangingTheXmpKeepsTheOtherXmlBoxes()
+    {
+        byte[] bare = File.ReadAllBytes(Path.Combine(Images, "duck-d1.jxl"));
+        (byte[] wrapped, _) = Edit(bare, m => m.XmpData = new XmpData { Rights = "Ada" });
+        byte[] other = [0, 0, 0, 12, .. "xml <a/>"u8];
+        int at = wrapped.AsSpan().IndexOf("jxlc"u8) - 4;
+
+        (byte[] edited, _) = Edit([.. wrapped[..at], .. other, .. wrapped[at..]], m => m.SetCopyright("Eve"));
+        Assert.Equal("Eve", Raster.ReadMetadata(edited).XmpData!.Rights);
+        Assert.Equal("<a/>"u8.ToArray(), Boxes(edited).Where(b => b.Type == "xml ").Last().Content);
+        Assert.Equal(2, Boxes(edited).Count(b => b.Type == "xml "));
+
+        (byte[] removed, _) = Edit(edited, m => m.Xmp = default);
+        Assert.DoesNotContain(Boxes(removed), b => b.Type == "xml ");
+    }
+
     [Theory]
     [InlineData("duck-d1.jxl")]
     [InlineData("duck-small-lossless-e9.jxl")]
