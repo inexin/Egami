@@ -156,8 +156,9 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     /// <inheritdoc/>
     /// <remarks>
     /// Allocates the layer over the options' bounds inside the clip, grown by the filter's reach (the whole bounds, or the raster,
-    /// when the reach is unknown), and starts it transparent, as a copy of the backdrop, or as the filtered backdrop. Inside the
-    /// layer the clip is the layer's rectangle: the clip of this call applies once, when the layer is merged.
+    /// when the reach is unknown, and for a drop shadow that keeps the size also what the shadow comes from), and starts it
+    /// transparent, as a copy of the backdrop, or as the filtered backdrop. Inside the layer the clip is the layer's rectangle:
+    /// the clip of this call applies once, when the layer is merged.
     /// </remarks>
     protected override void OnSaveLayer(LayerOptions options)
     {
@@ -177,40 +178,31 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         }
     }
 
+    // A shadow layer's blur is in device pixels, as a mask blur is.
+    private LayerOptions Scaled(LayerOptions options)
+        => BlurScale != 1 && options.Filter?.Target is ShadowBlur shadow
+            ? options with { Filter = new ShadowBlur(MathF.Min(shadow.Sigma * BlurScale, MaskBlur.MaxSigma)).Apply }
+            : options;
+
     private void PushLayer(LayerOptions options)
     {
-        // A shadow layer's blur is in device pixels, as a mask blur is.
-        if (BlurScale != 1 && options.Filter?.Target is ShadowBlur shadow)
-        {
-            options = options with { Filter = new ShadowBlur(MathF.Min(shadow.Sigma * BlurScale, MaskBlur.MaxSigma)).Apply };
-        }
-
+        options = Scaled(options);
         RasterTarget parent = _target;
-        Rect? bounds = options.Bounds is RectF b ? DeviceRect(b) : null;
-        Rect merge = _clip.Bounds.Intersect(parent.Area);
-        if (bounds is Rect limit)
-        {
-            merge = merge.Intersect(limit);
-        }
+        LayerPlan plan = _plan;
+        Rect area = plan.Area, merge = plan.Merge, plain = plan.PlainArea;
+        Rect below = _clip.Plain is not null ? _layers.Peek().PlainArea : parent.Area;
 
+        // Steps that go by position stay where they were on the plain area; the plan refused a filter that cannot.
+        if (options.Filter is not null && !plain.IsEmpty && area != plain
+            && RasterOps.MovedTo(options.Filter, plain.X - area.X, plain.Y - area.Y) is Action<RasterOps> moved)
+        {
+            options = options with { Filter = moved };
+        }
         if (merge.IsEmpty)
         {
-            _layers.Push(new Layer(parent, null, options, merge));
+            _layers.Push(new Layer(parent, null, options, merge, plan.PlainArea, plan.Held));
             _clip = new ClipState(default, null);
             return;
-        }
-
-        // Grown by the filter's reach so a blur near the clip's edge sees what is drawn just outside it.
-        Rect area = merge;
-        if (options.Filter is not null)
-        {
-            area = RasterOps.Reach(options.Filter) is OperationReach reach ? Grow(merge, reach) : (bounds ?? parent.Area);
-            if (bounds is Rect limited)
-            {
-                area = area.Intersect(limited);
-            }
-
-            area = Union(area, merge);
         }
 
         RasterTarget layer = parent.CreateLayer(area, _context, options);
@@ -218,7 +210,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         {
             if (options.Backdrop is not null)
             {
-                StartFromBackdrop(parent, layer, area, options.Backdrop);
+                StartFromBackdrop(parent, layer, area, plain, below, options.Backdrop);
             }
             else if (!options.Isolated)
             {
@@ -258,9 +250,9 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
             layer.Shape = new float[area.Width * area.Height];
         }
 
-        _layers.Push(new Layer(parent, layer, options, merge));
+        _layers.Push(new Layer(parent, layer, options, merge, plan.PlainArea, plan.Held));
         _target = layer;
-        _clip = new ClipState(area, null);
+        _clip = new ClipState(area, null, plan.Grown ? new PlainClip(plan.PlainArea) : null);
     }
 
     /// <inheritdoc/>
@@ -332,7 +324,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
             RectF device = RectF.FromEdges(MathF.Min(a.X, b.X), MathF.Min(a.Y, b.Y), MathF.Max(a.X, b.X), MathF.Max(a.Y, b.Y));
             if (TryPixelRect(device, antialias, out Rect pixels))
             {
-                SetClip(new ClipState(_clip.Bounds.Intersect(pixels), _clip.Mask));
+                SetClip(new ClipState(_clip.Bounds.Intersect(pixels), _clip.Mask, _clip.Plain?.Intersect(pixels)));
                 return;
             }
         }
@@ -378,7 +370,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
             Rect kept = op == ClipOp.Intersect ? bounds.Intersect(_edges.Bounds.RoundOut()) : bounds;
             ClipMask mask = new(bounds, coverage);
             coverage = null!;
-            SetClip(new ClipState(kept, mask));
+            SetClip(new ClipState(kept, mask, op == ClipOp.Intersect ? _clip.Plain?.Intersect(_edges.Bounds.RoundOut()) : _clip.Plain));
         }
         finally
         {
@@ -507,12 +499,6 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         return raster.Frames[0].Plane;
     }
 
-    private static Rect Union(Rect a, Rect b)
-    {
-        int left = Math.Min(a.X, b.X), top = Math.Min(a.Y, b.Y);
-        return new Rect(left, top, Math.Max(a.Right, b.Right) - left, Math.Max(a.Bottom, b.Bottom) - top);
-    }
-
     private static Rect Grow(Rect r, OperationReach reach)
         => new(r.X - reach.X, r.Y - reach.Y, r.Width + (2 * reach.X), r.Height + (2 * reach.Y));
 
@@ -611,9 +597,26 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     }
 
     /// <summary>Starts a layer as the backdrop run through a chain, reading as far around the layer as the chain reaches.</summary>
-    private void StartFromBackdrop(RasterTarget parent, RasterTarget layer, Rect area, Action<RasterOps> backdrop)
+    private void StartFromBackdrop(RasterTarget parent, RasterTarget layer, Rect area, Rect plain, Rect plainParent, Action<RasterOps> backdrop)
     {
-        Rect read = (RasterOps.Reach(backdrop) is OperationReach reach ? Grow(area, reach) : parent.Area).Intersect(parent.Area);
+        // A chain with a shadow that keeps the size reads the whole layer below, as one of unknown reach does.
+        OperationReach? reach = RasterOps.KeepsShadow(backdrop) ? null : RasterOps.Reach(backdrop);
+        Rect read = Read(area, parent.Area);
+
+        // Where a layer grew for a shadow, the chain's steps that go by position stay put, or it reads what it would have.
+        Rect unmoved = Read(plain, plainParent);
+        if (read != unmoved && !unmoved.IsEmpty)
+        {
+            if (RasterOps.MovedTo(backdrop, unmoved.X - read.X, unmoved.Y - read.Y) is Action<RasterOps> moved)
+            {
+                backdrop = moved;
+            }
+            else
+            {
+                read = unmoved;
+            }
+        }
+
         if (read.IsEmpty)
         {
             return;
@@ -627,6 +630,8 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         {
             layer.CopyFrom(copy, shared);
         }
+
+        Rect Read(Rect of, Rect within) => (reach is OperationReach by ? Grow(of, by) : within).Intersect(within);
     }
 
     /// <summary>Draws a soft mask over the merge area and multiplies the layer by it.</summary>
@@ -737,8 +742,17 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         _clip = next;
     }
 
-    private readonly record struct ClipState(Rect Bounds, ClipMask? Mask);
+    private readonly record struct ClipState(Rect Bounds, ClipMask? Mask, PlainClip? Plain = null);
 
-    /// <summary>A layer in progress: what it draws over, its pixels (none when the clip was empty), its options and where it merges.</summary>
-    private readonly record struct Layer(RasterTarget Parent, RasterTarget? Target, LayerOptions Options, Rect Merge);
+    /// <summary>Inside a layer grown for a shadow, the clip's pixels when nothing grows.</summary>
+    private sealed record class PlainClip(Rect Bounds)
+    {
+        public PlainClip Intersect(Rect by) => new(Bounds.Intersect(by));
+    }
+
+    /// <summary>
+    /// A layer in progress: what it draws over, its pixels (none when the clip was empty), its options and where it merges; the area
+    /// it has when nothing grows and the bytes it and those below hold, for the layers inside it.
+    /// </summary>
+    private readonly record struct Layer(RasterTarget Parent, RasterTarget? Target, LayerOptions Options, Rect Merge, Rect PlainArea, long Held);
 }

@@ -84,6 +84,9 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
 
     public (int X, int Y)? Reach => (1, 1);
 
+    /// <summary>Gets whether the light map is blended with a dissolve, whose pattern starts at the image's corner.</summary>
+    internal bool Dissolves => _blend == BlendMode.Dissolve;
+
     public bool NeedsNewPlane(Size input) => true;
 
     public Size OutputSize(Size input) => input;

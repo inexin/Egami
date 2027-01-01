@@ -248,6 +248,11 @@ public abstract partial class Canvas : IDisposable
     /// <summary>Returns whether a local rectangle certainly lies outside the clip, so drawing it can be skipped.</summary>
     /// <param name="rect">The rectangle in local coordinates.</param>
     /// <returns><see langword="true"/> if nothing inside it can be drawn.</returns>
+    /// <remarks>
+    /// Inside a layer whose filter casts a drop shadow that keeps the size, what lies off the clip may still cast a shadow into it,
+    /// so less is rejected than the clip bounds suggest: a raster canvas keeps what the layer reads, and a canvas that only records
+    /// or writes the calls, which cannot know the scale they will be drawn at, keeps everything inside the layer's bounds.
+    /// </remarks>
     public bool QuickReject(RectF rect)
     {
         if (rect.IsEmpty || !rect.IsFinite)
@@ -255,7 +260,7 @@ public abstract partial class Canvas : IDisposable
             return true;
         }
 
-        return !MapRect(rect, _state.Matrix).IntersectsWith(_state.ClipBounds);
+        return !MapRect(rect, _state.Matrix).IntersectsWith(CullBounds);
     }
 
     /// <summary>Returns whether a path certainly lies outside the clip.</summary>
@@ -877,8 +882,14 @@ public abstract partial class Canvas : IDisposable
         // A difference can only remove; the bounds keep what it might leave. An intersection keeps what both reach.
         if (op == ClipOp.Intersect)
         {
-            _state = _state with { ClipBounds = localBounds.IsEmpty ? RectF.Empty : _state.ClipBounds.Intersect(MapRect(localBounds, _state.Matrix)) };
+            _state = _state with { ClipBounds = Narrowed(_state.ClipBounds) };
+            if (_state.Cull is RectF cull)
+            {
+                _state = _state with { Cull = Narrowed(cull) };
+            }
         }
+
+        RectF Narrowed(RectF clip) => localBounds.IsEmpty ? RectF.Empty : clip.Intersect(MapRect(localBounds, _state.Matrix));
     }
 
     /// <summary>The pen that draws a point as a dot: a butt cap gives a square, and a dot has the pen's own width.</summary>
@@ -1015,7 +1026,7 @@ public abstract partial class Canvas : IDisposable
         return m;
     }
 
-    private readonly record struct State(Matrix3x2 Matrix, RectF ClipBounds, bool IsLayer = false);
+    private readonly record struct State(Matrix3x2 Matrix, RectF ClipBounds, bool IsLayer = false, RectF? Cull = null);
 }
 
 /// <summary>A drawing call rendered into pixels by <c>Canvas.RasterizeFallback</c>, for a backend to place as an image.</summary>
