@@ -126,14 +126,14 @@ internal sealed partial class Renderer
                         }
                     }
 
-                    var around = (_window, _raster, _layerArea, _filtered);
+                    var around = (_window, _layerArea, _filtered);
                     if (steps.Count > 0 && !SaveFiltered(canvas, layer, first, count, frame, world, steps))
                     {
                         break;
                     }
 
                     DrawEffects(canvas, layer, first, frame, world);
-                    (_window, _raster, _layerArea, _filtered) = around;
+                    (_window, _layerArea, _filtered) = around;
                     break;
                 }
         }
@@ -218,11 +218,12 @@ internal sealed partial class Renderer
         }
 
         // Every step works over the whole layer, and a shadow in a buffer of its own around that, one after another. The work
-        // is that of what the clip shows; what the layer and its shadows' buffers take beside that counts with the layers'
-        // pixels, so that a small layer in a large picture is not charged for the room around it.
+        // is that of what the picture shows; what the layer and its shadows' buffers take beside that counts with the layers'
+        // pixels, so that neither a small layer in a large picture nor one inside a wide filter is charged for the room around
+        // what shows.
         width = (int)Math.Min(area.Width, int.MaxValue);
         height = (int)Math.Min(area.Height, int.MaxValue);
-        RectF visible = area.Intersect(shown);
+        RectF visible = area.Intersect(canvas.DeviceClipBounds);
         double pixels = visible.Width * (double)visible.Height;
         double whole = area.Width * (double)area.Height, beside = 0, buffer = 0;
         foreach (FilterStep step in steps)
@@ -246,14 +247,9 @@ internal sealed partial class Renderer
         CheckHeld(_held + (long)Math.Min(buffer, long.MaxValue / 64));
         Count(double.IsFinite(pixels) ? (long)Math.Min(pixels / PixelsPerWork, int.MaxValue) * steps.Count : 0);
         CountPixels(double.IsFinite(beside) ? (long)Math.Clamp(beside, 0, long.MaxValue / 64) : long.MaxValue / 64);
-        if (shadows || _window is not null)
+        if (shadows || _window is not null || area.X < shown.X || area.Y < shown.Y || area.Right > shown.Right || area.Bottom > shown.Bottom)
         {
             _window = area;
-        }
-
-        if (_raster is not null || area.X < shown.X || area.Y < shown.Y || area.Right > shown.Right || area.Bottom > shown.Bottom)
-        {
-            _raster = area;
         }
 
         // The bounds are in device pixels, so the layer starts under no transform.

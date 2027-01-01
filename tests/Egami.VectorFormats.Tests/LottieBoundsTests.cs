@@ -477,4 +477,52 @@ public class LottieBoundsTests
         LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero, Guarded()));
         Assert.Equal("MaxDrawingWork", thrown.LimitName);
     }
+
+    // A precomposition of 200 pixels over a picture of 100, 50 past it on every side, blurred.
+    private static Raster<Rgba8> Blurred(string layers) =>
+        Draw(Anim(Nested("p", 200, 200, -50, -50, Blur(30)), Compositions(("p", layers), ("q", Solid("", width: 200, height: 200)))));
+
+    private static string Filled(string color) => Effect("ADBE Fill", null, null, color, null, null, null, "1");
+
+    [Theory]
+    [InlineData("fill")]
+    [InlineData("shadow")]
+    [InlineData("blur")]
+    [InlineData("matte")]
+    [InlineData("matted")]
+    public void ABlurredPrecompositionKeepsItsEdgesWithEffectsInside(string inner)
+    {
+        // Each draws the same red square over the whole precomposition, which the blur reads past the picture's edges.
+        string red = "[1,0,0,1]";
+        using Raster<Rgba8> raster = Blurred(inner switch
+        {
+            "fill" => Solid(Filled(red), width: 200, height: 200),
+            "shadow" => Solid(Shadow(135, 0), width: 200, height: 200),
+            "blur" => Nested("q", 200, 200, effects: Filled(red)),
+            "matte" => Solid(Filled(red), width: 200, height: 200, more: ",\"td\":1") + "," + Solid("", width: 200, height: 200, more: ",\"tt\":1"),
+            _ => Solid("", width: 200, height: 200, more: ",\"td\":1") + "," + Solid(Filled(red), width: 200, height: 200, more: ",\"tt\":1"),
+        });
+
+        Assert.Equal(new Rgba8(255, 0, 0, 255), raster.GetPixel(0, 50));
+        Assert.Equal(new Rgba8(255, 0, 0, 255), raster.GetPixel(99, 99));
+    }
+
+    [Fact]
+    public void ALayerWithAnEffectJustOutsideThePictureShowsInABlur()
+    {
+        using Raster<Rgba8> raster = Blurred(Solid(Filled("[0,0,1,1]"), 20, 20, 28, 160));
+
+        Assert.InRange(raster.GetPixel(0, 50).A, 10, 200);
+    }
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void EffectsInsideAWideBlurCountTheWorkOfWhatThePictureShows()
+    {
+        // The blur reads 900 pixels past a picture of 200, so each of the 250 layers with an effect reaches far past it.
+        string layers = List(250, _ => Solid(Filled("[1,0,0,1]"), width: 2200, height: 2200));
+        using Raster<Rgba8> raster = Draw(Anim(Nested("p", 2200, 2200, -1000, -1000, Blur(1000)), Compositions(("p", layers)), 200, 200));
+
+        Assert.Equal(new Rgba8(255, 0, 0, 255), raster.GetPixel(0, 100));
+    }
 }

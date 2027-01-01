@@ -47,13 +47,10 @@ internal sealed partial class Renderer(Document document)
     private long _held;
     private double _layerArea;
 
-    // The device rectangle of the innermost layer that reaches past the clip, as one with a drop shadow does to hold what casts
-    // it; the canvas's own clip bounds stay at the picture. Null where no such layer is open.
+    // The device rectangle of the innermost layer with effects that reaches past the clip, as a blurred one or one with a drop
+    // shadow does: its filters read all of it, so what is drawn inside is sized to it, not to the clip's bounds, which stay at
+    // the picture. Null where no such layer is open.
     private RectF? _window;
-
-    // The device rectangle of the innermost layer's pixels where they reach past the clip, which layers inside it are as large
-    // as; null where the clip's bounds tell it.
-    private RectF? _raster;
 
     // Whether a layer with effects is being drawn into, so that measuring again is not part of what was measured before.
     private bool _filtered;
@@ -86,7 +83,7 @@ internal sealed partial class Renderer(Document document)
             return;
         }
 
-        RectF shown = _raster ?? canvas.DeviceClipBounds;
+        RectF shown = Shown(canvas);
         double pixels = (double)shown.Width * shown.Height;
         Hold(Math.Max(pixels, _layerArea));
         CountPixels(pixels >= LeastLayerPixels ? (long)Math.Min(pixels, int.MaxValue) : LeastLayerPixels);
@@ -125,14 +122,14 @@ internal sealed partial class Renderer(Document document)
     }
 
     // A mask is drawn on a canvas of its own, where the layers open around it say nothing of places or sizes.
-    private (RectF? Window, RectF? Raster, double Area) LeaveLayers()
+    private (RectF? Window, double Area) LeaveLayers()
     {
-        (RectF?, RectF?, double) left = (_window, _raster, _layerArea);
-        (_window, _raster, _layerArea) = (null, null, 0);
+        (RectF?, double) left = (_window, _layerArea);
+        (_window, _layerArea) = (null, 0);
         return left;
     }
 
-    private void Rejoin((RectF? Window, RectF? Raster, double Area) left) => (_window, _raster, _layerArea) = left;
+    private void Rejoin((RectF? Window, double Area) left) => (_window, _layerArea) = left;
 
     private static bool InTime(Layer layer, double frame) => frame >= layer.InPoint && frame < layer.OutPoint;
 
@@ -292,12 +289,8 @@ internal sealed partial class Renderer(Document document)
                         ? remap.Scalar(frame) * (double)document.FrameRate
                         : (frame - layer.StartTime) / layer.Stretch;
                     canvas.ClipRect(new RectF(0, 0, layer.Width, layer.Height));
-                    RectF? window = _window, raster = _raster;
-                    if (window is not null || raster is not null)
-                    {
-                        RectF box = OnDevice(canvas.Matrix, new RectF(0, 0, layer.Width, layer.Height));
-                        (_window, _raster) = (window?.Intersect(box), raster?.Intersect(box));
-                    }
+                    RectF? window = _window;
+                    _window = window?.Intersect(OnDevice(canvas.Matrix, new RectF(0, 0, layer.Width, layer.Height)));
 
                     // Blend modes inside a precomposition mix with its own layers only.
                     if (Array.Exists(content.Layers, l => l.Blend != Operations.BlendMode.SourceOver))
@@ -307,7 +300,7 @@ internal sealed partial class Renderer(Document document)
                     }
 
                     DrawComposition(canvas, content, inner);
-                    (_window, _raster) = (window, raster);
+                    _window = window;
                     break;
                 }
 
