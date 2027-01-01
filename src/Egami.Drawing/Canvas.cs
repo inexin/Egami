@@ -22,6 +22,7 @@ namespace Egami.Drawing;
 public abstract partial class Canvas : IDisposable
 {
     private readonly Stack<State> _saved = new();
+    private readonly RectF _surface;
     private State _state;
     private bool _disposed;
 
@@ -43,7 +44,8 @@ public abstract partial class Canvas : IDisposable
 
         Width = width;
         Height = height;
-        _state = new State(Matrix3x2.Identity, new RectF(0, 0, width, height));
+        _surface = new RectF(0, 0, width, height);
+        _state = new State(Matrix3x2.Identity, _surface);
     }
 
     /// <summary>Initializes a new instance of the <see cref="Canvas"/> class whose clip starts as a rectangle that may not start at the origin, for a recorder.</summary>
@@ -56,6 +58,7 @@ public abstract partial class Canvas : IDisposable
             throw new ArgumentException("The bounds must be finite.", nameof(bounds));
         }
 
+        _surface = bounds;
         _state = new State(Matrix3x2.Identity, bounds);
     }
 

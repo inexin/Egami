@@ -153,6 +153,8 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     /// <inheritdoc/>
     protected override void OnRestore() => PopClip();
 
+    private protected override bool MakesLayerImages => true;
+
     /// <inheritdoc/>
     /// <remarks>
     /// Allocates the layer over the options' bounds inside the clip, grown by the filter's reach (the whole bounds, or the raster,

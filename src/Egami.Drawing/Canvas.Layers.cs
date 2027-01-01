@@ -14,7 +14,9 @@ public abstract partial class Canvas
     /// Starts a layer: later drawing goes into a temporary image, which the matching <see cref="Restore"/> filters, masks and
     /// merges into what lies below with the layer's opacity and blend mode, through the clip of this call. That gives group opacity
     /// (two overlapping shapes at half opacity look like one), group blend modes, filters on a group and soft masks, which PDF calls
-    /// transparency groups. Like <see cref="Save"/>, it also saves the transform and clip.
+    /// transparency groups. Like <see cref="Save"/>, it also saves the transform and clip. While a layer with a filter is open,
+    /// <see cref="DeviceClipBounds"/> and <see cref="QuickReject(RectF)"/> reach past the clip, to what the layer may hold: a
+    /// shadow or a blur takes in what is drawn just outside.
     /// </summary>
     /// <param name="options">How the layer is merged; an isolated, opaque, source-over layer when <see langword="null"/>.</param>
     /// <returns>The save count before this call, to pass to <see cref="RestoreToCount"/>.</returns>
@@ -39,6 +41,12 @@ public abstract partial class Canvas
         {
             OnSaveLayer(options);
             saved = true;
+
+            // A backend that holds no layer image says nothing of how far a filter reaches, so all of the surface stays.
+            if (options.Filter is not null && !MakesLayerImages && !_state.ClipBounds.IsEmpty)
+            {
+                WidenClipBounds(options.Bounds is RectF held ? _surface.Intersect(MapRect(held, _state.Matrix)) : _surface);
+            }
         }
         finally
         {
@@ -51,6 +59,12 @@ public abstract partial class Canvas
 
         return count;
     }
+
+    /// <summary>
+    /// Whether <see cref="OnSaveLayer"/> allocates the layer as an image, and so widens the clip bounds itself to what that
+    /// image holds.
+    /// </summary>
+    private protected virtual bool MakesLayerImages => false;
 
     /// <summary>
     /// Widens the clip bounds to <paramref name="held"/> until the layer just started is restored: a filtered layer holds what is
