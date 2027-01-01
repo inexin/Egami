@@ -25,6 +25,7 @@ internal sealed partial class Reader
     private readonly Dictionary<(string Id, SlotRoute Route), GradientColors> _slotColors = [];
     private readonly Dictionary<(string Id, bool? Closed, bool Absolute), (AnimatablePath Path, string? Script)> _slotPaths = [];
     private readonly Dictionary<string, TextDocument[]> _slotText = new(StringComparer.Ordinal);
+
     // What the layers ask of a slot beside its values: its kind, and of a picture the box it names and the picture it gives.
     private readonly Dictionary<string, SlotKind> _slotKinds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (float Width, float Height)> _slotBoxes = new(StringComparer.Ordinal);

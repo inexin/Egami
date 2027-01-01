@@ -574,6 +574,16 @@ public class LottieBoundsTests
         Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), thrown.LimitName);
     }
 
+    [Fact]
+    public void AMattesRasterIsCountedOnce()
+    {
+        // A matted solid of 512 pixels square: a layer of 4 bytes a pixel and the matte's raster of 16.
+        string matted = Solid("", width: 512, height: 512, more: ",\"td\":1") + "," + Solid("", width: 512, height: 512, more: ",\"tt\":1");
+        LottieRenderOptions options = new() { Context = new() { Limits = SafetyLimits.Default with { MaxTotalBytes = 6 << 20 } } };
+
+        Load(Anim(matted, width: 512, height: 512)).Rasterize<Rgba8>(TimeSpan.Zero, options).Dispose();
+    }
+
     // A precomposition of 200 pixels over a picture of 100, 50 past it on every side, blurred.
     private static Raster<Rgba8> Blurred(string layers) =>
         Draw(Anim(Nested("p", 200, 200, -50, -50, Blur(30)), Compositions(("p", layers), ("q", Solid("", width: 200, height: 200)))));

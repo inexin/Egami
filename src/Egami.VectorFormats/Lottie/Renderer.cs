@@ -94,7 +94,11 @@ internal sealed partial class Renderer(Document document)
 
     // Counts a layer about to start: it takes the memory and the time of the pixels its clip shows, which are returned. One
     // merged with a blend mode keeps what it started from and its own alpha beside it.
-    private long CountLayer(Canvas canvas, Operations.BlendMode blend = Operations.BlendMode.SourceOver)
+    private long CountLayer(Canvas canvas, Operations.BlendMode blend = Operations.BlendMode.SourceOver) =>
+        CountLayer(canvas, blend == Operations.BlendMode.SourceOver ? _pixelBytes : (2 * _pixelBytes) + sizeof(float));
+
+    // The same at so many bytes a pixel: none where the memory is counted already.
+    private long CountLayer(Canvas canvas, int bytes)
     {
         if (_measuring)
         {
@@ -103,7 +107,7 @@ internal sealed partial class Renderer(Document document)
 
         RectF shown = Shown(canvas);
         double pixels = (double)shown.Width * shown.Height;
-        long held = Hold(pixels, blend == Operations.BlendMode.SourceOver ? _pixelBytes : (2 * _pixelBytes) + sizeof(float));
+        long held = Hold(pixels, bytes);
         CountPixels(pixels >= LeastLayerPixels ? (long)Math.Min(pixels, int.MaxValue) : LeastLayerPixels);
         return held;
     }
@@ -135,7 +139,8 @@ internal sealed partial class Renderer(Document document)
     }
 
     // The bytes with those of so many pixels more, as far as a number goes.
-    private static long Plus(long bytes, long pixels, int each) => pixels > (long.MaxValue - bytes) / each ? long.MaxValue : bytes + (pixels * each);
+    private static long Plus(long bytes, long pixels, int each) =>
+        each > 0 && pixels > (long.MaxValue - bytes) / each ? long.MaxValue : bytes + (pixels * each);
 
     private void CheckHeld(Open held)
     {
@@ -245,8 +250,7 @@ internal sealed partial class Renderer(Document document)
                     _mattes++;
                     // The matte's raster is counted with the mask's bytes; here its pixels count.
                     Open held = _held;
-                    CountLayer(to);
-                    _held = _held with { Bytes = held.Bytes };
+                    CountLayer(to, 0);
                     DrawLayer(to, source, frame);
                     _held = held;
                     _mattes--;
