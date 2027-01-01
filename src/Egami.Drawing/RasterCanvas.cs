@@ -179,6 +179,12 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
 
     private void PushLayer(LayerOptions options)
     {
+        // A shadow layer's blur is in device pixels, as a mask blur is.
+        if (BlurScale != 1 && options.Filter?.Target is ShadowBlur shadow)
+        {
+            options = options with { Filter = new ShadowBlur(MathF.Min(shadow.Sigma * BlurScale, MaskBlur.MaxSigma)).Apply };
+        }
+
         RasterTarget parent = _target;
         Rect? bounds = options.Bounds is RectF b ? DeviceRect(b) : null;
         Rect merge = _clip.Bounds.Intersect(parent.Area);
@@ -564,6 +570,8 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     /// for a PDF page at 72 sets 300 / 72, so mask blurs, whose sigma is in device pixels, keep their size. 1 otherwise.
     /// </summary>
     internal float BlurScale { get; set; } = 1;
+
+    internal override float MaskBlurScale => BlurScale;
 
     private MaskBlur Scaled(MaskBlur blur) => BlurScale == 1 || blur.Sigma <= 0 ? blur : new MaskBlur(MathF.Min(blur.Sigma * BlurScale, MaskBlur.MaxSigma), blur.Style);
 

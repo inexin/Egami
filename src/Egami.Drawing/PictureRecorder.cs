@@ -139,6 +139,12 @@ public sealed class PictureRecorder : Canvas
     /// </summary>
     internal bool ExpandText { get; set; }
 
+    /// <summary>
+    /// Gets or sets the scale of the transform that what this recorder records is drawn under, which images made of blurred glyphs
+    /// are sized for. 1 unless a picture being saved expands text drawn under a transform.
+    /// </summary>
+    internal float DeviceScale { get; set; } = 1;
+
     /// <inheritdoc/>
     protected override void OnDrawImageLattice(Raster image, Lattice lattice, RectF destination, SamplingOptions sampling, Paint? paint) => _calls.Add(new DrawLatticeCall(image, lattice, destination, sampling, paint));
 

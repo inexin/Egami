@@ -898,6 +898,9 @@ public abstract partial class Canvas : IDisposable
     /// <summary>Gets a value indicating whether every call draws into pixels before it returns, so nothing given to it is kept.</summary>
     internal virtual bool DrawsAtOnce => false;
 
+    /// <summary>Gets how many of this canvas's pixels a mask blur's device pixel covers; see <c>RasterCanvas.BlurScale</c>.</summary>
+    internal virtual float MaskBlurScale => 1;
+
     /// <summary>Gets a value indicating whether a layer is open, this state's or one saved under it.</summary>
     internal bool HasOpenLayer
     {
