@@ -276,16 +276,12 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
             {
                 pixels.Filter(options.Filter);
 
-                // A filter that reads past a pixel moves or spreads what was drawn: a knockout group then takes the shape of
-                // what comes out of it.
+                // A filter that reads past a pixel moves or spreads what was drawn: a knockout group then takes the shape the
+                // filter gives it.
                 spread = options.Isolated && options.Backdrop is null && ReadsPastAPixel(options.Filter);
                 if (pixels.Shape is float[] drawn && spread)
                 {
-                    Rect area = pixels.Area;
-                    for (int y = area.Y; y < area.Bottom; y++)
-                    {
-                        pixels.ReadAlpha(y, area.X, drawn.AsSpan((y - area.Y) * area.Width, area.Width));
-                    }
+                    FilterShape(pixels, drawn, options.Filter);
                 }
             }
 
@@ -690,22 +686,60 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     /// replacing what the knockout layer holds by the layer's shape and the clip.
     /// </summary>
     /// <remarks>
-    /// A <paramref name="spread"/> layer (filtered, and holding only what was drawn in it) has its own alpha as its shape, soft where its filter made it so, and that alpha is in the
-    /// merge already: what was there keeps the rest, and nothing is weighted twice.
+    /// A <paramref name="spread"/> layer (filtered, and holding only what was drawn in it) has soft edges in its pixels where its
+    /// filter made them so. A mode that keeps the destination where the layer is transparent merges through the clip and adds what
+    /// was there by what the shape leaves, so that no edge is weighted twice; the others are mixed in by the shape, as any element is.
     /// </remarks>
     private void MergeKnockout(RasterTarget pixels, RasterTarget backdrop, float[] shape, Rect merge, LayerOptions options, bool spread)
     {
         using RasterTarget before = _target.CreateLayer(merge, _context);
         before.CopyFrom(_target, merge);
         _target.CopyFrom(backdrop, merge);
-        _target.Merge(pixels, merge, spread ? _clip.Mask : null, options.BlendMode, options.Opacity, Options.ColorSpace);
-        if (spread)
+        bool uncovers = spread && KeepsDestination(options.BlendMode);
+        _target.Merge(pixels, merge, uncovers ? _clip.Mask : null, options.BlendMode, options.Opacity, Options.ColorSpace);
+        if (uncovers)
         {
             _target.Uncover(before, backdrop, merge, ShapeWeights(pixels, shape, merge));
         }
         else
         {
             _target.Mix(before, merge, ShapeWeights(pixels, shape, merge));
+        }
+    }
+
+    // Whether a blend mode leaves the destination as it is where the source is transparent.
+    private static bool KeepsDestination(BlendMode mode) => mode is not (BlendMode.Clear or BlendMode.Source or BlendMode.SourceIn
+        or BlendMode.SourceOut or BlendMode.DestinationIn or BlendMode.DestinationAtop or BlendMode.Modulate);
+
+    // The shape of a filtered layer: what the filter makes of the drawn coverage, whatever the alpha of the paints, and no less
+    // than the filtered layer's own alpha.
+    private void FilterShape(RasterTarget pixels, float[] shape, Action<RasterOps> filter)
+    {
+        Rect area = pixels.Area;
+        using RasterTarget coverage = pixels.CreateLayer(area, _context);
+        PremulRgbaF32[] row = new PremulRgbaF32[area.Width];
+        for (int y = area.Y; y < area.Bottom; y++)
+        {
+            int at = (y - area.Y) * area.Width;
+            for (int i = 0; i < row.Length; i++)
+            {
+                row[i] = new PremulRgbaF32(0, 0, 0, Math.Clamp(shape[at + i], 0, 1));
+            }
+
+            coverage.WriteRow<PremulRgbaF32>(y, area.X, row);
+        }
+
+        coverage.Filter(filter);
+        float[] own = new float[area.Width];
+        for (int y = area.Y; y < area.Bottom; y++)
+        {
+            Span<float> to = shape.AsSpan((y - area.Y) * area.Width, area.Width);
+            coverage.ReadAlpha(y, area.X, to);
+            pixels.ReadAlpha(y, area.X, own);
+            for (int i = 0; i < to.Length; i++)
+            {
+                to[i] = Math.Max(to[i], own[i]);
+            }
         }
     }
 

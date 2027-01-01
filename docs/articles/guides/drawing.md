@@ -157,8 +157,9 @@ of Egami's operations that keeps the size) and a soft mask: what PDF calls a tra
 half-opacity layer fade as one. The layer covers only its bounds inside the clip, grown by the filter's reach (`RasterOps.Reach`,
 an `OperationReach`), so a blur near the clip's edge still sees what was drawn just outside it. A drop shadow that keeps the
 size (`Expand = false`) is also cast by what lies outside the picture or the clip. Inside a layer whose filter reads past a
-pixel, as a blur, an offset or a shadow does, `QuickReject` rejects less. In a knockout group such a layer knocks out where its
-filtered result lies. The layer for that holds at most four times the canvas's pixels (at least 4 megapixels) within the memory limits; a
+pixel, as a blur, an offset or a shadow does, `QuickReject` rejects less. In a knockout group, such a layer that is isolated
+and has no `Backdrop` knocks out what its filter makes of the coverage drawn into it, whatever the alpha of the paints; any
+other layer knocks out where something was drawn into it. The layer for that holds at most four times the canvas's pixels (at least 4 megapixels) within the memory limits; a
 shadow cast from farther away is left out, as it is where the chain also holds a dither or a step of unknown reach. `Backdrop` runs a chain on what
 lies behind the layer first, for frosted glass, and `Isolated = false` starts the layer from the backdrop.
 

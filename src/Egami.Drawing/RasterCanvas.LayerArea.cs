@@ -31,9 +31,12 @@ public sealed partial class RasterCanvas<TPixel>
             return _plan.Covered;
         }
 
-        // A filter may bring in what lies off the clip: a layer that holds more than the clip culls nothing of what it holds.
+        // A filter may bring in what lies off the clip, or off what a shadow layer around culls outside of: a layer that holds
+        // more than that culls nothing of what it holds.
         Rect held = _plan.Area;
-        return options.Filter is null || held.IsEmpty || held.Intersect(_clip.Bounds) == held ? ShadowCull : held;
+        RectF now = CullBounds;
+        bool within = held.X >= MathF.Floor(now.Left) && held.Y >= MathF.Floor(now.Top) && held.Right <= MathF.Ceiling(now.Right) && held.Bottom <= MathF.Ceiling(now.Bottom);
+        return options.Filter is null || held.IsEmpty || within ? ShadowCull : held;
     }
 
     /// <summary>

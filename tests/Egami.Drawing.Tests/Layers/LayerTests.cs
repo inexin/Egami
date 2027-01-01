@@ -313,6 +313,60 @@ public class LayerTests
         Assert.Equal(new Rgba8(255, 0, 0, 255), raster.GetPixel(12, 20));
     }
 
+    [Theory]
+    [InlineData(BlendMode.Source)]
+    [InlineData(BlendMode.SourceIn)]
+    public void AFilteredLayerThatReplacesTheDestinationLeavesTheRestOfAKnockoutGroup(BlendMode mode)
+    {
+        using Raster<Rgba8> raster = Raster.Create<Rgba8>(60, 40, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = raster.CreateCanvas())
+        {
+            canvas.SaveLayer(new LayerOptions { Knockout = true, Isolated = false });
+            canvas.FillRect(new RectF(5, 10, 15, 20), new SolidPaint(new RgbaF32(1, 0, 0, 1)));
+            canvas.SaveLayer(new LayerOptions { BlendMode = mode, Filter = o => o.Blur(1) });
+            canvas.FillRect(new RectF(40, 15, 8, 8), new SolidPaint(new RgbaF32(0, 0, 1, 1)));
+            canvas.Restore();
+            canvas.Restore();
+        }
+
+        Assert.Equal(new Rgba8(255, 0, 0, 255), raster.GetPixel(12, 20));
+    }
+
+    [Fact]
+    public void TranslucentContentOfAFilteredLayerKnocksOutWhatIsUnderIt()
+    {
+        using Raster<Rgba8> raster = Raster.Create<Rgba8>(60, 40, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = raster.CreateCanvas())
+        {
+            canvas.SaveLayer(new LayerOptions { Knockout = true });
+            canvas.FillRect(new RectF(10, 10, 20, 20), new SolidPaint(new RgbaF32(0, 0, 1, 1)));
+            canvas.SaveLayer(new LayerOptions { Filter = o => o.Offset(2, 0, EdgeMode.Transparent) });
+            canvas.FillRect(new RectF(8, 10, 20, 20), new SolidPaint(new RgbaF32(1, 0, 0, 0.5f)));
+            canvas.Restore();
+            canvas.Restore();
+        }
+
+        Rgba8 inside = raster.GetPixel(20, 20);
+        Assert.InRange(inside.R, 254, 255);
+        Assert.InRange(inside.G, 126, 129);
+        Assert.InRange(inside.B, 126, 129);
+    }
+
+    [Fact]
+    public void AFilteredLayerInAShadowLayerKeepsWhatItsFilterBringsBack()
+    {
+        using Raster<Rgba8> raster = Raster.Create<Rgba8>(40, 40, Rgba8.White);
+        using RasterCanvas<Rgba8> canvas = raster.CreateCanvas();
+        canvas.ClipRect(new RectF(0, 0, 10, 10));
+        canvas.SaveLayer(new LayerOptions { Filter = o => o.DropShadow(-20, 0, 0, new Rgba8(0, 0, 0, 255), new DropShadowOptions { Expand = false }) });
+        RectF below = new(22, 32, 4, 4);
+        Assert.True(canvas.QuickReject(below));
+        canvas.SaveLayer(new LayerOptions { Filter = o => o.FlipVertical() });
+        Assert.False(canvas.QuickReject(below));
+        canvas.Restore();
+        canvas.Restore();
+    }
+
     [Fact]
     public void ATraceBackendSeesLayerCalls()
     {
