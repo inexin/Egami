@@ -137,8 +137,11 @@ internal sealed class SvgStyler
     private static bool IsPresentationOverride(string name) => name != "transform-origin" && SvgProperties.Presentation.Contains(name);
 
     // The same for geometry. Path data is not among them: browsers keep the d a style sheet sets.
-    private static bool IsGeometryOverride(SvgElement element, string name) =>
+    internal static bool IsGeometryOverride(SvgElement element, string name) =>
         name != "d" && SvgProperties.Geometry.TryGetValue(name, out string[]? elements) && Array.IndexOf(elements, element.Name) >= 0;
+
+    /// <summary>Whether a style sheet or the style attribute sets a property of an element.</summary>
+    public bool SetsByCss(SvgElement element, string name) => _pass.Cascade(Matched(element), null, Inline(element)).TryGetDeclaration(name, out _);
 
     // The longhand declarations of a SMIL value; none where it is not a value of the property, which then stays as it was.
     private void SmilDeclarations(SvgElement element, string name, string value, ref List<CssDeclaration>? values)

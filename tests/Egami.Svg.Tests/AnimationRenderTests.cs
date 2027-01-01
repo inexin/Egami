@@ -40,6 +40,17 @@ public class AnimationRenderTests
 
     private static SvgPath Shape(SvgGroup tree, string id) => Paths(tree).Single(p => p.Id == id);
 
+    [Theory]
+    [InlineData("<style>#r{x:20px}</style>", "", "to='80'", 50)]
+    [InlineData("<style>#r{x:20px}</style>", "x='5'", "to='80'", 50)]
+    [InlineData("", "style='x:20px'", "by='40'", 40)]
+    public void ToAndByAnimationsOfStyledGeometryStartFromTheStyledValue(string sheet, string attribute, string animation, float at)
+    {
+        SvgDocument document = Doc($"{sheet}<rect id='r' y='0' width='10' height='10' {attribute}><animate attributeName='x' {animation} dur='4s'/></rect>");
+        Assert.Equal(at, Shape(document.RenderTreeAt(TimeSpan.FromSeconds(2)), "r").Path.Bounds.X, 2);
+        Assert.Equal(at, Shape(document.Freeze(TimeSpan.FromSeconds(2)).RenderTreeAt(TimeSpan.Zero), "r").Path.Bounds.X, 2);
+    }
+
     [Fact]
     public void GeometryAttributesAnimate()
     {
