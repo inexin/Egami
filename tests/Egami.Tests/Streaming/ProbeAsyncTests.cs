@@ -1,4 +1,5 @@
 using Egami.Formats;
+using Egami.Formats.Gif;
 using Egami.Formats.Tiff;
 using Egami.Pixels;
 
@@ -67,6 +68,40 @@ public class ProbeAsyncTests
 
         Assert.Equal(100, info.ImageCount);
         Assert.InRange(stream.Reads, 1, 60);
+    }
+
+    [Theory]
+    [InlineData(1.02, true)]
+    [InlineData(0.9, false)]
+    public async Task AFileReadInOrderNearTheLimitTakesFewReads(double room, bool fits)
+    {
+        // A GIF of noise, whose frames are counted by reading it to its end.
+        using Raster<Rgba8> noise = Raster.Create<Rgba8>(1000, 1000);
+        Random random = new(1);
+        for (int i = 0; i < 4; i++)
+        {
+            Frame<Rgba8> frame = i == 0 ? noise.Frames[0] : noise.Frames.Add(noise.Frames[0]);
+            for (int y = 0; y < noise.Height; y++)
+            {
+                random.NextBytes(System.Runtime.InteropServices.MemoryMarshal.AsBytes(frame.Row(y)));
+            }
+        }
+
+        using MemoryStream file = new();
+        noise.Save(file, GifFormat.Info);
+        using AsyncOnlyStream stream = new(file.ToArray());
+        EgamiContext context = EgamiContext.Default with { Limits = SafetyLimits.Default with { MaxTotalBytes = (long)(file.Length * room) } };
+
+        if (fits)
+        {
+            Assert.Equal(4, (await Raster.ProbeAsync(stream, context, cancellationToken: Ct)).FrameCount);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<LimitExceededException>(() => Raster.ProbeAsync(stream, context, cancellationToken: Ct));
+        }
+
+        Assert.InRange(stream.Reads, 1, 20);
     }
 
     [Fact]
