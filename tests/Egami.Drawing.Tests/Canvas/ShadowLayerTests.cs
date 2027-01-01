@@ -61,6 +61,7 @@ public class ShadowLayerTests
     [InlineData("text", false)]
     [InlineData("text", true)]
     [InlineData("bevel", false)]
+    [InlineData("bevel", true)]
     [InlineData("atlas", false)]
     [InlineData("atlas", true)]
     [InlineData("asked", false)]

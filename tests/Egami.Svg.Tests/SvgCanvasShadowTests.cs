@@ -14,6 +14,7 @@ public class SvgCanvasShadowTests
     [Theory]
     [InlineData("asked")]
     [InlineData("text")]
+    [InlineData("bevel")]
     public void WhatAsksWhereTheClipIsCastsItsShadowFromOutsideIt(string drawn)
     {
         FontCollection fonts = new();
@@ -29,6 +30,10 @@ public class SvgCanvasShadowTests
                 if (drawn == "text")
                 {
                     canvas.DrawTextLayout(layout, new Vector2(100, 20));
+                }
+                else if (drawn == "bevel")
+                {
+                    canvas.FillBevel(Egami.Drawing.Path.Rect(there), new SolidPaint(new Rgba8(0, 0, 0, 255)), new Bevel());
                 }
                 else if (!canvas.QuickReject(there))
                 {

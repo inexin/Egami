@@ -102,7 +102,9 @@ public abstract partial class Canvas
             throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), context.Limits.MaxTotalBytes, bytes);
         }
 
-        using Raster<RgbaF32> image = Raster.Create<RgbaF32>(w, h, context);
+        // Where the image may be kept, it goes with what keeps it, as a caller's image does.
+        Raster<RgbaF32> image = Raster.Create<RgbaF32>(w, h, context);
+        using Raster<RgbaF32>? owned = MayKeepImages ? null : image;
         using (RasterCanvas<RgbaF32> mask = image.CreateCanvas())
         {
             mask.Translate(-x0, -y0);

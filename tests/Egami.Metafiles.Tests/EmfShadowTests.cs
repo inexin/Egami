@@ -7,8 +7,10 @@ namespace Egami.Metafiles.Tests;
 /// <summary>What is drawn outside the clip of a layer with a drop shadow casts its shadow into it, as on a raster.</summary>
 public class EmfShadowTests
 {
-    [Fact]
-    public void WhatAsksWhereTheClipIsCastsItsShadowFromOutsideIt()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhatAsksWhereTheClipIsCastsItsShadowFromOutsideIt(bool bevel)
     {
         byte[] file = EmfCanvasTests.Write(
             canvas =>
@@ -16,7 +18,11 @@ public class EmfShadowTests
                 canvas.ClipRect(new RectF(0, 0, 50, 100));
                 canvas.SaveLayer(new LayerOptions { Filter = o => o.DropShadow(-80, 0, 0, new Rgba8(0, 0, 0, 255), new DropShadowOptions { Expand = false }) });
                 RectF there = new(90, 20, 30, 30);
-                if (!canvas.QuickReject(there))
+                if (bevel)
+                {
+                    canvas.FillBevel(Egami.Drawing.Path.Rect(there), new SolidPaint(new Rgba8(0, 0, 0, 255)), new Bevel());
+                }
+                else if (!canvas.QuickReject(there))
                 {
                     canvas.FillRect(there, new SolidPaint(new Rgba8(0, 0, 0, 255)));
                 }

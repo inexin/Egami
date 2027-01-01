@@ -213,8 +213,7 @@ internal static class ColorGlyphDrawing
 
         canvas.RestoreToCount(count);
 
-        // A recording keeps the image it was given, and so may another canvas until every layer around it is closed.
-        if (canvas.DrawsAtOnce || (canvas is not PictureRecorder && !canvas.HasOpenLayer))
+        if (!canvas.MayKeepImages)
         {
             decoded?.Dispose();
         }
