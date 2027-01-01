@@ -47,7 +47,8 @@ those of ACES AP0 are; a profile whose colorants give no chromaticities gets nei
 
 Nothing converts unless asked. `RasterMetadata.GetColorProfile` says what a raster's pixels mean, from its ICC profile, its sRGB
 or linear tag or its gamma, and sRGB when the file said nothing. `RasterOps.ConvertColor` converts in place to another encoding of
-the same model and records the result: no profile for sRGB, the target's ICC profile otherwise.
+the same model and records the result: no profile for sRGB, the target's ICC profile otherwise. A gray raster takes the gray
+form of an RGB target (its curve and white); RGB pixels made or saved from it take the RGB profile again.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ColorManagement.cs#convert)]
 
