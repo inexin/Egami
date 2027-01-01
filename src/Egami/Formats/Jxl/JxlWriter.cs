@@ -250,6 +250,13 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             return (new JxlColorEncoding(), null);
         }
 
+        // Narrow-range gray is coded full range (ExpandsGray), so the space named is full range, whichever tag said narrow.
+        ColorProfile own = metadata.GetColorProfile();
+        if (ExpandsGray(gray, own) && (metadata.CodePoints is not null || !options.StripMetadata) && own.Transfer is TransferFunction shape)
+        {
+            return EncodingOf(ColorProfile.CreateGray(shape, own.White), gray: true);
+        }
+
         // A curve is saved in an ICC profile, so a picture with one names its colors by that profile.
         if (!gray && !options.StripMetadata && metadata.Hdr?.AdaptiveToneMap is not null && options.ProfileToWrite(metadata) is var curved && IccToneMap.CanHold(curved.Span))
         {
@@ -306,6 +313,12 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         // Without an ICC profile the primaries and gamma say what the colors are; a stripped profile leaves sRGB.
         return metadata.IccProfile.IsEmpty ? EncodingOf(metadata.GetColorProfile(), gray) : (new JxlColorEncoding(), null);
     }
+
+    /// <summary>
+    /// Gets whether lossy coding expands pixels under <paramref name="profile"/> to full range: gray in a narrow-range space,
+    /// as the gray spaces a JPEG XL file names are full range.
+    /// </summary>
+    internal static bool ExpandsGray(bool gray, ColorProfile profile) => gray && profile.IsNarrowRange;
 
     /// <summary>
     /// Gets <paramref name="profile"/> as an enumerated color encoding (a gray file takes its white point and curve), or as an
@@ -525,8 +538,8 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         private int _rows;
 
         // Lossy coding without XYB expands narrow-range gray, which the file names full range; lossless keeps the samples.
-        private readonly ColorTransform? _fullSignal = lossyDistance > 0 && TPixel.Layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha
-            && start.Metadata.GetColorProfile() is { IsNarrowRange: true } narrow ? ColorTransform.Create(narrow, narrow.FullRange) : null;
+        private readonly ColorTransform? _fullSignal = lossyDistance > 0 && start.Metadata.GetColorProfile() is var narrow
+            && ExpandsGray(TPixel.Layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha, narrow) ? ColorTransform.Create(narrow, narrow.FullRange) : null;
 
         private TPixel[]? _expanded;
 

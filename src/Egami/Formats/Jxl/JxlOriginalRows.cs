@@ -23,7 +23,7 @@ internal sealed class JxlOriginalRows
         _width = width;
         _cmyk = profile.Model == ColorModel.Cmyk;
         bool gray = !_cmyk && (layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha || profile.Model == ColorModel.Gray);
-        _fullSignal = gray && profile.IsNarrowRange ? ColorTransform.Create(profile, profile.FullRange) : null;
+        _fullSignal = JxlWriter.ExpandsGray(gray, profile) ? ColorTransform.Create(profile, profile.FullRange) : null;
         if (profile.IsHdr && profile.Transfer is TransferFunction transfer)
         {
             IntensityTarget = transfer.Equals(TransferFunction.Pq) ? 10000 : 1000;
