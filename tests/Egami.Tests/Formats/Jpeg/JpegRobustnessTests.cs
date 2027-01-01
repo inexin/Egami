@@ -287,6 +287,34 @@ public class JpegRobustnessTests
         Assert.True(sdr.Row(8)[8].R > 150, $"{sdr.Row(8)[8]}");
     }
 
+    [Theory]
+    [InlineData(255, false)]
+    [InlineData(128, false)]
+    [InlineData(255, true)]
+    [InlineData(128, true)]
+    public void UltraHdrShowsTheBackgroundInItsSrgbColor(byte level, bool pq)
+    {
+        // The sRGB level as linear light, and as PQ with SDR white at 203 cd/m2.
+        double light = level == 255 ? 1 : Math.Pow(((level / 255.0) + 0.055) / 1.055, 2.4);
+        double y = Math.Pow(light * 203 / 10000, 2610.0 / 16384);
+        float stored = (float)(pq ? Math.Pow(((3424.0 / 4096) + (2413.0 / 128 * y)) / (1 + (2392.0 / 128 * y)), 2523.0 / 32) : light);
+
+        JpegWriterOptions options = new() { Quality = 100, GainMap = new GainMapOptions(), Background = new Rgba8(level, level, level, 255) };
+        (Rgb8 Base, double Capacity) Save(RgbaF32 fill)
+        {
+            using Raster<RgbaF32> hdr = Raster.Create(16, 16, fill);
+            hdr.Metadata.SetColorProfile(pq ? ColorProfile.Create(ColorPrimaries.Rec709, TransferFunction.Pq) : ColorProfile.LinearSrgb);
+            using Raster<Rgb8> sdr = Raster.Load<Rgb8>(Encode(hdr, options));
+            return (sdr.Row(8)[8], Assert.IsType<GainMap>(sdr.Metadata.GainMap).Info.HdrCapacityMax);
+        }
+
+        // A transparent picture over the background is the picture filled with that color.
+        (Rgb8 opaque, double opaqueCapacity) = Save(new RgbaF32(stored, stored, stored, 1));
+        (Rgb8 under, double underCapacity) = Save(default);
+        Assert.InRange(under.G, opaque.G - 1, opaque.G + 1);
+        Assert.InRange(underCapacity, opaqueCapacity - 0.02, opaqueCapacity + 0.02);
+    }
+
     [Fact]
     public void UltraHdrLeavesTheMapOutWhenAskedAndReportsOptionsItCannotApply()
     {

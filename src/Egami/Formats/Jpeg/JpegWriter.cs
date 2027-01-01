@@ -6,6 +6,7 @@ using System.Runtime.Intrinsics.X86;
 using System.Text;
 
 using Egami.Metadata;
+using Egami.Operations.Compose;
 using Egami.Pixels;
 using Egami.Simd;
 using Egami.Streaming;
@@ -218,6 +219,21 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
         private readonly Raster<Rgb8> _base;
         private readonly RowWriter<Rgb8> _writer;
 
+        /// <summary>The raster over the sRGB <paramref name="background"/>, first brought into the raster's own color space.</summary>
+        private static Raster<TPixel> Flattened(Raster<TPixel> hdr, Rgba8 background)
+        {
+            using Raster<Rgba8> swatch = Raster.Create(1, 1, new Rgba8(background.R, background.G, background.B, 255), hdr.Context);
+            using Raster<TPixel> converted = swatch.ConvertColor<TPixel>(hdr.Metadata.GetColorProfile());
+            using Raster<RgbaF32> stored = converted.As<RgbaF32>();
+            RgbaF32 value = stored.Row(0)[0];
+            FlattenOperation flatten = new(Rounded(value), linear: false) { Stored = value };
+            return hdr.Derive(o => o.Add(flatten));
+
+            static Rgba8 Rounded(RgbaF32 c) => new(Byte(c.R), Byte(c.G), Byte(c.B), 255);
+
+            static byte Byte(float v) => (byte)Math.Clamp((v * 255f) + 0.5f, 0f, 255f);
+        }
+
         internal UltraHdrWriter(Stream output, Raster<TPixel> hdr, Colors.GainMapOptions options, JpegWriterOptions jpeg, EgamiContext context)
         {
             if (jpeg.ColorType != JpegColorType.Auto || jpeg.Precision != 8)
@@ -227,7 +243,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
 
             // The background goes under the HDR pixels before they are split into the SDR base and the map.
             using Raster<TPixel>? flat = jpeg.Background is Rgba8 background && TPixel.Layout.Alpha != AlphaKind.None
-                ? hdr.Derive(o => o.Flatten(background))
+                ? Flattened(hdr, background)
                 : null;
             (_base, _) = Colors.GainMap.Encode(flat ?? hdr, null, options);
             try
