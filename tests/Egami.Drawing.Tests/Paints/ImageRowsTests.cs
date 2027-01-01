@@ -165,6 +165,19 @@ public class ImageRowsTests
         Assert.NotNull(second.Cached(area, 1024, 1024));
     }
 
+    [Fact]
+    public void DroppedRenderingsGiveBackTheRoomOfTheirTexels()
+    {
+        EgamiContext context = new() { Limits = SafetyLimits.Default with { MaxTotalBytes = 80 << 20 } };
+        RectF area = new(0, 0, 1, 1);
+        Picture picture = new(area, [], context, new PictureCacheBudget(context));
+        Assert.NotNull(picture.TileTexels(picture.Cached(area, 1024, 1024)!, 0, ColorSpace.Encoded));
+
+        // A rendering that does not fit beside the first drops what is kept.
+        Assert.NotNull(picture.Cached(area, 2048, 1024));
+        Assert.NotNull(picture.TileTexels(picture.Cached(area, 1024, 1024)!, 0, ColorSpace.Encoded));
+    }
+
     // What the second of two small fills allocates on this thread.
     private static long AllocatedByASmallFill(Paint paint)
     {

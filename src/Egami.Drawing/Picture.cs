@@ -243,7 +243,7 @@ public sealed partial class Picture
         {
             foreach ((TileTexels _, long bytes) in _texels.Values)
             {
-                _cacheBudget.Release(bytes);
+                _cacheBudget.ReleaseTexels(bytes);
             }
 
             _texels = null;
