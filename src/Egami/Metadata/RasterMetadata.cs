@@ -490,7 +490,9 @@ public sealed partial class RasterMetadata
         Gamma = null;
         Primaries = null;
         Hdr = hdr;
-        CodePoints = profile.Icc is null && !profile.IsEquivalentTo(Colors.ColorProfile.Srgb) ? profile.ToCodePoints() : null;
+        // A full-range encoding of other primaries than these is named by its ICC profile alone; narrow range needs the codes.
+        CodePoints = profile.Icc is null && !profile.IsEquivalentTo(Colors.ColorProfile.Srgb)
+            && profile.ToCodePoints() is Colors.ColorCodePoints codes && (codes.Primaries is 1 or 9 or 12 || !codes.FullRange) ? codes : null;
         FormatDetails?.ClearColorTags();
         Colors.ColorProfile? plain = profile.Model == Colors.ColorModel.Gray
             ? (profile.IsEquivalentTo(Colors.ColorProfile.GraySrgb) ? Colors.ColorProfile.Srgb : profile.IsEquivalentTo(Colors.ColorProfile.GrayLinear) ? Colors.ColorProfile.LinearSrgb : null)

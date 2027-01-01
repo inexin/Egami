@@ -291,7 +291,7 @@ public sealed class ColorProfile
             return null;
         }
 
-        byte? primaries = Primaries.IsCloseTo(ColorPrimaries.Rec709, 1e-6) ? 1 : Primaries.IsCloseTo(ColorPrimaries.Rec2020, 1e-6) ? 9 : Primaries.IsCloseTo(ColorPrimaries.DisplayP3, 1e-6) ? 12 : null;
+        byte? primaries = NamedPrimaries(Primaries, 1e-6);
         byte? transfer = Transfer.Shape switch
         {
             TransferFunction.Kind.Srgb => 13,
@@ -304,6 +304,26 @@ public sealed class ColorProfile
             _ => null,
         };
         return primaries is byte p && transfer is byte t ? new ColorCodePoints(p, t, 0, !IsNarrowRange) : null;
+    }
+
+    // Every set ColorCodePoints.GetPrimaries knows; of 6 and 7, which are alike, 6 names it.
+    private static readonly (byte Code, ColorPrimaries Primaries)[] Named =
+    [
+        .. ((ReadOnlySpan<byte>)[1, 9, 12, 4, 5, 6, 8, 11, 22]).ToArray().Select(code => (code, new ColorCodePoints(code, 13, 0, true).GetPrimaries()!)),
+    ];
+
+    /// <summary>Returns the H.273 code of primaries within <paramref name="tolerance"/> of <paramref name="primaries"/>, if any.</summary>
+    internal static byte? NamedPrimaries(ColorPrimaries primaries, double tolerance)
+    {
+        foreach ((byte code, ColorPrimaries named) in Named)
+        {
+            if (primaries.IsCloseTo(named, tolerance))
+            {
+                return code;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

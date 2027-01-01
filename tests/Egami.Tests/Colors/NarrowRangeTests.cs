@@ -198,4 +198,23 @@ public class NarrowRangeTests
         Assert.Equal(0f, (float)hdr.Row(0)[0].R, 1e-4f);
         Assert.Equal(2f, (float)hdr.Row(0)[2].R, 1e-2f);
     }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(8)]
+    [InlineData(11)]
+    [InlineData(22)]
+    public void NarrowRangeIsKeptForEveryNamedPrimaries(byte primaries)
+    {
+        ColorProfile narrow = ColorProfile.FromCodePoints(new ColorCodePoints(primaries, 6, 0, false))!;
+
+        Assert.Equal(new ColorCodePoints(primaries, 1, 0, false), narrow.ToCodePoints());
+        Assert.True(ColorProfile.FromIcc(narrow.ToIcc()).IsNarrowRange);
+
+        using Raster<Rgb8> raster = Row(NarrowSrgb, new Rgb8(16, 16, 16), new Rgb8(235, 235, 235));
+        raster.ConvertColor<Rgb8>(narrow);
+        Assert.True(raster.Metadata.GetColorProfile().IsNarrowRange);
+    }
 }
