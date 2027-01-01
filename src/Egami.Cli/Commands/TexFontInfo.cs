@@ -192,7 +192,7 @@ internal static class TexFontInfo
                     More(output, rows.Count);
                     break;
                 case List<string> names:
-                    output.WriteLine($"  {fact.Label}: {string.Join(" ", names.Where(n => n != ".notdef").Take(Shown))}{(names.Count(n => n != ".notdef") > Shown ? " ..." : string.Empty)}");
+                    output.WriteLine($"  {fact.Label}: {string.Join(" ", names.Where(n => n != ".notdef").Take(Shown).Select(CredentialsCommands.Safe))}{(names.Count(n => n != ".notdef") > Shown ? " ..." : string.Empty)}");
                     break;
                 default:
                     output.WriteLine($"  {fact.Label}: {Text(fact.Value)}");
@@ -210,7 +210,7 @@ internal static class TexFontInfo
 
         static string Text(object value) => value is bool flag ? (flag ? "yes" : "no") : value is double number
             ? number.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture)
-            : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)!.ReplaceLineEndings(" ");
+            : CredentialsCommands.Safe(Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)!.ReplaceLineEndings(" "));
     }
 
     public static void WriteJson(Utf8JsonWriter writer, TexReport report)

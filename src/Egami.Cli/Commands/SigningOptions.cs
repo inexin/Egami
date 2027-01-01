@@ -134,6 +134,11 @@ internal sealed class SigningOptions
     /// <summary>The options of a signing: what the command's options and the identity say.</summary>
     public C2paSigningOptions Options(ParseResult result, ServerSigning server, HttpClient? http, bool thumbnails = false, int updateRoom = 0, bool sidecar = false, bool requireValidParent = false)
     {
+        if (result.GetValue(RequireTsa) && server.TimeStampUrl is null)
+        {
+            throw new UsageException("--require-tsa needs a time stamping authority: give its address with --tsa.");
+        }
+
         return new C2paSigningOptions
         {
             Http = http,

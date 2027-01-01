@@ -157,7 +157,7 @@ internal static class MetadataReport
     {
         if (Profile(metadata) is { } profile)
         {
-            output.WriteLine($"  color profile  {profile.Name} (ICC, {profile.Bytes} bytes)");
+            output.WriteLine($"  color profile  {CredentialsCommands.Safe(profile.Name)} (ICC, {profile.Bytes} bytes)");
         }
         else if (metadata.CodePoints is { } points)
         {
@@ -176,13 +176,13 @@ internal static class MetadataReport
 
         if (metadata.Exif is { Entries.Count: > 0 } exif)
         {
-            output.WriteLine($"  exif           {exif.Entries.Count} entries" + (exif.CameraModel is { } model ? $", {exif.CameraMake} {model}".TrimEnd() : string.Empty)
+            output.WriteLine($"  exif           {exif.Entries.Count} entries" + (exif.CameraModel is { } model ? $", {CredentialsCommands.Safe(exif.CameraMake)} {CredentialsCommands.Safe(model)}".TrimEnd() : string.Empty)
                 + (exif.DateTaken is { } taken ? $", taken {taken.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}" : string.Empty));
             if (everything)
             {
                 foreach (ExifEntry entry in exif.Entries)
                 {
-                    output.WriteLine($"    {entry.Key,-28} {Value(entry)}");
+                    output.WriteLine($"    {entry.Key,-28} {CredentialsCommands.Safe(Value(entry).ReplaceLineEndings(" "))}");
                 }
             }
         }
@@ -199,14 +199,14 @@ internal static class MetadataReport
             {
                 foreach (IptcEntry entry in iptc.Entries)
                 {
-                    output.WriteLine($"    {entry.Key,-28} {entry.AsString()}");
+                    output.WriteLine($"    {entry.Key,-28} {CredentialsCommands.Safe(entry.AsString().ReplaceLineEndings(" "))}");
                 }
             }
         }
 
         foreach (TextEntry entry in metadata.Text)
         {
-            output.WriteLine($"  text           {entry.Key}: {Shorten(entry.Value, everything ? 2000 : 80)}");
+            output.WriteLine($"  text           {CredentialsCommands.Safe(entry.Key)}: {CredentialsCommands.Safe(Shorten(entry.Value, everything ? 2000 : 80))}");
         }
 
         if (metadata.Hdr is not null)

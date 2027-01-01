@@ -312,7 +312,8 @@ internal static class RunCommand
                     {
                         parsed.Values[canonical] = inline ?? Next(args, ref i, name);
                     }
-                    else
+                    // --flag=false leaves it off, as for every other command.
+                    else if (inline is null || (bool)ValueParsers.Bool(inline))
                     {
                         parsed.Flags.Add(canonical);
                     }

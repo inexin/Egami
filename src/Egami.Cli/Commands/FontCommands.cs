@@ -540,6 +540,11 @@ internal static class FontCommands
     {
         if (requested is { } format)
         {
+            if (template is null && ParseFormat(input.File.Extension, quiet: true) != format)
+            {
+                throw new UsageException($"{input.File.Display}: --in-place writes a file over in its own format; give -o to write {Extension(format)}.");
+            }
+
             return format;
         }
 
