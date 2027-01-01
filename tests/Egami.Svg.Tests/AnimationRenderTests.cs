@@ -117,6 +117,25 @@ public class AnimationRenderTests
         Assert.Equal(20f, Shape(document.RenderTreeAt(TimeSpan.FromSeconds(seconds)), "r").Path.Bounds.X, 2);
     }
 
+    [Fact]
+    public void AnAnimatedTransformOriginIsThatOfEachFrame()
+    {
+        SvgDocument document = Doc("<rect id='r' transform='rotate(180)' width='10' height='10'><set attributeName='transform-origin' to='50 50' begin='1s'/></rect>");
+        using Raster<Rgba8> before = document.Rasterize<Rgba8>(new SvgRenderOptions { Time = TimeSpan.Zero });
+        using Raster<Rgba8> after = document.Rasterize<Rgba8>(new SvgRenderOptions { Time = TimeSpan.FromSeconds(2) });
+
+        Assert.Equal(0, before.GetPixel(95, 95).A);
+        Assert.Equal(255, after.GetPixel(95, 95).A);
+    }
+
+    [Fact]
+    public void AFrozenLengthAStyleSheetSetsHasAUnit()
+    {
+        SvgDocument document = Doc("<style>rect { width: 20px }</style><rect id='r' height='10'><set attributeName='width' to='50'/></rect>");
+
+        Assert.Contains("width: 50px", document.Freeze(TimeSpan.FromSeconds(1)).FindById("r")!.Attributes["style"]);
+    }
+
     private static (float R, float G, float B) FillAt(SvgDocument document, double seconds)
     {
         RgbaF32 fill = ((SolidPaint)Shape(document.RenderTreeAt(TimeSpan.FromSeconds(seconds)), "r").Fill!).Color;

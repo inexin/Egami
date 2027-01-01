@@ -148,7 +148,6 @@ internal sealed class Transform
         return null;
     }
 
-    // Narrows a time range to the two keyframes around a frame. A hold moves nowhere between them, so it empties the range.
     // Whether a pair of keyframes that does not hold reaches from at or before a frame to past it.
     private static bool Moves(IReadOnlyList<Keyframe> keys, double frame)
     {
@@ -163,6 +162,7 @@ internal sealed class Transform
         return false;
     }
 
+    // Narrows a time range to the two keyframes around a frame. A hold moves nowhere between them, so it empties the range.
     private static void Narrow(IReadOnlyList<Keyframe> keys, double frame, ref double start, ref double end)
     {
         for (int i = keys.Count - 2; i >= 0; i--)

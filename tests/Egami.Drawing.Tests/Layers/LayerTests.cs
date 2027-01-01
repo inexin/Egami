@@ -297,6 +297,23 @@ public class LayerTests
     }
 
     [Fact]
+    public void AFilteredLayerThatStartsFromItsBackdropKnocksOutByWhatWasDrawn()
+    {
+        using Raster<Rgba8> raster = Raster.Create<Rgba8>(60, 40, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = raster.CreateCanvas())
+        {
+            canvas.SaveLayer(new LayerOptions { Knockout = true, Isolated = false });
+            canvas.FillRect(new RectF(5, 10, 15, 20), new SolidPaint(new RgbaF32(1, 0, 0, 1)));
+            canvas.SaveLayer(new LayerOptions { Isolated = false, Filter = o => o.Blur(1) });
+            canvas.FillRect(new RectF(40, 15, 8, 8), new SolidPaint(new RgbaF32(0, 0, 1, 1)));
+            canvas.Restore();
+            canvas.Restore();
+        }
+
+        Assert.Equal(new Rgba8(255, 0, 0, 255), raster.GetPixel(12, 20));
+    }
+
+    [Fact]
     public void ATraceBackendSeesLayerCalls()
     {
         using TraceCanvas canvas = new(50, 50);

@@ -1,4 +1,7 @@
+using System.Buffers.Binary;
 using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 
 using Egami.Drawing;
 using Egami.Formats.Png;
@@ -255,6 +258,7 @@ public sealed partial class EmfCanvas
         Raster<Rgba8> copy = same is null ? now : same.Copy();
         _snapshots[image] = copy;
         _kept.Add(copy);
+        Revive(copy);
         return copy;
     }
 
@@ -283,6 +287,7 @@ public sealed partial class EmfCanvas
 
         _masks[mask] = now;
         _kept.Add(now);
+        Revive(now);
         return now;
     }
 
@@ -293,17 +298,28 @@ public sealed partial class EmfCanvas
     {
         private byte[]? _png;
         private readonly EgamiContext _context = pixels.Context;
+        private LinkedListNode<KeptImage>? _node;
 
         public Raster<Rgba8>? Pixels { get; private set; } = pixels;
 
+        /// <summary>Gets the place in the order of drawing.</summary>
+        public LinkedListNode<KeptImage> Node => _node ??= new(this);
+
         public void Compress()
         {
-            using MemoryStream stream = new();
-            Pixels!.Save(stream, PngFormat.Info, new PngWriterOptions { FirstFrameOnly = true });
-            _png = stream.ToArray();
-            Pixels.Dispose();
+            if (_png is null)
+            {
+                using MemoryStream stream = new();
+                Pixels!.Save(stream, PngFormat.Info, new PngWriterOptions { FirstFrameOnly = true });
+                _png = stream.ToArray();
+            }
+
+            Pixels!.Dispose();
             Pixels = null;
         }
+
+        /// <summary>Takes the same pixels back, as when the image is drawn again.</summary>
+        public void Restore(Raster<Rgba8> same) => Pixels = same;
 
         public void Use(Action<Raster<Rgba8>> draw)
         {
@@ -319,7 +335,11 @@ public sealed partial class EmfCanvas
     }
 
     private readonly Dictionary<Raster, KeptImage> _held = [];
-    private readonly List<KeptImage> _decoded = []; // those with pixels, the least recently drawn first
+    private readonly LinkedList<KeptImage> _decoded = new(); // those with pixels, the least recently drawn first
+    private long _decodedBytes;
+
+    // The compressed ones by their pixels: the same image drawn again is the same one, encoded once.
+    private readonly Dictionary<(int Width, int Height, UInt128 Hash), (KeptImage Held, Raster Was)> _compressed = [];
     private readonly HashSet<Raster> _pinned = []; // snapshots that a paint or a recorded layer holds, which keep their pixels
 
     /// <summary>Gets or sets the most bytes of snapshot pixels kept for images drawn, before the oldest are compressed.</summary>
@@ -336,48 +356,46 @@ public sealed partial class EmfCanvas
 
     private KeptImage Hold(Raster<Rgba8> snapshot)
     {
-        if (_held.TryGetValue(snapshot, out KeptImage? held))
-        {
-            _decoded.Remove(held);
-        }
-        else
+        if (!_held.TryGetValue(snapshot, out KeptImage? held))
         {
             _held[snapshot] = held = new KeptImage(snapshot);
         }
 
-        _decoded.Add(held);
+        if (held.Node.List is null)
+        {
+            _decodedBytes += Bytes(snapshot);
+        }
+        else
+        {
+            _decoded.Remove(held.Node);
+        }
+
+        _decoded.AddLast(held.Node);
         return held;
     }
+
+    private static long Bytes(Raster<Rgba8> pixels) => (long)pixels.Width * pixels.Height * 4;
 
     /// <summary>Compresses the snapshots least recently drawn while their pixels are past the budget.</summary>
     private void TrimSnapshots()
     {
-        long bytes = 0;
-        foreach (KeptImage held in _decoded)
+        while (_decodedBytes > MaxSnapshotBytes && _decoded.First is LinkedListNode<KeptImage> oldest)
         {
-            bytes += (long)held.Pixels!.Width * held.Pixels.Height * 4;
-        }
-
-        while (bytes > MaxSnapshotBytes && _decoded.Count > 0)
-        {
-            KeptImage held = _decoded[0];
-            _decoded.RemoveAt(0);
+            _decoded.RemoveFirst();
+            KeptImage held = oldest.Value;
             Raster<Rgba8> pixels = held.Pixels!;
-            bytes -= (long)pixels.Width * pixels.Height * 4;
+            _decodedBytes -= Bytes(pixels);
             if (_pinned.Contains(pixels))
             {
                 continue;
             }
 
+            _compressed[Content(pixels)] = (held, pixels);
             held.Compress();
             _held.Remove(pixels);
             _kept.Remove(pixels);
             Forget(_snapshots, pixels);
             Forget(_masks, pixels);
-            foreach ((Raster Image, float Opacity) key in _textures.Keys.Where(k => k.Image == pixels).ToArray())
-            {
-                _textures.Remove(key);
-            }
         }
 
         static void Forget(Dictionary<Raster, Raster<Rgba8>> map, Raster<Rgba8> snapshot)
@@ -387,6 +405,34 @@ public sealed partial class EmfCanvas
                 map.Remove(key);
             }
         }
+    }
+
+    // A new snapshot of pixels already compressed takes their place again, with what was encoded from them.
+    private void Revive(Raster<Rgba8> snapshot)
+    {
+        if (_compressed.Count == 0 || !_compressed.Remove(Content(snapshot), out (KeptImage Held, Raster Was) was))
+        {
+            return;
+        }
+
+        was.Held.Restore(snapshot);
+        _held[snapshot] = was.Held;
+        foreach ((Raster Image, float Opacity) key in _textures.Keys.Where(k => k.Image == was.Was).ToArray())
+        {
+            _textures.Remove(key, out byte[]? encoded);
+            _textures[(snapshot, key.Opacity)] = encoded!;
+        }
+    }
+
+    private static (int Width, int Height, UInt128 Hash) Content(Raster<Rgba8> pixels)
+    {
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        for (int y = 0; y < pixels.Height; y++)
+        {
+            hash.AppendData(MemoryMarshal.AsBytes(pixels.Row(y)));
+        }
+
+        return (pixels.Width, pixels.Height, BinaryPrimitives.ReadUInt128LittleEndian(hash.GetHashAndReset()));
     }
 
     private static bool SamePixels(Raster<Rgba8> a, Raster<Rgba8> b)

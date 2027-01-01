@@ -106,7 +106,6 @@ public sealed partial class Pen : MarshalByRefObject, ICloneable, IDisposable
         }
     }
 
-    /// <summary>The pen's geometry for the shared GDI+ pen code.</summary>
     /// <summary>The pen for the shared GDI+ pen code.</summary>
     /// <param name="device">
     /// Pixels, or units of the drawing's tolerance, to one unit of the path the pen is drawn along: a custom cap's curves are cut

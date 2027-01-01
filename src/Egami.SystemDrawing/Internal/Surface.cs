@@ -150,7 +150,7 @@ internal static class Surface
     // color there, and the pixels it covers are written.
     private static void WriteCopiesOver(Frame frame, Raster<PremulBgra8> shadow, uint[] before, int x0, int y0, bool alpha, CanvasOptions options, Action<Canvas> draw)
     {
-        List<(int X, int Y)>? unsure = null;
+        System.Collections.BitArray? unsure = null;
         for (int y = 0; y < shadow.Height; y++)
         {
             ReadOnlySpan<byte> row = frame.Row(y0 + y);
@@ -161,7 +161,7 @@ internal static class Surface
                 uint v = source[x];
                 if (v == old[x] && v >> 24 != 255 && GdiPixels.Read(frame.Format, row, x0 + x, frame.Palette) != (alpha ? Unpremultiply(v) : v | 0xFF000000))
                 {
-                    (unsure ??= []).Add((x, y));
+                    (unsure ??= new(shadow.Width * shadow.Height))[(y * shadow.Width) + x] = true;
                 }
             }
         }
@@ -178,9 +178,12 @@ internal static class Surface
         }
 
         static uint Other(uint v) => v == 0xFF000000 ? 0 : 0xFF000000;
-        foreach ((int x, int y) in unsure)
+        for (int i = 0; i < unsure.Length; i++)
         {
-            MemoryMarshal.Cast<PremulBgra8, uint>(probe.Row(y))[x] = Other(before[(y * probe.Width) + x]);
+            if (unsure[i])
+            {
+                MemoryMarshal.Cast<PremulBgra8, uint>(probe.Row(i / probe.Width))[i % probe.Width] = Other(before[i]);
+            }
         }
 
         using (RasterCanvas<PremulBgra8> canvas = new(probe, options))
@@ -189,9 +192,15 @@ internal static class Surface
             draw(canvas);
         }
 
-        foreach ((int x, int y) in unsure)
+        for (int i = 0; i < unsure.Length; i++)
         {
-            uint v = before[(y * probe.Width) + x];
+            if (!unsure[i])
+            {
+                continue;
+            }
+
+            (int x, int y) = (i % probe.Width, i / probe.Width);
+            uint v = before[i];
             if (MemoryMarshal.Cast<PremulBgra8, uint>(probe.Row(y))[x] != Other(v))
             {
                 GdiPixels.Write(frame.Format, frame.Row(y0 + y), x0 + x, alpha ? Unpremultiply(v) : v | 0xFF000000);

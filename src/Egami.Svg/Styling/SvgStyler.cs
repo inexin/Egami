@@ -86,8 +86,9 @@ internal sealed class SvgStyler
     {
         if (!_cascaded.TryGetValue(element, out CssCascadedStyle? style))
         {
-            // Frames share the cascade below SMIL's values, which is the same in every frame.
-            if (_shared && _frame is { AnimatesClass: false })
+            // Frames share the cascade below SMIL's values, which is the same in every frame but where SMIL animates
+            // transform-origin, whose value stands in the presentation hint.
+            if (_shared && _frame is { AnimatesClass: false } && _frame.For(element)?.ContainsKey("transform-origin") != true)
             {
                 ConcurrentDictionary<SvgElement, CssCascadedStyle> shared = _sheets.Cascades;
                 if (!shared.TryGetValue(element, out style))

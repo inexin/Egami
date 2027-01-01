@@ -271,13 +271,15 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         {
             LayerOptions options = layer.Options;
             pixels.RemoveGroupBackdrop();
+            bool spread = false;
             if (options.Filter is not null)
             {
                 pixels.Filter(options.Filter);
 
                 // A filter that reads past a pixel moves or spreads what was drawn: a knockout group then takes the shape of
                 // what comes out of it.
-                if (pixels.Shape is float[] drawn && ReadsPastAPixel(options.Filter))
+                spread = options.Isolated && options.Backdrop is null && ReadsPastAPixel(options.Filter);
+                if (pixels.Shape is float[] drawn && spread)
                 {
                     Rect area = pixels.Area;
                     for (int y = area.Y; y < area.Bottom; y++)
@@ -302,7 +304,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
 
                 if (_target.KnockoutBackdrop is RasterTarget backdrop && pixels.Shape is float[] shape)
                 {
-                    MergeKnockout(pixels, backdrop, shape, merge, options, options.Filter is not null && ReadsPastAPixel(options.Filter));
+                    MergeKnockout(pixels, backdrop, shape, merge, options, spread);
                 }
                 else
                 {
@@ -688,7 +690,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     /// replacing what the knockout layer holds by the layer's shape and the clip.
     /// </summary>
     /// <remarks>
-    /// A <paramref name="spread"/> layer's shape is its own alpha, soft where its filter made it so, and that alpha is in the
+    /// A <paramref name="spread"/> layer (filtered, and holding only what was drawn in it) has its own alpha as its shape, soft where its filter made it so, and that alpha is in the
     /// merge already: what was there keeps the rest, and nothing is weighted twice.
     /// </remarks>
     private void MergeKnockout(RasterTarget pixels, RasterTarget backdrop, float[] shape, Rect merge, LayerOptions options, bool spread)

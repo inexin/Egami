@@ -65,7 +65,8 @@ public class EmfBackdropTests(ITestOutputHelper output)
 
         EmfWriteOptions options = new() { Kind = kind };
         long unbounded = 0;
-        byte[] whole = Write(Draw, options, limit: 0, inspect: c => unbounded = c.SnapshotBytes);
+        int encoded = 0;
+        byte[] whole = Write(Draw, options, limit: 0, inspect: c => (unbounded, encoded) = (c.SnapshotBytes, c.EncodedTextures));
         const long Budget = 3000;
         using MemoryStream stream = new();
         using (EmfCanvas c = new(stream, W, H, options))
@@ -74,10 +75,24 @@ public class EmfBackdropTests(ITestOutputHelper output)
             c.MaxSnapshotBytes = Budget;
             Draw(c);
             Assert.InRange(c.SnapshotBytes, 0, Budget);
+
+            // The same pictures again: nothing is encoded that was encoded before.
+            Draw(c);
+            Assert.InRange(c.SnapshotBytes, 0, Budget);
+            Assert.Equal(encoded, c.EncodedTextures);
         }
 
         Assert.True(unbounded > 3 * Budget, $"{unbounded:N0} bytes");
-        Assert.Equal(whole, stream.ToArray());
+        Assert.Equal(Write(
+            c =>
+            {
+                Draw(c);
+                Draw(c);
+            },
+            options,
+            limit: 0,
+            inspect: _ => { }), stream.ToArray());
+        Assert.NotEmpty(whole);
     }
 
     [Theory]

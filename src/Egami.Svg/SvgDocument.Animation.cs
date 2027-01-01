@@ -150,7 +150,7 @@ public sealed partial class SvgDocument
 
                         if (style || IsMixed(name, value))
                         {
-                            AppendStyle(target, $"{name}: {value}; ");
+                            AppendStyle(target, $"{name}: {CssValue(name, value)}; ");
                         }
                     }
                 }
@@ -264,6 +264,13 @@ public sealed partial class SvgDocument
         !IsMixed(name, value) ? value
         : pixels.TryGetValue((element, name), out float result) ? result.ToString("R", CultureInfo.InvariantCulture)
         : element.Attributes[name];
+
+    // An attribute may give a length without a unit; in a style attribute it needs one.
+    private static string CssValue(string name, string value) =>
+        (SvgProperties.Geometry.ContainsKey(name) || name is "font-size" or "letter-spacing" or "word-spacing")
+        && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) && number != 0
+            ? value.Trim() + "px"
+            : value;
 
     private static void AppendStyle(SvgElement element, string declarations)
     {

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 using Egami.Drawing;
@@ -125,6 +126,11 @@ internal static class SvgFilterRenderer
 
             int count = canvas.Save();
             canvas.Scale(1 / sx, 1 / sy);
+            if (canvas is PictureRecorder recorder)
+            {
+                Charge(recorder, frame, (options.Context ?? EgamiContext.Default).Limits.MaxTotalBytes);
+            }
+
             canvas.DrawImage(DrawsAtOnce(canvas) ? current : Kept(current), new RectF(frame.X, frame.Y, frame.Width, frame.Height));
             canvas.RestoreToCount(count);
         }
@@ -132,6 +138,21 @@ internal static class SvgFilterRenderer
         {
             current.Dispose();
         }
+    }
+
+    // The bytes of filtered images each recording holds, which together stay within what one drawing may hold.
+    private static readonly ConditionalWeakTable<PictureRecorder, StrongBox<long>> s_recorded = [];
+
+    private static void Charge(PictureRecorder recorder, in Frame frame, long most)
+    {
+        StrongBox<long> bytes = s_recorded.GetOrCreateValue(recorder);
+        long total = bytes.Value + ((long)frame.Width * frame.Height * BytesPerPixel);
+        if (total > most)
+        {
+            throw new LimitExceededException("MaxTotalBytes", most, total);
+        }
+
+        bytes.Value = total;
     }
 
     // A raster or ink canvas has drawn an image when the call returns. Any other may keep it: a recording does, and so does an

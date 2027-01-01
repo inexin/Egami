@@ -58,6 +58,23 @@ public class FilterTests
     }
 
     [Fact]
+    public void ARecordingHoldsNoMoreFilteredPixelsThanItsLimit()
+    {
+        SvgDocument document = SvgDocument.Parse($"<svg {Ns} width='40' height='40'><filter id='f'><feGaussianBlur stdDeviation='2'/></filter><rect width='30' height='30' filter='url(#f)'/></svg>");
+        SvgRenderOptions options = new() { Context = new EgamiContext { Limits = SafetyLimits.Default with { MaxTotalBytes = 1 << 20 } } };
+        using PictureRecorder recorder = new(new RectF(0, 0, 40, 40));
+
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() =>
+        {
+            for (int i = 0; i < 100; i++)
+            {
+                document.Draw(recorder, new RectF(0, 0, 40, 40), options);
+            }
+        });
+        Assert.Equal("MaxTotalBytes", thrown.LimitName);
+    }
+
+    [Fact]
     public void AnIdentityKernelChangesNothing()
     {
         RgbaF32[] pixels = [new(1, 0, 0, 1), new(0, 1, 0, 0.5f), new(0, 0, 1, 0.25f), new(1, 1, 1, 0)];
