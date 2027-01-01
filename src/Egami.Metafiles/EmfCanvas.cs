@@ -325,7 +325,22 @@ public sealed partial class EmfCanvas : Canvas
             : Fixed;
     }
 
-    /// <summary>Sets GDI's world transform for coordinates in parts of a local unit, <see cref="FixedFor"/> the transform by default.</summary>
+    /// <summary>
+    /// <see cref="FixedFor(Matrix3x2)"/> the transform, coarser where coordinates as far out as <paramref name="extent"/> local units would
+    /// not fit 32 bits in the finer parts.
+    /// </summary>
+    private static float FixedFor(Matrix3x2 m, float extent)
+    {
+        float factor = FixedFor(m);
+        while (factor > Fixed && !(extent * factor < 2e9f))
+        {
+            factor /= 2;
+        }
+
+        return factor;
+    }
+
+    /// <summary>Sets GDI's world transform for coordinates in parts of a local unit, <see cref="FixedFor(Matrix3x2)"/> the transform by default.</summary>
     private void SetGdiWorld(Matrix3x2 m, float? factor = null)
     {
         _file.Factor = factor ?? FixedFor(m);

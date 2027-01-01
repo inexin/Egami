@@ -502,7 +502,8 @@ public sealed partial class EmfCanvas
             return;
         }
 
-        SetGdiWorld(m);
+        float extent = MathF.Max(MathF.Max(MathF.Abs(destination.Left), MathF.Abs(destination.Right)), MathF.Max(MathF.Abs(destination.Top), MathF.Abs(destination.Bottom)));
+        SetGdiWorld(m, FixedFor(m, MathF.Max(extent, MathF.Max(destination.Width, destination.Height))));
         RecordBuffer b = new((w * h * 4) + 160);
         b.Bytes(Bounds16(MapRect(destination, m)));
         int left = Fix(destination.Left), top = Fix(destination.Top);
