@@ -186,7 +186,7 @@ public sealed partial class Picture
                 return held.Texels;
             }
 
-            if (!Keeps(tile) || !_cacheBudget.TryReserve(bytes))
+            if (!Keeps(tile) || !_cacheBudget.TryReserveTexels(bytes))
             {
                 return null;
             }
@@ -199,7 +199,7 @@ public sealed partial class Picture
         }
         catch
         {
-            _cacheBudget.Release(bytes);
+            _cacheBudget.ReleaseTexels(bytes);
             throw;
         }
 
@@ -208,7 +208,7 @@ public sealed partial class Picture
             // The image may have been dropped meanwhile, or another thread may have converted it first.
             if (!Keeps(tile) || !(_texels ??= []).TryAdd((tile, level, colorSpace), (texels, bytes)))
             {
-                _cacheBudget.Release(bytes);
+                _cacheBudget.ReleaseTexels(bytes);
             }
         }
 

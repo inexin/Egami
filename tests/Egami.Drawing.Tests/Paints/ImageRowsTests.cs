@@ -153,6 +153,18 @@ public class ImageRowsTests
         Assert.InRange(AllocatedByASmallFill(paint), 0, 1 << 20);
     }
 
+    [Fact]
+    public void KeptTexelsDoNotTakeTheRoomOfAnotherPicturesRendering()
+    {
+        EgamiContext context = new() { Limits = SafetyLimits.Default with { MaxTotalBytes = 80 << 20 } };
+        PictureCacheBudget budget = new(context);
+        RectF area = new(0, 0, 1, 1);
+        Picture first = new(area, [], context, budget), second = new(area, [], context, budget);
+        Raster<RgbaF32> tile = first.Cached(area, 1024, 1024)!;
+        Assert.NotNull(first.TileTexels(tile, 0, ColorSpace.Encoded));
+        Assert.NotNull(second.Cached(area, 1024, 1024));
+    }
+
     // What the second of two small fills allocates on this thread.
     private static long AllocatedByASmallFill(Paint paint)
     {
