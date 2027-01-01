@@ -183,7 +183,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
             ? options with { Filter = new ShadowBlur(MathF.Min(shadow.Sigma * BlurScale, MaskBlur.MaxSigma)).Apply }
             : options;
 
-    private protected override int LayerBytesPerPixel => _target.BytesPerPixel > 4 ? 16 : 4;
+    private protected override int LayerBytesPerPixel => _target.LayerBytesPerPixel;
 
     private protected override LayerPlan? PlanLayer(LayerOptions options)
     {
