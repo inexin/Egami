@@ -57,21 +57,55 @@ public class FilterTests
         Assert.NotEqual(0, file.Length);
     }
 
-    [Fact]
-    public void ARecordingHoldsNoMoreFilteredPixelsThanItsLimit()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FilteredImagesACanvasKeepsStayWithinTheLimit(bool layeredFile)
     {
         SvgDocument document = SvgDocument.Parse($"<svg {Ns} width='40' height='40'><filter id='f'><feGaussianBlur stdDeviation='2'/></filter><rect width='30' height='30' filter='url(#f)'/></svg>");
-        SvgRenderOptions options = new() { Context = new EgamiContext { Limits = SafetyLimits.Default with { MaxTotalBytes = 1 << 20 } } };
-        using PictureRecorder recorder = new(new RectF(0, 0, 40, 40));
+        List<string> reported = [];
+        SvgRenderOptions options = new()
+        {
+            Context = new EgamiContext { Limits = SafetyLimits.Default with { MaxTotalBytes = 1 << 20 }, Diagnostics = d => reported.Add(d.Id) },
+        };
+        using MemoryStream stream = new();
+        using Canvas canvas = layeredFile ? new SvgCanvas(stream, 40, 40) : new PictureRecorder(new RectF(0, 0, 40, 40));
+        if (layeredFile)
+        {
+            canvas.SaveLayer(new LayerOptions { Filter = o => o.Blur(1) });
+        }
 
-        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() =>
+        int saved = canvas.SaveCount;
+        for (int i = 0; i < 100; i++)
+        {
+            document.Draw(canvas, new RectF(0, 0, 40, 40), options);
+        }
+
+        Assert.Equal(saved, canvas.SaveCount);
+        Assert.Equal(["Svg.FilterLimit"], reported);
+    }
+
+    [Fact]
+    public void AFileCanvasWritesEveryFilteredImageInFull()
+    {
+        SvgDocument document = SvgDocument.Parse($"<svg {Ns} width='40' height='40'><filter id='f'><feGaussianBlur stdDeviation='2'/></filter><rect width='30' height='30' filter='url(#f)'/></svg>");
+        List<string> reported = [];
+        SvgRenderOptions options = new()
+        {
+            Context = new EgamiContext { Limits = SafetyLimits.Default with { MaxTotalBytes = 1 << 20 }, Diagnostics = d => reported.Add(d.Id) },
+        };
+        using MemoryStream stream = new();
+        using (SvgCanvas canvas = new(stream, 40, 40))
         {
             for (int i = 0; i < 100; i++)
             {
-                document.Draw(recorder, new RectF(0, 0, 40, 40), options);
+                document.Draw(canvas, new RectF(0, 0, 40, 40), options);
             }
-        });
-        Assert.Equal("MaxTotalBytes", thrown.LimitName);
+        }
+
+        string written = System.Text.Encoding.UTF8.GetString(stream.ToArray());
+        Assert.Equal(100, written.Split("<image ").Length - 1);
+        Assert.Empty(reported);
     }
 
     [Fact]

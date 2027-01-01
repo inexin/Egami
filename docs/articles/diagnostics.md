@@ -618,6 +618,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Svg.BadStyleSheet` | Warning | A style sheet or style attribute has a CSS syntax error; the declaration or rule is dropped and the rest applies, as CSS says (Egami.Svg) |
 | `Svg.DefaultSize` | Warning | The root has no width, height or viewBox to size it; it is drawn at 100 by 100 pixels, as resvg does (Egami.Svg) |
 | `Svg.FallbackImage` | Info | A drawing call SVG cannot express was drawn by Egami and embedded as a PNG image (Egami.Svg's SvgCanvas) |
+| `Svg.FilterLimit` | Warning | The filtered images a canvas keeps, such as a `PictureRecorder`, reached `MaxTotalBytes`; later filters are drawn smaller or left out (Egami.Svg) |
 | `Svg.FontNotEmbedded` | Warning | A font's license forbids embedding a subset, or it could not be subset; its text names the font only (Egami.Svg's SvgCanvas) |
 | `Svg.FontNotFound` | Warning | A font-family names a family no font has, or no font is available at all; the next family, the serif family or no text is drawn (Egami.Svg) |
 | `Svg.FontNotLoaded` | Warning | An @font-face rule has no single family, or none of its sources could be read; the family falls back (Egami.Svg) |

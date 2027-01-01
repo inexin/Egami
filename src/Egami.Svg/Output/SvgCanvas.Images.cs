@@ -69,9 +69,35 @@ public sealed partial class SvgCanvas
         }
     }
 
+    // The image drawn by DrawImageOnce, which is not remembered for a later draw.
+    private Raster? _once;
+
+    /// <summary>Gets the recording a layer is being drawn into, which keeps the images it is given; else null.</summary>
+    internal PictureRecorder? LayerRecording => _recorder;
+
+    /// <summary>Gets a value indicating whether images drawn now are kept until the layer closes.</summary>
+    internal bool KeepsImages => _recorder is not null;
+
+    /// <summary>Draws an image that no later call draws again, without keeping its pixels. Not while <see cref="KeepsImages"/>.</summary>
+    internal void DrawImageOnce(Raster image, RectF destination)
+    {
+        _once = image;
+        try
+        {
+            DrawImage(image, destination);
+        }
+        finally
+        {
+            _once = null;
+        }
+    }
+
     /// <summary>An image in defs, written once per raster.</summary>
     private string ImageDefinition(Raster image)
-        => _out.DefineOnce(image, "i", id => ImageElement(id, image.Width, image.Height, _out.ImageUri(image, allowJpeg: true)));
+    {
+        Func<string, string> define = id => ImageElement(id, image.Width, image.Height, _out.ImageUri(image, allowJpeg: true));
+        return ReferenceEquals(image, _once) ? _out.Define("i", define) : _out.DefineOnce(image, "i", define);
+    }
 
     /// <summary>An encoded image in defs: a PNG's or JPEG's own bytes, other formats encoded again.</summary>
     private string EncodedDefinition(EncodedImage image)

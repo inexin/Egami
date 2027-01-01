@@ -55,7 +55,24 @@ internal static class SvgFilterRenderer
         }
 
         RectF region = filter.Region;
-        long budget = PixelBudget(filter, (options.Context ?? EgamiContext.Default).Limits.MaxTotalBytes);
+        EgamiContext context = options.Context ?? EgamiContext.Default;
+        long budget = PixelBudget(filter, context.Limits.MaxTotalBytes);
+
+        // What a canvas keeps of filtered images stays within what one drawing may hold: past it, a filter is drawn smaller,
+        // and then not at all.
+        Canvas? keeper = Keeper(canvas);
+        KeptImages? kept = keeper is null ? null : s_kept.GetOrCreateValue(keeper);
+        if (kept is not null)
+        {
+            long room = (context.Limits.MaxTotalBytes - kept.Bytes) / BytesPerPixel;
+            if (room < Math.Min(budget, MinKeptPixels))
+            {
+                kept.Report(context);
+                return;
+            }
+
+            budget = Math.Min(budget, room);
+        }
         double area = Area(region, sx, sy);
         if (area > budget)
         {
@@ -78,6 +95,11 @@ internal static class SvgFilterRenderer
         bool aligned = IsRaster(canvas) && m.M12 == 0 && m.M21 == 0 && m.M11 > 0 && m.M22 > 0 && area <= budget;
         if (area > budget)
         {
+            if (kept is not null && budget < PixelBudget(filter, context.Limits.MaxTotalBytes))
+            {
+                kept.Report(context);
+            }
+
             float down = (float)Math.Sqrt(budget / area);
             sx *= down;
             sy *= down;
@@ -124,15 +146,29 @@ internal static class SvgFilterRenderer
                 current = next;
             }
 
-            int count = canvas.Save();
-            canvas.Scale(1 / sx, 1 / sy);
-            if (canvas is PictureRecorder recorder)
+            if (kept is not null)
             {
-                Charge(recorder, frame, (options.Context ?? EgamiContext.Default).Limits.MaxTotalBytes);
+                kept.Bytes += Math.Max(MinKeptPixels, (long)frame.Width * frame.Height) * BytesPerPixel;
             }
 
-            canvas.DrawImage(DrawsAtOnce(canvas) ? current : Kept(current), new RectF(frame.X, frame.Y, frame.Width, frame.Height));
-            canvas.RestoreToCount(count);
+            int count = canvas.Save();
+            try
+            {
+                canvas.Scale(1 / sx, 1 / sy);
+                RectF to = new(frame.X, frame.Y, frame.Width, frame.Height);
+                if (canvas is SvgCanvas { KeepsImages: false } file)
+                {
+                    file.DrawImageOnce(current, to);
+                }
+                else
+                {
+                    canvas.DrawImage(keeper is null ? current : Copy(current), to);
+                }
+            }
+            finally
+            {
+                canvas.RestoreToCount(count);
+            }
         }
         finally
         {
@@ -140,28 +176,44 @@ internal static class SvgFilterRenderer
         }
     }
 
-    // The bytes of filtered images each recording holds, which together stay within what one drawing may hold.
-    private static readonly ConditionalWeakTable<PictureRecorder, StrongBox<long>> s_recorded = [];
+    // The least a kept image counts as, which also bounds how many there are.
+    private const long MinKeptPixels = 256;
 
-    private static void Charge(PictureRecorder recorder, in Frame frame, long most)
+    // The filtered images each canvas that keeps them holds.
+    private static readonly ConditionalWeakTable<Canvas, KeptImages> s_kept = [];
+
+    private sealed class KeptImages
     {
-        StrongBox<long> bytes = s_recorded.GetOrCreateValue(recorder);
-        long total = bytes.Value + ((long)frame.Width * frame.Height * BytesPerPixel);
-        if (total > most)
-        {
-            throw new LimitExceededException("MaxTotalBytes", most, total);
-        }
+        private bool _reported;
 
-        bytes.Value = total;
+        public long Bytes { get; set; }
+
+        public void Report(EgamiContext context)
+        {
+            if (_reported)
+            {
+                return;
+            }
+
+            _reported = true;
+            using DiagnosticReporter reporter = context.StartDiagnostics();
+            reporter.Report(new EgamiDiagnostic(DiagnosticLevel.Warning, "Svg", "Svg.FilterLimit",
+                "The filtered images a canvas keeps reached MaxTotalBytes: later filters are drawn smaller or left out.", null, null));
+        }
     }
 
-    // A raster or ink canvas has drawn an image when the call returns. Any other may keep it: a recording does, and so does an
-    // SVG or metafile canvas while a layer is open.
-    private static bool DrawsAtOnce(Canvas canvas) =>
-        canvas is InkCanvas || (canvas.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(RasterCanvas<>));
+    // What holds on to an image drawn on a canvas, or null where nothing does. A raster or ink canvas has drawn it when the
+    // call returns, and SvgCanvas writes it at once unless it records a layer. Any other may keep it, as a recording does.
+    private static Canvas? Keeper(Canvas canvas) => canvas switch
+    {
+        SvgCanvas file => file.LayerRecording,
+        InkCanvas => null,
+        _ when canvas.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(RasterCanvas<>) => null,
+        _ => canvas,
+    };
 
     // A copy in managed memory, which lives as long as what keeps it without being disposed.
-    private static Raster<RgbaF32> Kept(Raster<RgbaF32> image)
+    private static Raster<RgbaF32> Copy(Raster<RgbaF32> image)
     {
         RgbaF32[] pixels = GC.AllocateUninitializedArray<RgbaF32>(image.Width * image.Height);
         for (int y = 0; y < image.Height; y++)

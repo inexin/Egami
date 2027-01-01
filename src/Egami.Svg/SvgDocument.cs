@@ -295,8 +295,14 @@ public sealed partial class SvgDocument
             canvas.Concat(fit);
         }
 
-        SvgRenderer.Draw(canvas, tree, options);
-        canvas.RestoreToCount(count);
+        try
+        {
+            SvgRenderer.Draw(canvas, tree, options);
+        }
+        finally
+        {
+            canvas.RestoreToCount(count);
+        }
     }
 
     /// <summary>
@@ -371,8 +377,14 @@ public sealed partial class SvgDocument
             canvas.Concat(fit);
         }
 
-        SvgRenderer.Draw(canvas, node, options);
-        canvas.RestoreToCount(count);
+        try
+        {
+            SvgRenderer.Draw(canvas, node, options);
+        }
+        finally
+        {
+            canvas.RestoreToCount(count);
+        }
     }
 
     /// <summary>
