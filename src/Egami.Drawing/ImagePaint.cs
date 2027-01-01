@@ -84,6 +84,12 @@ public sealed record class ImagePaint : Paint
         => CreatePixelShader<TPixel>(toDevice, colorSpace, null);
 
     /// <summary>
+    /// Returns the float shader of this paint as the rendered tile of <paramref name="keeper"/>, which keeps the tile's texels.
+    /// </summary>
+    internal Shader? CreateTileShader(Matrix3x2 toDevice, Picture keeper, RasterTarget? target)
+        => TryInverse(toDevice, out Matrix3x2 inverse) ? ImageShader.Create(this, inverse, target, keeper) : null;
+
+    /// <summary>
     /// Returns the shader for a fill into <paramref name="target"/>: when the image shares no memory with the target, an unturned
     /// mapping reads the image's rows as it needs them instead of converting the whole image first.
     /// </summary>
@@ -98,7 +104,7 @@ public sealed record class ImagePaint : Paint
         // A whole-pixel shift with a filter that passes pixels through copies rows, in the target's own pixels.
         if (ImageShader.IsPixelCopy(inverse, _sampling) && !(Dither && TPixel.Layout.ChannelType == PixelChannelType.Unorm8))
         {
-            return new ImageCopyShader<TPixel>(this, inverse);
+            return new ImageCopyShader<TPixel>(this, inverse, target);
         }
 
         return new ConvertingShader<TPixel>(ImageShader.Create(this, inverse, target), Dither);

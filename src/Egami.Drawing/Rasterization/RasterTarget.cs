@@ -564,8 +564,13 @@ internal sealed class RasterTarget<TPixel> : RasterTarget
     private ShaderSink<TPixel, TSource>? Shaded<TSource>(Paint paint, Matrix3x2 matrix, ColorSpace colorSpace, ClipMask? mask, byte scale)
         where TSource : unmanaged, IPixelType<TSource>
     {
-        // An image paint may read its image in place, row by row, when the image is not these pixels.
-        PixelShader<TSource>? shader = paint is ImagePaint image ? image.CreatePixelShader<TSource>(matrix, colorSpace, this) : paint.CreatePixelShader<TSource>(matrix, colorSpace);
+        // An image paint may read its image in place, row by row, when the image is not these pixels; a picture paint its tile.
+        PixelShader<TSource>? shader = paint switch
+        {
+            ImagePaint image => image.CreatePixelShader<TSource>(matrix, colorSpace, this),
+            PicturePaint picture => picture.CreatePixelShader<TSource>(matrix, this),
+            _ => paint.CreatePixelShader<TSource>(matrix, colorSpace),
+        };
         return shader is null ? null : new ShaderSink<TPixel, TSource>(this, shader, paint, colorSpace, mask, scale);
     }
 

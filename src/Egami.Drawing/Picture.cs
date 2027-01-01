@@ -1,6 +1,8 @@
 using System.Numerics;
 
+using Egami.Drawing.Shading;
 using Egami.Drawing.Recording;
+using Egami.Operations;
 using Egami.Pixels;
 
 namespace Egami.Drawing;
@@ -22,6 +24,9 @@ public sealed partial class Picture
     private readonly DrawingCall[] _calls;
     private readonly Dictionary<(RectF Area, int Width, int Height), Raster<RgbaF32>> _cache = [];
     private readonly Lock _cacheLock = new();
+
+    // The converted texels of the kept images that pattern fills have read, and what they hold of the budget.
+    private Dictionary<(Raster<RgbaF32> Tile, int Level, ColorSpace Space), (TileTexels Texels, long Bytes)>? _texels;
     private readonly EgamiContext? _context;
     private readonly PictureCacheBudget _cacheBudget;
 
@@ -167,6 +172,62 @@ public sealed partial class Picture
         return rendered;
     }
 
+    /// <summary>
+    /// The converted texels of a mip level of an image <see cref="Cached"/> keeps, converted once for all the fills that read it;
+    /// <see langword="null"/> when the image is not kept or its texels do not fit what pictures may keep.
+    /// </summary>
+    internal TileTexels? TileTexels(Raster<RgbaF32> tile, int level, ColorSpace colorSpace)
+    {
+        long bytes = (((tile.Width - 1L) >> level) + 1) * (((tile.Height - 1L) >> level) + 1) * 16;
+        lock (_cacheLock)
+        {
+            if (_texels is not null && _texels.TryGetValue((tile, level, colorSpace), out (TileTexels Texels, long Bytes) held))
+            {
+                return held.Texels;
+            }
+
+            if (!Keeps(tile) || !_cacheBudget.TryReserve(bytes))
+            {
+                return null;
+            }
+        }
+
+        TileTexels texels;
+        try
+        {
+            texels = ImageShader.LevelTexels(tile, level, colorSpace);
+        }
+        catch
+        {
+            _cacheBudget.Release(bytes);
+            throw;
+        }
+
+        lock (_cacheLock)
+        {
+            // The image may have been dropped meanwhile, or another thread may have converted it first.
+            if (!Keeps(tile) || !(_texels ??= []).TryAdd((tile, level, colorSpace), (texels, bytes)))
+            {
+                _cacheBudget.Release(bytes);
+            }
+        }
+
+        return texels;
+    }
+
+    private bool Keeps(Raster<RgbaF32> image)
+    {
+        foreach (Raster<RgbaF32> kept in _cache.Values)
+        {
+            if (ReferenceEquals(kept, image))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>A part of the picture rendered and not kept.</summary>
     internal Raster<RgbaF32> RenderPart(RectF area, int width, int height) => Render<RgbaF32>(area, width, height, null, _context);
 
@@ -178,6 +239,15 @@ public sealed partial class Picture
         }
 
         _cache.Clear();
+        if (_texels is not null)
+        {
+            foreach ((TileTexels _, long bytes) in _texels.Values)
+            {
+                _cacheBudget.Release(bytes);
+            }
+
+            _texels = null;
+        }
     }
 
     /// <summary>Renders <paramref name="area"/> to exactly fill the pixels.</summary>

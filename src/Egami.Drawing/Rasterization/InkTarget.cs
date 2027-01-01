@@ -36,6 +36,9 @@ internal sealed class InkTarget : RasterTarget
 
     internal bool Wide => _raster.Depth == InkDepth.Unorm16;
 
+    // Ink planes are single gray channels the ink raster allocates itself, so no color image a shader reads is among them.
+    internal override bool Disjoint<TOther>(PixelPlane<TOther> plane) => true;
+
     internal override int BytesPerPixel => (_planes.Length) * (Wide ? 2 : 1);
 
     internal override ISpanSink? CreateSink(Paint paint, Matrix3x2 matrix, ColorSpace colorSpace, ClipMask? mask, byte scale)
@@ -70,7 +73,12 @@ internal sealed class InkTarget : RasterTarget
             return Solid(tints, alpha, paint, mask, scale);
         }
 
-        PixelShader<RgbaF32>? shader = paint.CreatePixelShader<RgbaF32>(matrix, colorSpace);
+        PixelShader<RgbaF32>? shader = paint switch
+        {
+            ImagePaint image => image.CreatePixelShader<RgbaF32>(matrix, colorSpace, this),
+            PicturePaint picture => picture.CreatePixelShader<RgbaF32>(matrix, this),
+            _ => paint.CreatePixelShader<RgbaF32>(matrix, colorSpace),
+        };
         return shader is null ? null : new InkShaderSink(this, shader, paint, mask, scale);
     }
 
