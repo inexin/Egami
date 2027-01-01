@@ -52,6 +52,21 @@ public sealed class DicomRobustnessTests
         Assert.Null(result.Dataset[new DicomTag(0x2001, 0x1001)]);
     }
 
+    [Theory]
+    [InlineData(1u << 30, 1u << 30)]
+    [InlineData(uint.MaxValue / 2, uint.MaxValue / 2)]
+    public void SaveRefusesFramesLargerThanThePixelData(uint rows, uint columns)
+    {
+        byte[] file = new DicomImageBuilder(1, 1, 16)
+            .Add(0x0028, 0x0010, b => b.UInt32(0x0028, 0x0010, "UL", rows))
+            .Add(0x0028, 0x0011, b => b.UInt32(0x0028, 0x0011, "UL", columns))
+            .Native([0, 0])
+            .File(Explicit);
+
+        DicomWriterOptions options = new() { TransferSyntax = DicomTransferSyntax.RleLossless };
+        Assert.Throws<CorruptDataException>(() => DicomFile.Load(file).Save(Stream.Null, options));
+    }
+
     [Fact]
     public void LoadAllChecksTheFrameCountBeforeListingTheFrames()
     {

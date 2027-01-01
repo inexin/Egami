@@ -481,13 +481,23 @@ internal sealed class DicomPixelDecoder
     /// <summary>A codec's decoded frame.</summary>
     private readonly record struct CodecFrame(int Width, int Height, int Components, bool IsSigned, ReadOnlyMemory<int> Samples);
 
-    /// <summary>Returns the bits one native frame takes.</summary>
+    /// <summary>
+    /// Returns the bits one native frame takes, or <see cref="long.MaxValue"/> when they are more than that: Rows and Columns are
+    /// read before any size limit applies.
+    /// </summary>
     private long FrameBits()
     {
-        long values = _info.IsHorizontal422
-            ? (long)_info.Rows * ((_info.Columns + 1) / 2) * 4
-            : (long)_info.Rows * _info.Columns * _info.SamplesPerPixel;
-        return values * _info.BitsAllocated;
+        Int128 values = _info.IsHorizontal422
+            ? (Int128)_info.Rows * (((long)_info.Columns + 1) / 2) * 4
+            : (Int128)_info.Rows * _info.Columns * _info.SamplesPerPixel;
+        return (long)Int128.Min(values * _info.BitsAllocated, long.MaxValue);
+    }
+
+    /// <summary>Returns the bytes all frames take native, or <see cref="long.MaxValue"/> when they are more than that.</summary>
+    public long NativeFrameBytes()
+    {
+        Int128 bits = (Int128)_info.Rows * _info.Columns * _info.SamplesPerPixel * _info.BitsAllocated;
+        return (long)Int128.Min((Int128.Min(bits, long.MaxValue) * _info.Frames + 7) / 8, long.MaxValue);
     }
 
     private int[] Allocate(int components)
