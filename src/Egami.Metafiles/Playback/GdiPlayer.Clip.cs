@@ -78,7 +78,7 @@ internal sealed partial class GdiPlayer
         }
 
         Path current = _dc.Clip ?? Everything;
-        if (region is not null && mode is >= 1 and <= 4 && !(mode == 2 && _dc.Clip is null) && !PathOverlaps.Fits(current, region))
+        if (region is not null && mode is >= 1 and <= 4 && !(mode == 2 && _dc.Clip is null) && !PathOverlaps.Affords(_report.Clips, current, region))
         {
             TooCostly();
             if (mode == 1 && _dc.Stacked.Length < MaxStacked)
@@ -116,7 +116,7 @@ internal sealed partial class GdiPlayer
     /// The part of a region that reaches very far which lies within <see cref="Far"/> of the origin: rectangles as GDI's whole
     /// coordinate space are cut there. Null for curves and for what cannot be cut.
     /// </summary>
-    private static Path? Reach(Path region)
+    private Path? Reach(Path region)
     {
         ReadOnlySpan<Vector2> points = region.Points;
         foreach (PathVerb verb in region.Verbs)
@@ -171,7 +171,7 @@ internal sealed partial class GdiPlayer
         }
 
         Path box = Path.Rect(new RectF(-Far, -Far, 2 * Far, 2 * Far));
-        return PathOverlaps.Fits(region, box) && region.Intersect(box) is Path cut && Sane(cut) ? cut : null;
+        return PathOverlaps.Affords(_report.Clips, region, box) && region.Intersect(box) is Path cut && Sane(cut) ? cut : null;
     }
 
     /// <summary>A logical rectangle as a device region: whole pixels, the right and bottom edges excluded.</summary>
@@ -316,7 +316,7 @@ internal sealed partial class GdiPlayer
         }
 
         if (PathOverlaps.Resolve(region, 0.01f, out _) is Path outline && Edges(outline, d) is Path strips
-            && PathOverlaps.Fits(outline, strips))
+            && PathOverlaps.Affords(_report.Clips, outline, strips))
         {
             FillRegion(outline.Intersect(strips), brush);
         }

@@ -13,7 +13,13 @@ internal sealed class MetafileReport
     private long _nested;
 
     /// <summary>What the compound pens of one playback may still cost, nested metafiles included.</summary>
-    public GdiPlusPenBudget Pens { get; } = new();
+    public GdiPlusWorkBudget Pens { get; } = new();
+
+    /// <summary>
+    /// What combining the clips and regions of one playback may still cost, nested metafiles included: some seconds of the
+    /// path solver in all, past which only operations that cost next to nothing are run.
+    /// </summary>
+    public GdiPlusWorkBudget Clips { get; } = new() { Left = 1 << 23 };
 
     /// <summary>
     /// Counts a bitmap's pixels toward what one playback, nested metafiles included, decodes in all. False, with nothing counted

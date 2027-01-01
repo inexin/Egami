@@ -136,10 +136,10 @@ internal sealed class GdiPlusCustomCap
 internal readonly record struct GdiPlusPenOutline(Path Outline, Path? Clip, IReadOnlyList<Path> Caps, bool Whole = false);
 
 /// <summary>
-/// What the compound pens of one playback may still cost, in the segments of their strips' outlines and the units of
-/// <see cref="GdiPlusPathCost"/> (a few seconds in all): past it they are drawn as one line.
+/// What one playback may still spend on path work of one kind, in the units of <see cref="GdiPlusPathCost"/> and, for compound
+/// pens, the segments of their strips' outlines.
 /// </summary>
-internal sealed class GdiPlusPenBudget
+internal sealed class GdiPlusWorkBudget
 {
     public long Left { get; set; } = 1 << 25;
 
@@ -242,7 +242,7 @@ internal static class GdiPlusPens
     /// figure as twice the width clipped to the figure, else the plain stroke; and the anchor and custom caps at the open ends.
     /// Curves are cut for a drawing <paramref name="scale"/> times as large (<see cref="FlatteningScale"/>).
     /// </summary>
-    public static GdiPlusPenOutline Outline(Path world, GdiPlusPen pen, float width, float scale = 1, GdiPlusPenBudget? budget = null)
+    public static GdiPlusPenOutline Outline(Path world, GdiPlusPen pen, float width, float scale = 1, GdiPlusWorkBudget? budget = null)
     {
         Stroke stroke = ToStroke(pen, width, scale);
         bool closed = world.Verbs.Contains(PathVerb.Close);
@@ -289,7 +289,7 @@ internal static class GdiPlusPens
     /// operation on them is past the path solver's budget (<see cref="GdiPlusPathCost"/>), as for a path that crosses itself
     /// over and over.
     /// </summary>
-    private static Path? Compound(Path world, Stroke stroke, float[] positions, float scale, GdiPlusPenBudget? budget)
+    private static Path? Compound(Path world, Stroke stroke, float[] positions, float scale, GdiPlusWorkBudget? budget)
     {
         // Counted as the outlines are made, and no more are made once they pass what one stroke may have.
         long segments = 0;

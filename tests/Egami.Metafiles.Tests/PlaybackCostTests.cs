@@ -1,10 +1,14 @@
 using System.Numerics;
 using System.Text;
 
+using Egami.Drawing;
 using Egami.Fonts;
+using Egami.GdiPlus;
 using Egami.Pixels;
 
 using static Egami.Metafiles.Tests.MetafileBytes;
+
+using Path = Egami.Drawing.Path;
 
 namespace Egami.Metafiles.Tests;
 
@@ -224,6 +228,42 @@ public class PlaybackCostTests
         {
             Assert.Equal(2500, Painted(100));
         }
+    }
+
+    [Fact]
+    public void TheClipsOfOnePlaybackShareABudgetThatKeepsSimpleOnes()
+    {
+        PathBuilder circles = new(), other = new();
+        for (int i = 0; i < 15; i++)
+        {
+            circles.AddOval(new RectF(i * 2, 0, 100, 100));
+        }
+
+        Path costly = circles.ToPath(), rect = Path.Rect(new RectF(0, 0, 50, 50));
+        GdiPlusWorkBudget budget = new() { Left = 1000 };
+        Assert.True(PathOverlaps.Affords(budget, rect, costly)); // what is left when it starts is enough to run it
+        Assert.True(budget.Left <= 0);
+        Assert.False(PathOverlaps.Affords(budget, rect, costly));
+        Assert.True(PathOverlaps.Affords(budget, rect, rect));
+    }
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void ClipsPastThePlaybacksBudgetAreNotCombined()
+    {
+        // Each combination is within what one may take; all of them together are not.
+        PathBuilder circles = new();
+        for (int i = 0; i < 15; i++)
+        {
+            circles.AddOval(new RectF(i * 2, 0, 100, 100));
+        }
+
+        (Vector2[] points, byte[] types) = GdiPlusData.ToPointsAndTypes(circles.ToPath());
+        byte[] path = PathData([.. points.Select(p => ((int)MathF.Round(p.X), (int)MathF.Round(p.Y)))], i => types[i]);
+        byte[][] pair = [Plus(0x4031, 0), Plus(0x4033, (4 << 8) | 1)];
+        (Raster<Rgba8> raster, List<string> warnings) = Draw([Object(3, 1, path[4..]), .. Enumerable.Repeat(pair, 600).SelectMany(p => p)]);
+        raster.Dispose();
+        Assert.Contains(warnings, w => w.Contains("cross too often", StringComparison.Ordinal));
     }
 
     /// <summary>A pen of two strips, 12 wide: the middle third of its width stays empty.</summary>

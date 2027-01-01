@@ -17,6 +17,26 @@ internal static class PathOverlaps
     /// <summary>Whether a path operation on two regions, whose work grows with the crossings of both together, is within the budget.</summary>
     internal static bool Fits(Path left, Path right) => GdiPlusPathCost.Fits(left, right);
 
+    // Past a playback's budget, an operation still runs when it is this small: two rectangles or the like.
+    private const int CheapVerbs = 64, CheapWork = 1024;
+
+    /// <summary>
+    /// <see cref="Fits(Path, Path)"/>, charged to what a playback may still spend; once that is spent, only an operation on a
+    /// few segments that costs next to nothing.
+    /// </summary>
+    internal static bool Affords(GdiPlusWorkBudget budget, Path left, Path right)
+    {
+        bool spent = budget.Left <= 0;
+        if (spent && left.Verbs.Length + right.Verbs.Length > CheapVerbs)
+        {
+            return false;
+        }
+
+        bool fits = GdiPlusPathCost.FitsTogether(out long work, left, right);
+        budget.Spend(work);
+        return fits && !(spent && work > CheapWork);
+    }
+
     /// <summary>Whether the solver's work on a path is within its budget (<see cref="GdiPlusPathCost"/>).</summary>
     internal static bool Fits(Path path) => GdiPlusPathCost.Fits(path);
 
