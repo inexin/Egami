@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text;
 
+using Egami.Colors;
 using Egami.Drawing;
 using Egami.Pixels;
 
@@ -533,6 +534,7 @@ public class LottieBoundsTests
     [InlineData("rgba16", 32)]
     [InlineData("rgba16 canvas", 32)]
     [InlineData("masked", 2)]
+    [InlineData("ink canvas", 24)]
     public void LayersAreCountedAsTheRastersThatHoldThem(string what, int megabytes)
     {
         // Layers are 4 bytes a pixel over 8-bit pictures, 16 over deeper ones, and a soft mask is drawn in 16 whatever the
@@ -560,6 +562,16 @@ public class LottieBoundsTests
                     {
                         using Raster<Rgba16> raster = Raster.Create<Rgba16>(512, 512);
                         using RasterCanvas<Rgba16> canvas = new(raster);
+                        LottieAnimation limited = LottieAnimation.Load(Encoding.UTF8.GetBytes(Anim(Nested("c0", 512, 512), empty, 512, 512)), new LottieLoadOptions { Context = options.Context });
+                        limited.Draw(canvas, new RectF(0, 0, 512, 512));
+                        break;
+                    }
+
+                case "ink canvas":
+                    {
+                        // Four 16-bit plates and the alpha plane: 10 bytes a pixel.
+                        using InkRaster plates = new(InkSet.FromProfile(ColorProfile.Fogra39), 512, 512, InkDepth.Unorm16);
+                        using InkCanvas canvas = new(plates);
                         LottieAnimation limited = LottieAnimation.Load(Encoding.UTF8.GetBytes(Anim(Nested("c0", 512, 512), empty, 512, 512)), new LottieLoadOptions { Context = options.Context });
                         limited.Draw(canvas, new RectF(0, 0, 512, 512));
                         break;

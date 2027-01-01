@@ -512,10 +512,16 @@ public sealed class LottieAnimation
         return frame < _document.OutPoint ? frame : Math.Max(_document.InPoint, _document.OutPoint - 1e-3);
     }
 
-    // What a pixel of a layer takes: 4 bytes on a raster of 8-bit pixels, 16 on a deeper one. A canvas that draws on no
-    // raster holds no layers' pixels; it is counted as the usual one.
+    // What a pixel of a layer takes: 4 bytes on a raster of 8-bit pixels, 16 on a deeper one, and on an ink canvas its
+    // plates with the alpha plane at their depth. A canvas that draws on no raster holds no layers' pixels; it is counted as
+    // the usual one.
     private static int LayerBytes(Canvas canvas)
     {
+        if (canvas is InkCanvas { Raster: InkRaster ink })
+        {
+            return (ink.Plates.Count + 1) * (ink.Depth == InkDepth.Unorm16 ? 2 : 1);
+        }
+
         Type type = canvas.GetType();
         if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(RasterCanvas<>))
         {
