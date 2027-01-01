@@ -222,9 +222,13 @@ internal static class GdiPlusPens
             Cap = cap,
             Join = pen.Join switch { GdiPlusPen.JoinBevel => LineJoin.Bevel, GdiPlusPen.JoinRound => LineJoin.Round, _ => LineJoin.Miter },
             MiterLimit = Math.Max(1, pen.MiterLimit),
-            Dash = dashes is null ? null : new DashPattern([.. dashes.Select((v, i) => DashLength(v * width, i, cap, width, MinLength / scale))], pen.DashOffset * width),
+            Dash = dashes is null ? null : Dashes(dashes, pen.DashOffset * width, width, cap, MinLength / scale),
         };
     }
+
+    // Apart from ToStroke, so that a solid pen allocates nothing for what the dashes' lengths are worked out from.
+    private static DashPattern Dashes(float[] dashes, float offset, float width, LineCap cap, float least) =>
+        new([.. dashes.Select((v, i) => DashLength(v * width, i, cap, width, least))], offset);
 
     /// <summary>GDI+ keeps a round or square dash cap inside the dash, so the dash shortens and the gap after it grows by the width.</summary>
     private static float DashLength(float length, int index, LineCap cap, float width, float least)
