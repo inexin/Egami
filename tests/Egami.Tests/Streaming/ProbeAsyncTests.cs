@@ -70,6 +70,20 @@ public class ProbeAsyncTests
         Assert.InRange(stream.Reads, 1, 60);
     }
 
+    [Fact]
+    public async Task ReadingAheadLeavesRoomForWhatLiesFurtherOn()
+    {
+        // Sixty pages of 100 KB, each directory behind its pixels, probed with nine tenths of the file's length to spend.
+        using Raster<Gray8> page = Raster.Create(320, 320, new Gray8(7));
+        using MemoryStream file = new();
+        Raster.SaveAll(Enumerable.Repeat<Raster>(page, 60).ToArray(), file, TiffFormat.Info, new TiffWriterOptions { Compression = TiffCompression.None });
+        EgamiContext context = EgamiContext.Default with { Limits = SafetyLimits.Default with { MaxTotalBytes = file.Length * 9 / 10 } };
+
+        RasterInfo info = await Raster.ProbeAsync(new MemoryStream(file.ToArray()), context, cancellationToken: Ct);
+
+        Assert.Equal(60, info.ImageCount);
+    }
+
     [Theory]
     [InlineData(1.02, true)]
     [InlineData(0.9, false)]

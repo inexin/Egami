@@ -335,6 +335,7 @@ internal sealed class KritaReader : IFormatReader
                 LayeredLayerKind kind = KindOf(element);
                 List<LayeredFilter> own = Filters(element);
                 Note(element, kind, own);
+                CountTables(element, kind, own);
                 (var mode, var formula) = KritaModes.Of(element.CompositeOp, document.ColorSpace.OutputDepth == 32);
                 LayeredLayerInfo info = new(element.Name, element.Opacity, mode, element.CompositeOp, element.IsVisible, kind)
                 {
@@ -470,6 +471,21 @@ internal sealed class KritaReader : IFormatReader
             LayerFilter? made = FilterCache.Filter(filter, out long tables);
             Count(tables);
             return made;
+        }
+
+        /// <summary>
+        /// Makes the filters a flatten of the layers would, so the tables it then holds are counted by the load: the warnings
+        /// make only as many as they ask about.
+        /// </summary>
+        private void CountTables(KritaNode element, LayeredLayerKind kind, List<LayeredFilter> filters)
+        {
+            foreach (LayeredFilter filter in kind == LayeredLayerKind.Filter ? filters.Take(1) : filters)
+            {
+                if (element.IsVisible && filter.IsVisible)
+                {
+                    Filter(filter);
+                }
+            }
         }
 
         /// <summary>Returns whether a filter layer's mode puts the filtered picture in place of what is under it.</summary>
