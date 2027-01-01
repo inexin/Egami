@@ -254,7 +254,7 @@ internal sealed partial class JxlWriter
 
         private byte[] Lossless(TPixel[] pixels, int stride, int x, int y, int w, int h, JxlFrameInfo info, Func<Planes, bool>? blend)
         {
-            Planes planes = new(TPixel.Layout, w, h);
+            Planes planes = new(TPixel.Layout, w, h, WritesGrayAsColor<TPixel>(metadata, options));
             IntermediateRow row = new(w);
             for (int r = 0; r < h; r++)
             {
