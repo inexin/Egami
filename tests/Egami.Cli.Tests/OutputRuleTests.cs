@@ -10,8 +10,8 @@ namespace Egami.Cli.Tests;
 /// <summary>What is written over, and that a file's own text does not act on the terminal.</summary>
 public sealed class OutputRuleTests : IDisposable
 {
-    private const string Png = "png/pngsuite/basn2c08.png";
-    private const string Jpeg = "jpg/issues/issue624-drdht-padding.jpg";
+    private const string Png = "pngsuite/basn2c08.png";
+    private const string Jpeg = "jpeg/duck-420.jpg";
     private const string Font = "../fonts/NotoSans-Regular.ttf";
 
     private readonly Tool _tool = new();

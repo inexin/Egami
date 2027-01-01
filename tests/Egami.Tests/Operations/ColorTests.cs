@@ -24,7 +24,7 @@ public class ColorTests
 
         ChildProcess.OnSmallStack(() =>
         {
-            using Raster<Rgba8> raster = Raster.Create(16, 2, new Rgba8(90, 90, 90, 255), EgamiContext.Default with { MaxParallelism = 1 });
+            using Raster<Rgba8> raster = Raster.Create(16, 2, new Rgba8(255, 0, 0, 255), EgamiContext.Default with { MaxParallelism = 1 });
             raster.Apply(o =>
             {
                 for (int i = 0; i < 3000; i++)
@@ -32,7 +32,7 @@ public class ColorTests
                     o.Saturation(1.01f);
                 }
             });
-            Assert.Equal(new Rgba8(90, 90, 90, 255), raster.Frames[0].Plane.Row(0)[0]);
+            Assert.Equal(new Rgba8(255, 0, 0, 255), raster.Frames[0].Plane.Row(0)[0]);
         });
     }
 
