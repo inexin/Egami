@@ -107,7 +107,12 @@ public sealed partial class Pen : MarshalByRefObject, ICloneable, IDisposable
     }
 
     /// <summary>The pen's geometry for the shared GDI+ pen code.</summary>
-    internal GdiPlusPen Geometry() => GeometryCore(new GdiPlusPen { Width = _width });
+    /// <summary>The pen for the shared GDI+ pen code.</summary>
+    /// <param name="device">
+    /// Pixels, or units of the drawing's tolerance, to one unit of the path the pen is drawn along: a custom cap's curves are cut
+    /// into lines as finely as the pen's width asks.
+    /// </param>
+    internal GdiPlusPen Geometry(float device = 1) => GeometryCore(new GdiPlusPen { Width = _width }, device);
 
     private void CheckMutable()
     {
@@ -118,7 +123,7 @@ public sealed partial class Pen : MarshalByRefObject, ICloneable, IDisposable
     }
 
     /// <summary>Adds the settings beyond width and brush.</summary>
-    private partial GdiPlusPen GeometryCore(GdiPlusPen pen);
+    private partial GdiPlusPen GeometryCore(GdiPlusPen pen, float device);
 
     /// <summary>Copies the settings beyond width and brush.</summary>
     private partial void CopyTo(Pen copy);

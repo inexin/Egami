@@ -68,4 +68,44 @@ public class LineCapEndTests
         Assert.True(Inked(bitmap, 75, 70));
         Assert.False(Inked(bitmap, 25, 70));
     }
+
+    [Fact]
+    public void AStrokedCustomCapsCurvesAreCutForTheWidthItIsDrawnAt()
+    {
+        using GraphicsPath circle = new();
+        circle.AddEllipse(-1, -1, 2, 2);
+        using CustomLineCap cap = new(null, circle);
+        using Pen pen = new(Color.Black, 40) { CustomEndCap = cap };
+
+        // One unit of the cap is the pen's width, 40 pixels: the ring one unit wide around a circle of radius 1 stays within
+        // a fifth of a pixel of its two edges.
+        Egami.Drawing.Path shape = pen.Geometry(1).CustomEndCap!.Shape!;
+        Egami.Drawing.PathMeasure measure = new(shape);
+        foreach (Egami.Drawing.ContourMeasure contour in measure.Contours)
+        {
+            for (float at = 0; at < contour.Length; at += 0.01f)
+            {
+                float radius = contour.GetPosition(at).Length();
+                Assert.InRange(MathF.Min(MathF.Abs(radius - 0.5f), MathF.Abs(radius - 1.5f)) * 40, 0, 0.2f);
+            }
+        }
+    }
+
+    [Fact]
+    public void ThePathCapsOfOneOutlineAreBoundedTogether()
+    {
+        using GraphicsPath polygon = new();
+        polygon.AddLines([.. Enumerable.Range(0, 2000).Select(i => new PointF(MathF.Cos(i * 0.00314f), MathF.Sin(i * 0.00314f)))]);
+        using CustomLineCap cap = new(null, polygon);
+        using Pen pen = new(Color.Black, 2) { CustomStartCap = cap, CustomEndCap = cap };
+        Egami.Drawing.PathBuilder lines = new();
+        for (int i = 0; i < 600; i++)
+        {
+            lines.MoveTo(new System.Numerics.Vector2(0, i)).LineTo(new System.Numerics.Vector2(10, i));
+        }
+
+        var outline = Egami.SystemDrawing.Internal.PenOutlines.Outline(lines.ToPath(), pen.Geometry(), 2, 1);
+
+        Assert.InRange(outline.Caps.Sum(c => c.Verbs.Length), 1 << 19, 1 << 20);
+    }
 }

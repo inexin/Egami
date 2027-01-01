@@ -116,15 +116,20 @@ public class CustomLineCap : MarshalByRefObject, ICloneable, IDisposable
     }
 
     /// <summary>The cap for the shared GDI+ pen code.</summary>
-    internal virtual GdiPlusCustomCap Geometry()
+    /// <param name="width">The pen's width in units of the drawing's tolerance, such as pixels.</param>
+    internal virtual GdiPlusCustomCap Geometry(float width)
     {
         Path? shape = null;
         if (_stroke is not null)
         {
             // A stroke path is outlined one unit (one pen width) wide.
             Path outline = _stroke.ToPath();
+
+            // Curves are cut for the size the cap is drawn at, up to a width no picture shows more of.
+            float scale = width * MathF.Abs(WidthScale);
+            scale = float.IsFinite(scale) ? Math.Clamp(scale, 1, 4096) : 1;
             Stroke stroke = new(1) { Join = StrokeJoin switch { LineJoin.Bevel => Egami.Drawing.LineJoin.Bevel, LineJoin.Round => Egami.Drawing.LineJoin.Round, _ => Egami.Drawing.LineJoin.Miter } };
-            shape = Stroked(stroke, outline, _startCap, _endCap);
+            shape = Stroked(stroke, outline, _startCap, _endCap, scale);
         }
 
         return new GdiPlusCustomCap { Shape = shape, BaseInset = BaseInset, DrawShape = true, WidthScale = WidthScale };
@@ -132,13 +137,13 @@ public class CustomLineCap : MarshalByRefObject, ICloneable, IDisposable
 
     // The stroke path's outline with the cap chosen for each of its ends. Egami's stroke has one cap for both, so where the two
     // differ each is outlined and the halves of each end taken from its own.
-    private static Path Stroked(Stroke stroke, Path path, LineCap start, LineCap end)
+    private static Path Stroked(Stroke stroke, Path path, LineCap start, LineCap end, float scale)
     {
-        Path first = (stroke with { Cap = Cap(start) }).ToPath(path);
-        return start == end ? first : Path.Combine([(stroke with { Cap = Egami.Drawing.LineCap.Butt }).ToPath(path), .. Ends(stroke.Width, path, start, end)], PathOp.Union);
+        Path first = (stroke with { Cap = Cap(start) }).ToPath(path, scale);
+        return start == end ? first : Path.Combine([(stroke with { Cap = Egami.Drawing.LineCap.Butt }).ToPath(path, scale), .. Ends(stroke.Width, path, start, end, scale)], PathOp.Union, 0.1f / scale);
     }
 
-    private static IEnumerable<Path> Ends(float width, Path path, LineCap start, LineCap end)
+    private static IEnumerable<Path> Ends(float width, Path path, LineCap start, LineCap end, float scale)
     {
         foreach (ContourMeasure contour in new PathMeasure(path).Contours)
         {
@@ -150,7 +155,7 @@ public class CustomLineCap : MarshalByRefObject, ICloneable, IDisposable
             float stub = Math.Min(contour.Length, width / 100);
             foreach ((LineCap cap, float from, float to) in new[] { (start, 0f, stub), (end, contour.Length - stub, contour.Length) })
             {
-                yield return new Stroke(width) { Cap = Cap(cap) }.ToPath(contour.GetSegment(from, to));
+                yield return new Stroke(width) { Cap = Cap(cap) }.ToPath(contour.GetSegment(from, to), scale);
             }
         }
     }
@@ -209,7 +214,7 @@ public sealed class AdjustableArrowCap : CustomLineCap
     public float Width { get; set; }
 
     // The width scale sizes the whole arrow. GDI+ ignores the base inset of an arrow.
-    internal override GdiPlusCustomCap Geometry() =>
+    internal override GdiPlusCustomCap Geometry(float width) =>
         new() { Arrow = true, Width = Width * WidthScale, Height = Height * WidthScale, MiddleInset = MiddleInset * WidthScale, Filled = Filled, WidthScale = WidthScale };
 
     private protected override CustomLineCap CloneCore() =>

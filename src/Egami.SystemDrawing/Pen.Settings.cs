@@ -278,7 +278,7 @@ public sealed partial class Pen
         return value;
     }
 
-    private partial GdiPlusPen GeometryCore(GdiPlusPen pen) => new()
+    private partial GdiPlusPen GeometryCore(GdiPlusPen pen, float device) => new()
     {
         Width = pen.Width,
         Transform = _transform,
@@ -292,8 +292,8 @@ public sealed partial class Pen
         Dashes = _dashStyle == DashStyle.Custom ? _dashPattern : null,
         Alignment = _alignment == PenAlignment.Inset ? GdiPlusPen.AlignInset : GdiPlusPen.AlignCenter,
         Compound = _compound.Length >= 2 ? _compound : null,
-        CustomStartCap = _startCap == LineCap.Custom ? _customStart?.Geometry() : null,
-        CustomEndCap = _endCap == LineCap.Custom ? _customEnd?.Geometry() : null,
+        CustomStartCap = _startCap == LineCap.Custom ? _customStart?.Geometry(pen.Width * device) : null,
+        CustomEndCap = _endCap == LineCap.Custom ? _customEnd?.Geometry(pen.Width * device) : null,
     };
 
     private partial void CopyTo(Pen copy)
