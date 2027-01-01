@@ -214,6 +214,26 @@ public class TextTests
     }
 
     [Fact]
+    public void MeasureCharacterRangesCoversOnlyTheRangeInAMixedDirectionLine()
+    {
+        using Graphics g = NewGraphics(out Bitmap b);
+        using (b)
+        {
+            using Font font = DejaVu12;
+            StringFormat ranges = new();
+            ranges.SetMeasurableCharacterRanges([new CharacterRange(0, 4), new CharacterRange(4, 1), new CharacterRange(5, 1)]);
+            Region[] regions = g.MeasureCharacterRanges("ab \u05D0\u05D1\u05D2", font, new RectangleF(10, 5, 400, 60), ranges);
+            RectangleF range = regions[0].GetBounds(g);
+            foreach (Region outside in regions[1..])
+            {
+                RectangleF letter = outside.GetBounds(g);
+                Assert.True(letter.Width > 2);
+                Assert.False(regions[0].IsVisible(letter.X + (letter.Width / 2), letter.Y + (letter.Height / 2), g), $"{range} covers {letter}");
+            }
+        }
+    }
+
+    [Fact]
     public void MeasureCharacterRangesGivesWholePixels()
     {
         using Graphics g = NewGraphics(out Bitmap b);

@@ -282,18 +282,32 @@ internal sealed class GdiTextLayout
         }
     }
 
-    /// <summary>The spans of a range of the original text, per line: (line, left, right) in layout coordinates.</summary>
+    /// <summary>
+    /// The spans of a range of the original text, per line: (line, left, right) in layout coordinates. A line that mixes
+    /// directions has one for each stretch of the range that lies together as drawn.
+    /// </summary>
     public IEnumerable<(Line Line, float X0, float X1)> Spans(int first, int length)
     {
         foreach (Line line in Lines)
         {
             float x0 = float.PositiveInfinity, x1 = float.NegativeInfinity;
-            foreach (Item item in line.Items)
+            IEnumerable<Item> drawn = _levels is null ? line.Items : line.Items.OrderBy(i => i.X);
+            foreach (Item item in drawn)
             {
-                if (item.Char >= 0 && Source(item.Char) >= first && Source(item.Char) < first + length)
+                if (item.Char < 0)
+                {
+                    continue;
+                }
+
+                if (Source(item.Char) >= first && Source(item.Char) < first + length)
                 {
                     x0 = MathF.Min(x0, line.X + item.X);
                     x1 = MathF.Max(x1, line.X + item.X + item.Advance);
+                }
+                else if (_levels is not null && item.Advance > 0 && x0 <= x1)
+                {
+                    yield return (line, x0, x1);
+                    (x0, x1) = (float.PositiveInfinity, float.NegativeInfinity);
                 }
             }
 
