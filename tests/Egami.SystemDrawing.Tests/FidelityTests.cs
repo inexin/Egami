@@ -892,13 +892,13 @@ public class FidelityTests
     public void ARepeatingPathGradientsTileIsReclaimedByTheGarbageCollector()
     {
         // The tile is in managed memory, which nothing has to release: each fill's allocation counts it.
-        using Bitmap bitmap = new(600, 600);
+        using Bitmap bitmap = new(1100, 1100);
         using Graphics g = Graphics.FromImage(bitmap);
-        using PathGradientBrush brush = new([new PointF(0, 0), new PointF(500, 0), new PointF(500, 500), new PointF(0, 500)], WrapMode.Tile);
-        g.FillRectangle(brush, 0, 0, 600, 600);
+        using PathGradientBrush brush = new([new PointF(0, 0), new PointF(1000, 0), new PointF(1000, 1000), new PointF(0, 1000)], WrapMode.Tile);
+        g.FillRectangle(brush, 0, 0, 1100, 1100);
         long before = GC.GetAllocatedBytesForCurrentThread();
-        g.FillRectangle(brush, 0, 0, 600, 600);
-        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 500 * 500 * 4, long.MaxValue);
+        g.FillRectangle(brush, 0, 0, 1100, 1100);
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 1000 * 1000 * 4, long.MaxValue);
     }
 
     [Fact]
