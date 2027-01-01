@@ -130,7 +130,7 @@ using (FileStream sun = File.Create(&quot;duck.ras&quot;))
 <p>The planes are stored bottom-up and the coded rows may lie anywhere, so a decode reads the file whole and then hands out rows,
 and the writer keeps the coded rows in memory until the last one. A file that ends early leaves the rows it lacks transparent
 black with the warning <code>Sgi.RowsMissing</code>, and a damaged coded row is cut short with <code>Sgi.RowDamaged</code>. SGI keeps alpha and 16-bit
-samples but no metadata. Images are at most 65,535 pixels on a side.</p>
+samples but no metadata beyond the image name, which <code>StripMetadata</code> leaves out. Images are at most 65,535 pixels on a side.</p>
 
 </article>
 

@@ -231,6 +231,10 @@ pixels write a 2D image; colour pixels write a cube of three planes, red, green 
 <p>A raster read from FITS keeps its header cards: everything but the cards the structure needs (such as <code>SIMPLE</code>, <code>BITPIX</code>,
 <code>NAXISn</code>, <code>BSCALE</code>, <code>BZERO</code>, <code>BLANK</code>, <code>EXTEND</code> and the extension and compression keywords), which the writer makes again. A raster loaded
 with a stretch no longer holds the physical values, so <code>DATAMIN</code>, <code>DATAMAX</code> and <code>BUNIT</code> are dropped from it.
+With <code>StripMetadata</code>, of the file's cards only those that say what the pixel values are get written: <code>DATAMIN</code>, <code>DATAMAX</code>,
+<code>BUNIT</code>, <code>BAYERPAT</code>, <code>XBAYROFF</code>, <code>YBAYROFF</code> and <code>ROWORDER</code>. The observer, object, instrument, history and comment cards are
+left out, as are the world coordinate cards (<code>CTYPEn</code>, <code>CRVALn</code>, <code>EQUINOX</code> and the rest) and any other that says where the
+observation was made or pointed. The cards the structure and the scaling need are written as always, and so are <code>FitsWriterOptions.Cards</code>.
 <code>FitsWriterOptions.Cards</code> adds more cards; a value of any number type is written, a <code>DateTime</code>, <code>DateTimeOffset</code> or <code>DateOnly</code> as ISO 8601 text in UTC (a <code>DateTime</code> of unspecified kind as it is), and a value of another type makes the save throw <code>ArgumentException</code>. Long strings are written as CONTINUE cards, keywords longer than eight characters
 as HIERARCH, and characters outside printable ASCII are dropped, as the standard asks.</p>
 <pre><code class="lang-csharp">// BITPIX follows the pixel type: -32 for floating point, 16 for 16-bit, 8 otherwise. The cards of a loaded header go

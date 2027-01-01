@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class FitsDetails | Egami ">
       
-      <meta name="description" content="Details only FITS has, kept in : the HDU&#39;s header and how its values became the picture. The writer writes the header&#39;s own keywords (all but the structural ones) back.">
+      <meta name="description" content="Details only FITS has, kept in : the HDU&#39;s header and how its values became the picture. The writer writes the header&#39;s own keywords (all but the structural ones) back; with , only those that say what the pixel values are.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Extended_Fits_FitsDetails" data-uid="Egami.Formats.Extended.Fits.FitsDetails" class="text-break">
-Class FitsDetails  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L246"><i class="bi bi-code-slash"></i></a>
+Class FitsDetails  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L247"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -98,7 +98,8 @@ Class FitsDetails  <a class="header-action link-secondary" title="View source" h
   </div>
 
   <div class="markdown summary"><p>Details only FITS has, kept in <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_FormatDetails">FormatDetails</a>: the HDU's header and how its values became the
-picture. The writer writes the header's own keywords (all but the structural ones) back.</p>
+picture. The writer writes the header's own keywords (all but the structural ones) back; with
+<a class="xref" href="Egami.Formats.WriterOptions.html#Egami_Formats_WriterOptions_StripMetadata">StripMetadata</a>, only those that say what the pixel values are.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -172,7 +173,7 @@ using Raster colour = Raster.Load("m51-rgb.fits", context, new FitsReaderOptions
 
   <h3 id="Egami_Formats_Extended_Fits_FitsDetails_Bitpix" data-uid="Egami.Formats.Extended.Fits.FitsDetails.Bitpix">
   Bitpix
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L258"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L259"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the stored BITPIX: 8, 16, 32, 64, -32 or -64.</p>
@@ -204,7 +205,7 @@ using Raster colour = Raster.Load("m51-rgb.fits", context, new FitsReaderOptions
 
   <h3 id="Egami_Formats_Extended_Fits_FitsDetails_Compression" data-uid="Egami.Formats.Extended.Fits.FitsDetails.Compression">
   Compression
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L261"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L262"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the tile compression (<code>ZCMPTYPE</code>, such as <code>RICE_1</code>), or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for none.</p>
@@ -236,7 +237,7 @@ using Raster colour = Raster.Load("m51-rgb.fits", context, new FitsReaderOptions
 
   <h3 id="Egami_Formats_Extended_Fits_FitsDetails_Hdu" data-uid="Egami.Formats.Extended.Fits.FitsDetails.Hdu">
   Hdu
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L252"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L253"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the HDU the image came from, from 0 for the primary HDU.</p>
@@ -268,7 +269,7 @@ using Raster colour = Raster.Load("m51-rgb.fits", context, new FitsReaderOptions
 
   <h3 id="Egami_Formats_Extended_Fits_FitsDetails_Header" data-uid="Egami.Formats.Extended.Fits.FitsDetails.Header">
   Header
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L249"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L250"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the header of the HDU the image came from (for a tile-compressed image, the image's own keywords).</p>
@@ -300,7 +301,7 @@ using Raster colour = Raster.Load("m51-rgb.fits", context, new FitsReaderOptions
 
   <h3 id="Egami_Formats_Extended_Fits_FitsDetails_Plane" data-uid="Egami.Formats.Extended.Fits.FitsDetails.Plane">
   Plane
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L255"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L256"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the plane of a cube the image is, from 0.</p>
@@ -332,7 +333,7 @@ using Raster colour = Raster.Load("m51-rgb.fits", context, new FitsReaderOptions
 
   <h3 id="Egami_Formats_Extended_Fits_FitsDetails_Stretch" data-uid="Egami.Formats.Extended.Fits.FitsDetails.Stretch">
   Stretch
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L264"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L265"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the stretch Load applied.</p>
@@ -364,7 +365,7 @@ using Raster colour = Raster.Load("m51-rgb.fits", context, new FitsReaderOptions
 
   <h3 id="Egami_Formats_Extended_Fits_FitsDetails_StretchHigh" data-uid="Egami.Formats.Extended.Fits.FitsDetails.StretchHigh">
   StretchHigh
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L270"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L271"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the physical value the stretch put at 1 (NaN when there was no stretch).</p>
@@ -396,7 +397,7 @@ using Raster colour = Raster.Load("m51-rgb.fits", context, new FitsReaderOptions
 
   <h3 id="Egami_Formats_Extended_Fits_FitsDetails_StretchLow" data-uid="Egami.Formats.Extended.Fits.FitsDetails.StretchLow">
   StretchLow
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L267"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L268"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the physical value the stretch put at 0 (NaN when there was no stretch).</p>
@@ -432,7 +433,7 @@ using Raster colour = Raster.Load("m51-rgb.fits", context, new FitsReaderOptions
 
   <h3 id="Egami_Formats_Extended_Fits_FitsDetails_Copy" data-uid="Egami.Formats.Extended.Fits.FitsDetails.Copy">
   Copy()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L273"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L274"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a deep copy.</p>
@@ -465,7 +466,7 @@ using Raster colour = Raster.Load("m51-rgb.fits", context, new FitsReaderOptions
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L246" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Fits/FitsFormat.cs/#L247" class="edit-link">Edit this page</a>
         </div>
 
 

@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class CineonDetails | Egami ">
       
-      <meta name="description" content="Details only Cineon has, kept in . The writer writes the text and film fields back.">
+      <meta name="description" content="Details only Cineon has, kept in . The writer writes the text and film fields back, unless  is set.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Extended_Dpx_CineonDetails" data-uid="Egami.Formats.Extended.Dpx.CineonDetails" class="text-break">
-Class CineonDetails  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L206"><i class="bi bi-code-slash"></i></a>
+Class CineonDetails  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L217"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -97,7 +97,7 @@ Class CineonDetails  <a class="header-action link-secondary" title="View source"
   <dl><dt>Assembly</dt><dd>Egami.Formats.Extended.dll</dd></dl>
   </div>
 
-  <div class="markdown summary"><p>Details only Cineon has, kept in <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_FormatDetails">FormatDetails</a>. The writer writes the text and film fields back.</p>
+  <div class="markdown summary"><p>Details only Cineon has, kept in <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_FormatDetails">FormatDetails</a>. The writer writes the text and film fields back, unless <a class="xref" href="Egami.Formats.WriterOptions.html#Egami_Formats_WriterOptions_StripMetadata">StripMetadata</a> is set.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -164,7 +164,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_BitsPerSample" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.BitsPerSample">
   BitsPerSample
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L212"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L223"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the stored bits a sample: 8, 10, 12 or 16.</p>
@@ -196,7 +196,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_Channels" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.Channels">
   Channels
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L209"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L220"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the number of channels the file stores: 1 or 3.</p>
@@ -228,7 +228,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_CreationDate" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.CreationDate">
   CreationDate
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L224"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L235"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the creation date, &quot;yyyy:mm:dd&quot;.</p>
@@ -260,7 +260,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_CreationTime" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.CreationTime">
   CreationTime
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L227"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L238"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the creation time, &quot;hh:mm:ssxxx&quot;.</p>
@@ -292,7 +292,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_DeviceModel" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.DeviceModel">
   DeviceModel
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L236"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L247"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the input device's model number.</p>
@@ -324,7 +324,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_DeviceSerial" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.DeviceSerial">
   DeviceSerial
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L239"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L250"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the input device's serial number.</p>
@@ -356,7 +356,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_FileName" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.FileName">
   FileName
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L221"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L232"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the file name the header records.</p>
@@ -388,7 +388,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_FilmCount" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.FilmCount">
   FilmCount
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L248"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L259"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the film edge code count, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when undefined.</p>
@@ -420,7 +420,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_FilmFormat" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.FilmFormat">
   FilmFormat
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L242"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L253"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the film format, such as &quot;Academy&quot;.</p>
@@ -452,7 +452,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_FilmPrefix" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.FilmPrefix">
   FilmPrefix
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L245"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L256"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the film edge code prefix, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when undefined.</p>
@@ -484,7 +484,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_FrameId" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.FrameId">
   FrameId
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L257"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L268"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the frame id.</p>
@@ -516,7 +516,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_FramePosition" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.FramePosition">
   FramePosition
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L251"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L262"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the frame's position in the sequence, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when undefined.</p>
@@ -548,7 +548,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_FrameRate" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.FrameRate">
   FrameRate
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L254"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L265"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the frame rate, in frames a second, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when undefined.</p>
@@ -580,7 +580,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_InputDevice" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.InputDevice">
   InputDevice
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L233"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L244"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the input device.</p>
@@ -612,7 +612,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_Label" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.Label">
   Label
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L230"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L241"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the label text.</p>
@@ -644,7 +644,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_Orientation" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.Orientation">
   Orientation
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L218"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L229"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the image orientation code: 0 left to right and top to bottom.</p>
@@ -676,7 +676,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_Packing" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.Packing">
   Packing
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L215"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L226"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the packing code: 5, three 10-bit samples to a 32-bit word from the top, is the usual one.</p>
@@ -708,7 +708,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_SlateInfo" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.SlateInfo">
   SlateInfo
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L260"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L271"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the slate information.</p>
@@ -744,7 +744,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 
   <h3 id="Egami_Formats_Extended_Dpx_CineonDetails_Copy" data-uid="Egami.Formats.Extended.Dpx.CineonDetails.Copy">
   Copy()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L263"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L274"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a deep copy.</p>
@@ -777,7 +777,7 @@ if (scan.Metadata.FormatDetails is CineonDetails cineon)
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L206" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dpx/DpxFormat.cs/#L217" class="edit-link">Edit this page</a>
         </div>
 
 

@@ -9761,7 +9761,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.Dpx.CineonDetails",
-      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Dpx.CineonDetails.yml\" sourcestartlinenumber=\"1\">Details only Cineon has, kept in <xref href=\"Egami.Metadata.RasterMetadata.FormatDetails\" data-throw-if-not-resolved=\"false\"></xref>. The writer writes the text and film fields back.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Dpx.CineonDetails.yml\" sourcestartlinenumber=\"1\">Details only Cineon has, kept in <xref href=\"Egami.Metadata.RasterMetadata.FormatDetails\" data-throw-if-not-resolved=\"false\"></xref>. The writer writes the text and film fields back, unless <xref href=\"Egami.Formats.WriterOptions.StripMetadata\" data-throw-if-not-resolved=\"false\"></xref> is set.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -9789,7 +9789,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.Dpx.DpxDetails",
-      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Dpx.DpxDetails.yml\" sourcestartlinenumber=\"1\">Details only DPX has, kept in <xref href=\"Egami.Metadata.RasterMetadata.FormatDetails\" data-throw-if-not-resolved=\"false\"></xref>. The writer writes the text, film and television fields back.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Dpx.DpxDetails.yml\" sourcestartlinenumber=\"1\">Details only DPX has, kept in <xref href=\"Egami.Metadata.RasterMetadata.FormatDetails\" data-throw-if-not-resolved=\"false\"></xref>. The writer writes the text, film and television fields back, unless <xref href=\"Egami.Formats.WriterOptions.StripMetadata\" data-throw-if-not-resolved=\"false\"></xref> is set.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -9929,7 +9929,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.Fits.FitsDetails",
-      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Fits.FitsDetails.yml\" sourcestartlinenumber=\"1\">Details only FITS has, kept in <xref href=\"Egami.Metadata.RasterMetadata.FormatDetails\" data-throw-if-not-resolved=\"false\"></xref>: the HDU's header and how its values became the\npicture. The writer writes the header's own keywords (all but the structural ones) back.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Fits.FitsDetails.yml\" sourcestartlinenumber=\"1\">Details only FITS has, kept in <xref href=\"Egami.Metadata.RasterMetadata.FormatDetails\" data-throw-if-not-resolved=\"false\"></xref>: the HDU's header and how its values became the\npicture. The writer writes the header's own keywords (all but the structural ones) back; with\n<xref href=\"Egami.Formats.WriterOptions.StripMetadata\" data-throw-if-not-resolved=\"false\"></xref>, only those that say what the pixel values are.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -25671,11 +25671,11 @@
       "type": "Toc",
       "source_relative_path": "api/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "api/toc.html"
-        },
         ".json": {
           "relative_path": "api/toc.json"
+        },
+        ".html": {
+          "relative_path": "api/toc.html"
         }
       },
       "version": ""
@@ -26934,11 +26934,11 @@
       "type": "Toc",
       "source_relative_path": "articles/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "articles/toc.html"
-        },
         ".json": {
           "relative_path": "articles/toc.json"
+        },
+        ".html": {
+          "relative_path": "articles/toc.html"
         }
       },
       "version": ""
@@ -27037,11 +27037,11 @@
       "type": "Toc",
       "source_relative_path": "toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "toc.html"
-        },
         ".json": {
           "relative_path": "toc.json"
+        },
+        ".html": {
+          "relative_path": "toc.html"
         }
       },
       "version": ""
