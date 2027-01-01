@@ -16,9 +16,12 @@ internal sealed partial class Reader
 
     private const long MaxMergedLength = 16 << 20;
 
-    private readonly Dictionary<string, Keyframe[]> _slotKeys = new(StringComparer.Ordinal);
-    private readonly Dictionary<(string Id, bool Gradient), float[]?> _slotNumbers = [];
-    private readonly Dictionary<(string Id, bool? Closed, bool Absolute), AnimatablePath> _slotPaths = [];
+    // A slot is read once, however many properties name it: what it holds is kept, also when that is nothing, so that no
+    // property looks through the slot again.
+    private readonly Dictionary<(string Id, SlotRoute Route), PropertyValue> _slotValues = [];
+    private readonly Dictionary<string, GradientSource?> _slotGradients = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Id, SlotRoute Route), GradientColors> _slotColors = [];
+    private readonly Dictionary<(string Id, bool? Closed, bool Absolute), (AnimatablePath Path, string? Script)> _slotPaths = [];
     private readonly Dictionary<string, TextDocument[]> _slotText = new(StringComparer.Ordinal);
     private readonly HashSet<IReadOnlyList<Keyframe>> _scaled = [];
     private int _merges;
@@ -29,6 +32,24 @@ internal sealed partial class Reader
     private readonly Dictionary<string, ReadOnlyMemory<byte>> _pictures = new(StringComparer.Ordinal);
     // The app's slots whose value is of another kind than the file's.
     private readonly HashSet<string> _refused = new(StringComparer.Ordinal);
+
+    // Which part of a slot is read: the value a property takes whole, or the colours of a gradient named on the gradient
+    // itself or on its colours.
+    private enum SlotRoute
+    {
+        Property,
+        Gradient,
+        GradientColors,
+    }
+
+    // What a property holds: keyframes, fixed numbers or neither, and the script that may loop its keyframes.
+    private readonly record struct PropertyValue(Keyframe[]? Keys, float[]? Numbers, string? Script);
+
+    // A gradient's own entries: how many stops, its colours, and the slot its colours name.
+    private readonly record struct GradientSource(float Stops, JsonElement Colors, string? Named);
+
+    // A gradient's colours with their wrapper taken off: the stops the wrapper names, and the slot they came from.
+    private readonly record struct GradientColors(float? Stops, JsonElement Colors, (string Id, SlotRoute Route)? Slot);
 
     // What a slot's value holds. One of another kind would take away what the layer draws.
     private enum SlotKind

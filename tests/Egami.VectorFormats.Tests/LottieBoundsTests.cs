@@ -478,6 +478,55 @@ public class LottieBoundsTests
         Assert.Equal("MaxDrawingWork", thrown.LimitName);
     }
 
+    [Fact]
+    public void MeasuringInsideAFilteredPrecompositionCountsAsWork()
+    {
+        // Eight precompositions, one in another, each with 32 effects in 16 runs: the shapes at the bottom are looked at for
+        // every run at every level.
+        string half = Effect("ADBE Geometry2", "[0,0]", "[0,0]", "0", "100", "100", "0", "0", "0", "99");
+        string effects = List(16, _ => Blur(1) + "," + half);
+        string copies = """{"ty":"rp","c":{"a":0,"k":1000},"tr":{}}""";
+        string shapes = List(4, _ => "{\"ty\":\"gr\",\"it\":[" + Box + "," + copies + ",{\"ty\":\"tr\"}]}");
+        (string, string)[] compositions =
+        [
+            .. Enumerable.Range(0, 7).Select(i => ($"c{i}", Nested($"c{i + 1}", 100, 100, effects: effects))),
+            ("c7", Shapes(shapes)),
+        ];
+        LottieAnimation animation = Load(Anim(Nested("c0", 100, 100, effects: effects), Compositions(compositions)));
+
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero, Guarded()));
+        Assert.Equal("MaxDrawingWork", thrown.LimitName);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LayersOpenAtOnceStayWithinTheContextsMemory(bool deep)
+    {
+        // Twelve see-through precompositions of 512 pixels square, one in another, each drawn over a solid: 3 million pixels
+        // open at once, 12 MB of bytes and 48 MB of floats.
+        string empty = ",\"assets\":[" + List(12, i => $$$$"""{"id":"c{{{{i}}}}","layers":[{{{{Nested($"c{i + 1}", 512, 512, opacity: 99)}}}},{{{{Solid("", width: 512, height: 512)}}}}]}""")
+            + ",{\"id\":\"c12\",\"layers\":[" + Solid("", width: 512, height: 512) + "]}]";
+        LottieAnimation animation = Load(Anim(Nested("c0", 512, 512), empty, 512, 512));
+        static EgamiContext Within(long bytes) => new() { Limits = SafetyLimits.Default with { MaxTotalBytes = bytes } };
+
+        // A limit of 32 MB holds the layers of bytes and not those of floats.
+        LottieRenderOptions options = new() { Context = Within(deep ? 32 << 20 : 8 << 20) };
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() =>
+        {
+            if (deep)
+            {
+                animation.Rasterize<RgbaF32>(TimeSpan.Zero, options).Dispose();
+            }
+            else
+            {
+                animation.Rasterize<Rgba8>(TimeSpan.Zero, options).Dispose();
+            }
+        });
+
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), thrown.LimitName);
+    }
+
     // A precomposition of 200 pixels over a picture of 100, 50 past it on every side, blurred.
     private static Raster<Rgba8> Blurred(string layers) =>
         Draw(Anim(Nested("p", 200, 200, -50, -50, Blur(30)), Compositions(("p", layers), ("q", Solid("", width: 200, height: 200)))));

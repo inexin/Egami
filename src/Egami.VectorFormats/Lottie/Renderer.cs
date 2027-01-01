@@ -57,11 +57,20 @@ internal sealed partial class Renderer(Document document)
 
     // The limits of the frame, set from the picture drawn: a mask's canvas may be far smaller.
     private long _mostHeld, _mostLayerPixels;
+
+    // The memory the layers open at once may take, and what a pixel of one takes.
+    private long _mostBytes;
+    private int _pixelBytes;
     private int _mattes;
     private int _repeaters;
 
-    public void Draw(Canvas canvas, double frame)
+    /// <summary>
+    /// Draws the frame onto a canvas whose pixels take <paramref name="pixelBytes"/> each; the layers open at once may take
+    /// <paramref name="mostBytes"/> together.
+    /// </summary>
+    public void Draw(Canvas canvas, double frame, long mostBytes, int pixelBytes)
     {
+        (_mostBytes, _pixelBytes) = (mostBytes, pixelBytes);
         _mostHeld = Math.Max(MaxHeldPixels, (long)(32.0 * canvas.Width * canvas.Height));
         _mostLayerPixels = Math.Max(MaxLayerPixels, (long)(1024.0 * canvas.Width * canvas.Height));
         DrawComposition(canvas, document.Root, frame);
@@ -119,6 +128,11 @@ internal sealed partial class Renderer(Document document)
         if (held > _mostHeld)
         {
             throw new LimitExceededException("MaxOpenLayerPixels", _mostHeld, held);
+        }
+
+        if (held > _mostBytes / _pixelBytes)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), _mostBytes, held > long.MaxValue / _pixelBytes ? long.MaxValue : held * _pixelBytes);
         }
     }
 

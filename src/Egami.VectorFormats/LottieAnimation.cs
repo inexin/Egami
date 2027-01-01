@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 
 using Egami.AnimationFrameDrawing;
@@ -152,7 +153,8 @@ public sealed class LottieAnimation
             canvas.Translate(destination.X, destination.Y);
             canvas.Scale(destination.Width / _document.Width, destination.Height / _document.Height);
             canvas.ClipRect(new RectF(0, 0, _document.Width, _document.Height));
-            new Renderer(_document).Draw(canvas, FrameAt(time));
+            // What the canvas draws on is not known: four bytes a pixel, as the usual one takes.
+            new Renderer(_document).Draw(canvas, FrameAt(time), _context.Limits.MaxTotalBytes, 4);
         }
         finally
         {
@@ -525,7 +527,7 @@ public sealed class LottieAnimation
             }
 
             canvas.Scale(width / _document.Width, height / _document.Height);
-            new Renderer(_document).Draw(canvas, FrameAt(time));
+            new Renderer(_document).Draw(canvas, FrameAt(time), context.Limits.MaxTotalBytes, Unsafe.SizeOf<TPixel>());
             return raster;
         }
         catch
