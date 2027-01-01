@@ -139,9 +139,6 @@ internal abstract class RasterTarget(Rect area) : IDisposable
     /// <summary>Returns the sink that blends a paint into these pixels, or <see langword="null"/> when the paint draws nothing.</summary>
     internal abstract ISpanSink? CreateSink(Paint paint, Matrix3x2 matrix, ColorSpace colorSpace, ClipMask? mask, byte scale);
 
-    /// <summary>Gets the size of one pixel of this canvas's layers.</summary>
-    internal virtual int LayerBytesPerPixel => 16;
-
     /// <summary>Returns an empty layer over <paramref name="area"/> in this canvas's layer pixel type.</summary>
     internal abstract RasterTarget CreateLayer(Rect area, EgamiContext context);
 
@@ -239,8 +236,6 @@ internal sealed class RasterTarget<TPixel> : RasterTarget
     internal override bool Disjoint<TOther>(PixelPlane<TOther> plane) => PlaneMemory.Disjoint(_plane, plane);
 
     private static bool EightBit => TPixel.Layout.ChannelType == PixelChannelType.Unorm8;
-
-    internal override int LayerBytesPerPixel => EightBit ? 4 : 16;
 
     /// <summary>Returns the run of <paramref name="length"/> pixels from device (<paramref name="x"/>, <paramref name="y"/>).</summary>
     internal Span<TPixel> Row(int y, int x, int length) => _plane.Row(y - Area.Y).Slice(x - Area.X, length);

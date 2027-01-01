@@ -153,8 +153,6 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     /// <inheritdoc/>
     protected override void OnRestore() => PopClip();
 
-    private protected override bool MakesLayerImages => true;
-
     /// <inheritdoc/>
     /// <remarks>
     /// Allocates the layer over the options' bounds inside the clip, grown by the filter's reach (the whole bounds, or the raster,
@@ -206,17 +204,10 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         Rect area = merge;
         if (options.Filter is not null)
         {
-            OperationReach? reach = RasterOps.LayerReach(options.Filter, out bool shadows);
-            area = reach is OperationReach around ? Grow(merge, around) : (bounds ?? parent.Area);
+            area = RasterOps.Reach(options.Filter) is OperationReach reach ? Grow(merge, reach) : (bounds ?? parent.Area);
             if (bounds is Rect limited)
             {
                 area = area.Intersect(limited);
-            }
-
-            // A shadow reaches as far as its offset: one from too far off to hold is cut off where the layer would else end.
-            if (shadows && !ShadowLayerFits(area, reach.GetValueOrDefault(), parent))
-            {
-                area = (bounds ?? parent.Area).Intersect(parent.Area);
             }
 
             area = Union(area, merge);
@@ -270,10 +261,6 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         _layers.Push(new Layer(parent, layer, options, merge));
         _target = layer;
         _clip = new ClipState(area, null);
-        if (area != merge)
-        {
-            WidenClipBounds(new RectF(area.X, area.Y, area.Width, area.Height));
-        }
     }
 
     /// <inheritdoc/>
@@ -524,23 +511,6 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     {
         int left = Math.Min(a.X, b.X), top = Math.Min(a.Y, b.Y);
         return new Rect(left, top, Math.Max(a.Right, b.Right) - left, Math.Max(a.Bottom, b.Bottom) - top);
-    }
-
-    // The most a drop shadow grows a layer to: this many times the canvas's pixels, or for a small canvas this many pixels.
-    private const long ShadowGrowth = 16, ShadowRoom = 1 << 22;
-
-    // Whether a layer grown to hold what casts a shadow is within that, and its filter can run within the memory limit.
-    private bool ShadowLayerFits(Rect area, OperationReach reach, RasterTarget parent)
-    {
-        long pixels = (long)area.Width * area.Height;
-        if (pixels > Math.Min(Math.Max(ShadowGrowth * Width * Height, ShadowRoom), _context.Limits.MaxPixels))
-        {
-            return false;
-        }
-
-        // The layer and the filter's result, and the alpha plane the shadow is read through, twice for an exact blur.
-        double alpha = (area.Width + (2d * (reach.X + 1))) * (area.Height + (2d * (reach.Y + 1)));
-        return (2d * pixels * parent.LayerBytesPerPixel) + (2 * sizeof(float) * alpha) <= _context.Limits.MaxTotalBytes;
     }
 
     private static Rect Grow(Rect r, OperationReach reach)

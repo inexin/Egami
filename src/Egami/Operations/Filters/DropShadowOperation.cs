@@ -45,20 +45,6 @@ internal sealed class DropShadowOperation : IRasterOperation, INeedsNewPlane, IU
 
     public (int X, int Y)? Reach => null;
 
-    /// <summary>
-    /// Gets how far a shadow that keeps the size reads past a pixel, for <see cref="RasterOps.Reach"/>: its offset rounded up and
-    /// its blur's reach, each way. <see cref="Reach"/> stays unbounded, as a scope runs the shadow on the whole image.
-    /// </summary>
-    internal OperationReach ReadReach
-    {
-        get
-        {
-            return new OperationReach((int)MathF.Ceiling(MathF.Abs(_dx)) + BlurReach(_sigmaX), (int)MathF.Ceiling(MathF.Abs(_dy)) + BlurReach(_sigmaY));
-
-            int BlurReach(float sigma) => _fast ? BoxCascade.For(sigma).Reach : sigma > 0 ? ConvolutionOperation.GaussianWeights(sigma).Length / 2 : 0;
-        }
-    }
-
     /// <summary>Returns how far the canvas grows on each side: 3σ plus the offset where the shadow reaches past the image.</summary>
     internal (int Left, int Top, int Right, int Bottom) Margins()
     {

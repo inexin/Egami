@@ -13,7 +13,7 @@ public sealed partial class RasterOps
     /// arithmetic, color filters, blending a color, keying) reach nothing; blurs, convolutions, morphology, glows and drop shadows
     /// reach as far as their kernels and offsets (a large <see cref="Blur(float, ColorSpace)"/> run on a part comes out within two
     /// levels of the same part of the whole: its scaled-down blocks fall elsewhere; a small one on an opaque part of a partly transparent image within a level). A step whose reach is unbounded or unknown (a resize, a geometric transform, a
-    /// histogram step, an error-diffusion dither, a wrapping offset, a drop shadow that grows the canvas, a custom <see cref="IRasterOperation"/>) makes the whole chain's reach unknown.
+    /// histogram step, an error-diffusion dither, a wrapping offset, a custom <see cref="IRasterOperation"/>) makes the whole chain's reach unknown.
     /// </summary>
     /// <param name="build">Records the chain, as for <see cref="Raster.Apply"/>; it is recorded, not run.</param>
     /// <returns>The reach, or <see langword="null"/> when some step's reach is unknown.</returns>
@@ -26,28 +26,17 @@ public sealed partial class RasterOps
         ArgumentNullException.ThrowIfNull(build);
         RasterOps ops = new();
         build(ops);
-        bool shadows = false;
-        return ReachOf(ops.Steps, ref shadows);
+        return ReachOf(ops.Steps);
     }
 
-    /// <summary>As <see cref="Reach"/>, and says whether the chain casts a drop shadow, which may reach thousands of pixels.</summary>
-    internal static OperationReach? LayerReach(Action<RasterOps> build, out bool shadows)
-    {
-        RasterOps ops = new();
-        build(ops);
-        shadows = false;
-        return ReachOf(ops.Steps, ref shadows);
-    }
-
-    private static OperationReach? ReachOf(IReadOnlyList<IRasterOperation> steps, ref bool shadows)
+    private static OperationReach? ReachOf(IReadOnlyList<IRasterOperation> steps)
     {
         int x = 0, y = 0;
         foreach (IRasterOperation step in steps)
         {
             OperationReach? reach = step switch
             {
-                LayerEffectOperation effect => ReachOf(effect.Layer, ref shadows),
-                DropShadowOperation { Expands: false } shadow => shadow.ReadReach,
+                LayerEffectOperation effect => ReachOf(effect.Layer),
                 FastBlurOperation fast => new OperationReach(fast.ReadReach.X, fast.ReadReach.Y),
                 ConvolutionOperation convolution => convolution.ReadReach is (int X, int Y) c ? new OperationReach(c.X, c.Y) : null,
                 OffsetOperation { Edges: EdgeMode.Wrap } => null,
@@ -66,7 +55,6 @@ public sealed partial class RasterOps
                 return null;
             }
 
-            shadows |= step is DropShadowOperation;
             x += known.X;
             y += known.Y;
         }

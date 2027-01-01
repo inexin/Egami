@@ -186,6 +186,20 @@ public class SvgCanvasRuleTests
         Assert.All(found, i => Assert.Equal(style, i.Attributes["style"]));
     }
 
+    [Fact]
+    public void ABevelInAFilteredLayerIsWritten()
+    {
+        (_, SvgDocument doc) = Write(c =>
+        {
+            int count = c.SaveLayer(new LayerOptions { Filter = f => f.Blur(1) });
+            c.FillBevel(Path.Rect(new RectF(20, 20, 40, 30)), new SolidPaint(s_black), new Bevel());
+            c.RestoreToCount(count);
+        });
+
+        using Raster<Rgba8> read = doc.Rasterize<Rgba8>();
+        Assert.InRange(read.GetPixel(40, 35).A, (byte)250, byte.MaxValue);
+    }
+
     [Theory]
     [InlineData(SvgImageFormat.Png)]
     [InlineData(SvgImageFormat.Jpeg)]
