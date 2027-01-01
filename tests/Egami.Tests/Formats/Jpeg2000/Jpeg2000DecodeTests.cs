@@ -146,6 +146,36 @@ public class Jpeg2000DecodeTests
         Assert.Equal((8, 8), (lenient.Width, lenient.Height));
     }
 
+    [Theory]
+    [InlineData(9, 0)]
+    [InlineData(0, 9)]
+    [InlineData(9, 9)]
+    public void ASubsampledSyccRegionStartingAtATileBoundaryMatchesTheWholeImage(int x, int y)
+    {
+        byte[] file = Sycc420(32, 32, Codestream(32, 32, [(1, 1), (2, 2), (2, 2)], tileWidth: 9, tileHeight: 9));
+        using Raster<Rgb8> whole = Raster.Load<Rgb8>(file);
+
+        using Raster<Rgb8> region = Raster.Load<Rgb8>(file, options: new ReaderOptions { Region = new Rect(x, y, 12, 12) });
+
+        for (int row = 0; row < region.Height; row++)
+        {
+            Assert.True(region.Row(row).SequenceEqual(whole.Row(y + row).Slice(x, region.Width)), $"Row {row} differs.");
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Timing")]
+    public void ManySubsampledComponentsOverManyTileRowsAreProbedQuickly()
+    {
+        byte[] file = Codestream(1, 65_535, [.. Enumerable.Repeat((1, 2), 4096)], tileWidth: 1, tileHeight: 2, tileParts: [TilePart(0)]);
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+
+        RasterInfo info = Raster.Probe(file);
+
+        Assert.Equal((1, 65_535), (info.Width, info.Height));
+        Assert.True(watch.Elapsed.TotalSeconds < 2, $"{watch.Elapsed}");
+    }
+
     [Fact]
     public void AStrictReadFailsOnATileWithNoData()
     {

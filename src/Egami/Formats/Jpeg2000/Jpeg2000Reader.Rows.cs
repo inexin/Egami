@@ -98,14 +98,22 @@ internal sealed partial class Jpeg2000Reader : IRowSourceReader
     /// </summary>
     private static bool Banded(J2kCodestream stream, int reduce)
     {
+        // Components with the same step answer alike, so each step is looked at once, however many components have it.
+        Span<bool> looked = stackalloc bool[256];
         foreach (J2kComponent component in stream.Components)
         {
-            if (component.Dy != 1 && (stream.TileHeight % component.Dy != 0 || stream.TileOffsetY % component.Dy != 0 || stream.OffsetY % component.Dy != 0))
+            if (component.Dy == 1 || looked[component.Dy])
+            {
+                continue;
+            }
+
+            looked[component.Dy] = true;
+            if (stream.TileHeight % component.Dy != 0 || stream.TileOffsetY % component.Dy != 0 || stream.OffsetY % component.Dy != 0)
             {
                 return false;
             }
 
-            for (int ty = 0; component.Dy != 1 && ty < stream.TilesY; ty++)
+            for (int ty = 0; ty < stream.TilesY; ty++)
             {
                 (_, int y0, _, int y1) = stream.TileRect(ty * stream.TilesX);
                 bool output = J2kTier2.CeilShift(y1, reduce) > J2kTier2.CeilShift(y0, reduce);
@@ -185,9 +193,9 @@ internal sealed partial class Jpeg2000Reader : IRowSourceReader
             _yuv = _pixels.Model == J2kModel.Sycc && PlaneFormat(stream, _pixels) is (ChromaFormat format, _) && format != ChromaFormat.Yuv444;
             if (_yuv && _window is J2kWindow crop)
             {
-                // Upsampling reads the chroma sample after the region's last one, so the tile that holds it is decoded too. Four
-                // pixels reach it at every subsampling read as planes.
-                _window = crop with { X1 = crop.X1 + 4, Y1 = crop.Y1 + 4 };
+                // Upsampling reads the chroma samples before the region's first pixel and after its last one, so the tiles that
+                // hold them are decoded too. Four pixels reach them at every subsampling read as planes.
+                _window = new J2kWindow(crop.X0 - 4, crop.Y0 - 4, crop.X1 + 4, crop.Y1 + 4);
             }
 
             (_bandStarts, _bandRows) = Bands(stream, _reduce, !_yuv && Banded(stream, _reduce));
