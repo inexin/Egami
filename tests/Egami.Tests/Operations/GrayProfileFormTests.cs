@@ -1,4 +1,5 @@
 using Egami.Colors;
+using Egami.Formats.Png;
 using Egami.Operations;
 using Egami.Pixels;
 
@@ -30,6 +31,12 @@ public class GrayProfileFormTests
         using Raster<Rgb8> rgb = gray.As<Rgb8>();
         Assert.Equal(ColorModel.Rgb, ModelOfProfile(rgb));
         Assert.Equal(ColorModel.Gray, ModelOfProfile(gray));
+
+        // Written as gray again, it takes the gray profile.
+        using var reduced = new MemoryStream();
+        rgb.Save(reduced, "png", new PngWriterOptions { ColorType = PngColorType.Gray });
+        using Raster loadedGray = Raster.Load(reduced.ToArray());
+        Assert.Equal(ColorModel.Gray, ModelOfProfile(loadedGray));
 
         // And back.
         using Raster<Gray8> again = rgb.As<Gray8>();
