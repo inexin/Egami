@@ -797,24 +797,23 @@ public abstract partial class Raster
         string target = beside ? TemporaryBeside(path) : path;
 
         // Outside the try: a file that cannot be opened has not been written to, so it must not be deleted.
-        FileStream stream = beside ? ReplacementFile.Create(target, path) : new(target, FileMode.Create, FileAccess.Write, FileShare.None);
+        FileStream stream = new(target, beside ? FileMode.CreateNew : FileMode.Create, FileAccess.Write, FileShare.None);
         try
         {
             using (stream)
             {
                 write(stream);
             }
+
+            if (beside)
+            {
+                ReplaceWithTemporary(target, path);
+            }
         }
         catch
         {
             File.Delete(target);
             throw;
-        }
-
-        // Outside the try: a failed replace tidies up after itself.
-        if (beside)
-        {
-            ReplaceWithTemporary(target, path);
         }
     }
 
@@ -823,25 +822,23 @@ public abstract partial class Raster
     {
         bool beside = options?.ContentCredentials is not null;
         string target = beside ? TemporaryBeside(path) : path;
-        FileStream stream = beside
-            ? ReplacementFile.Create(target, path, options: FileOptions.Asynchronous)
-            : new(target, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous);
+        FileStream stream = new(target, beside ? FileMode.CreateNew : FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous);
         try
         {
             await using (stream.ConfigureAwait(false))
             {
                 await write(stream).ConfigureAwait(false);
             }
+
+            if (beside)
+            {
+                ReplaceWithTemporary(target, path);
+            }
         }
         catch
         {
             File.Delete(target);
             throw;
-        }
-
-        if (beside)
-        {
-            ReplaceWithTemporary(target, path);
         }
     }
 
@@ -853,39 +850,16 @@ public abstract partial class Raster
     }
 
     /// <summary>Puts the finished <paramref name="temporary"/> file in the place of <paramref name="path"/>, which may not exist yet.</summary>
-    /// <remarks><paramref name="replace"/> stands in for <see cref="File.Replace(string, string, string?)"/> where given.</remarks>
-    internal static void ReplaceWithTemporary(string temporary, string path, Action<string, string>? replace = null)
+    internal static void ReplaceWithTemporary(string temporary, string path)
     {
         string full = Path.GetFullPath(path);
-        bool existed = File.Exists(full);
-        try
+        if (File.Exists(full))
         {
-            if (existed)
-            {
-                ReplacementFile.KeepMode(temporary, full);
-                if (replace is null)
-                {
-                    File.Replace(temporary, full, null);
-                }
-                else
-                {
-                    replace(temporary, full);
-                }
-            }
-            else
-            {
-                File.Move(temporary, full);
-            }
+            File.Replace(temporary, full, null);
         }
-        catch
+        else
         {
-            // A replace that fails part way may have taken the target away: the new file is then kept.
-            if (!existed || File.Exists(full))
-            {
-                File.Delete(temporary);
-            }
-
-            throw;
+            File.Move(temporary, full);
         }
     }
 }

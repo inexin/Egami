@@ -82,12 +82,11 @@ public static class JpegTransform
         {
             JpegTransformResult result;
             using (FileStream input = new(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan))
-            using (FileStream output = ReplacementFile.Create(temporary, full, 64 * 1024))
+            using (FileStream output = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024))
             {
                 result = Apply(input, output, options, context);
             }
 
-            ReplacementFile.KeepMode(temporary, full);
             File.Move(temporary, full, overwrite: true);
             return result;
         }

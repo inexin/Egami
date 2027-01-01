@@ -244,22 +244,7 @@ internal static class MetadataEditor
         Stream original = held ?? source;
         long start = original.Position;
         string path = Path.Combine(Path.GetTempPath(), $"egami-{Guid.NewGuid():N}.tmp");
-        FileStreamOptions how = new()
-        {
-            Mode = FileMode.CreateNew,
-            Access = FileAccess.ReadWrite,
-            Share = FileShare.None,
-            BufferSize = 81920,
-            Options = FileOptions.DeleteOnClose,
-        };
-
-        // The picture and its metadata, in a folder all users share.
-        if (!OperatingSystem.IsWindows())
-        {
-            how.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        }
-
-        using FileStream edited = new(path, how);
+        using FileStream edited = new(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose);
         MetadataEditResult result = Edit(
             original, edited, apply, options with { Sign = null, ContentCredentials = ContentCredentialsEdit.Remove }, context);
         edited.Flush();
@@ -433,7 +418,7 @@ internal static class MetadataEditor
         {
             MetadataEditResult result;
             using (FileStream source = Raster.OpenRead(full))
-            using (FileStream destination = ReplacementFile.Create(temporary, full))
+            using (FileStream destination = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 result = Edit(source, destination, Apply(edit), options, context);
                 destination.Flush(flushToDisk: true);
@@ -442,7 +427,11 @@ internal static class MetadataEditor
             // A signed file is a new file whatever the edit did.
             if (result.ChangedBlocks != MetadataBlocks.None || result.DroppedOtherData || result.RemovedContentCredentials || result.Signing is not null)
             {
-                ReplacementFile.KeepMode(temporary, full);
+                if (!OperatingSystem.IsWindows())
+                {
+                    File.SetUnixFileMode(temporary, File.GetUnixFileMode(full));
+                }
+
                 File.Replace(temporary, full, destinationBackupFileName: null);
             }
 
@@ -450,11 +439,8 @@ internal static class MetadataEditor
         }
         finally
         {
-            // Gone already when it replaced the file. Kept when a failed replace left no file: it is then the only one.
-            if (File.Exists(full))
-            {
-                File.Delete(temporary);
-            }
+            // Gone already when it replaced the file.
+            File.Delete(temporary);
         }
     }
 

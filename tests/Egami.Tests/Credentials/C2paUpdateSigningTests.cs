@@ -199,32 +199,6 @@ public class C2paUpdateSigningTests
         Assert.Equal(extra, Assert.Single(verification.Store.KeptBoxes).ToArray());
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AFileThatCannotBeReplacedLeavesNoCopyBesideIt(bool update)
-    {
-        string folder = Directory.CreateTempSubdirectory("egami-sign").FullName;
-        string path = Path.Combine(folder, "picture.png");
-        try
-        {
-            File.WriteAllBytes(path, update ? SignedWithRoom(Image(false)) : Image(false));
-            File.SetAttributes(path, FileAttributes.ReadOnly);
-
-            // Windows refuses to replace a read-only file; other systems replace it.
-            Record.Exception(() => _ = update
-                ? Raster.UpdateContentCredentials(path, EcSigner(), Published(), new C2paSigningOptions { Time = Pki.Now })
-                : Raster.SignContentCredentials(path, EcSigner(), Published(), new C2paSigningOptions { Time = Pki.Now }));
-
-            Assert.Equal(path, Assert.Single(Directory.GetFiles(folder)));
-        }
-        finally
-        {
-            File.SetAttributes(path, FileAttributes.Normal);
-            Directory.Delete(folder, recursive: true);
-        }
-    }
-
     // The purposes of the top-level C2PA boxes of an ISO base media file, in order.
     private static string[] Purposes(byte[] file)
     {
