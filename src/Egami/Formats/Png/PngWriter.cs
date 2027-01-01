@@ -199,6 +199,13 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
                     profile = default;
                 }
 
+                // cHRM is unsigned, so primaries outside the visible colors (ACES AP0) are said by a profile made from them.
+                if (profile.IsEmpty && !gray && !untagged && start.Metadata.IccProfile.IsEmpty && start.Metadata.CodePoints is null
+                    && _original?.Chromaticities.Length != 32 && start.Metadata.Primaries is Colors.ColorPrimaries primaries && IsImaginary(primaries))
+                {
+                    profile = start.Metadata.GetColorProfile().ToIcc();
+                }
+
                 WriteColorChunks(output, start.Metadata, _original, profile, untagged);
                 WriteMetadataChunks(output, start.Metadata, _original, start.Context);
                 WriteKeptChunks(output, _original, PngChunkPosition.BeforePalette, _sameFormat, start.Metadata.Hdr is not null);
@@ -479,7 +486,10 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
             return new Plan(natural, wide ? 16 : 8, []);
         }
 
-        return Scan.Of(raster!, animated).Smallest(OriginalPalette(raster!));
+        // Gray pixels cannot carry an RGB profile, so gray values under one that says other than sRGB stay color.
+        bool keepColor = natural is not (PngColorType.Gray or PngColorType.GrayAlpha) && !options.StripMetadata
+            && options.ProfileToWrite(raster!.Metadata).Span is { IsEmpty: false } profile && !Fits(profile, gray: true) && !MeansSrgb(profile);
+        return Scan.Of(raster!, animated).Smallest(OriginalPalette(raster!), keepColor);
     }
 
     /// <summary>Returns whether a palette output needs a built palette: more colors (or 16-bit values) than the depth holds.</summary>
@@ -1279,7 +1289,7 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
         }
     }
 
-    // Egami does not write the signed cHRM values a primary outside the visible colors needs.
+    // cHRM cannot hold the negative coordinates a primary outside the visible colors has.
     internal static bool IsImaginary(Colors.ColorPrimaries p) =>
         double.IsNegative(p.Red.X) || double.IsNegative(p.Red.Y) || double.IsNegative(p.Green.X) || double.IsNegative(p.Green.Y)
         || double.IsNegative(p.Blue.X) || double.IsNegative(p.Blue.Y) || double.IsNegative(p.White.X) || double.IsNegative(p.White.Y);
@@ -1416,11 +1426,12 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
             return scan;
         }
 
-        public Plan Smallest(Rgba8[]? original)
+        public Plan Smallest(Rgba8[]? original, bool keepColor)
         {
+            bool gray = Gray && !keepColor;
             if (!EightBit)
             {
-                PngColorType wide = (Gray, Opaque) switch
+                PngColorType wide = (gray, Opaque) switch
                 {
                     (true, true) => PngColorType.Gray,
                     (true, false) => PngColorType.GrayAlpha,
@@ -1431,7 +1442,7 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
             }
 
             int paletteDepth = Colors is null ? 16 : Colors.Count <= 2 ? 1 : Colors.Count <= 4 ? 2 : Colors.Count <= 16 ? 4 : 8;
-            if (Gray && Opaque && GrayDepth <= paletteDepth)
+            if (gray && Opaque && GrayDepth <= paletteDepth)
             {
                 return new Plan(PngColorType.Gray, GrayDepth, []);
             }
@@ -1443,7 +1454,7 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
                 return new Plan(PngColorType.Palette, depth, palette);
             }
 
-            PngColorType colorType = (Gray, Opaque) switch
+            PngColorType colorType = (gray, Opaque) switch
             {
                 (true, true) => PngColorType.Gray,
                 (true, false) => PngColorType.GrayAlpha,

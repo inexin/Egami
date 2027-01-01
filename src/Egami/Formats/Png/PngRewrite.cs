@@ -142,7 +142,7 @@ internal sealed class PngRewrite : RangeRewrite
         {
             List<Part> block = xmp.IsEmpty ? [] : NewChunk(PngChunkType.Itxt, PngWriter.XmpPrefix, xmp);
             // A second packet the reader kept as text goes too, or it would go on saying the old values.
-            Replace(c => c.Role.Block == MetadataBlocks.Xmp || c.Role.Text?.Key == "XML:com.adobe.xmp", block, -1, beforeData);
+            Replace(c => c.Role.Block == MetadataBlocks.Xmp || c.Role.Text?.Key == "XML:com.adobe.xmp" || IsProfile(c.Role.Text, MetadataBlocks.Xmp), block, -1, beforeData);
         }
 
         if (Has(MetadataBlocks.Iptc))
@@ -154,7 +154,7 @@ internal sealed class PngRewrite : RangeRewrite
 
         if (Has(MetadataBlocks.Text))
         {
-            ReplaceText(target.Text, !xmp.IsEmpty, rewriteExif, Has(MetadataBlocks.Iptc), replaced, beforeData, warnings);
+            ReplaceText(target.Text, Has(MetadataBlocks.Xmp), rewriteExif, Has(MetadataBlocks.Iptc), replaced, beforeData, warnings);
         }
 
         if (RemoveContentCredentials)
@@ -220,9 +220,9 @@ internal sealed class PngRewrite : RangeRewrite
     }
 
     // An entry that stays keeps its chunk's bytes; a changed one takes the place of the old chunk with its key.
-    private void ReplaceText(IList<TextEntry> text, bool hasXmp, bool newExif, bool newIptc, Dictionary<int, List<Part>> replaced, List<Part> beforeData, WarningList warnings)
+    private void ReplaceText(IList<TextEntry> text, bool newXmp, bool newExif, bool newIptc, Dictionary<int, List<Part>> replaced, List<Part> beforeData, WarningList warnings)
     {
-        List<TextEntry?> wanted = [.. text.Where(t => !(hasXmp && t.Key == "XML:com.adobe.xmp")
+        List<TextEntry?> wanted = [.. text.Where(t => !(newXmp && (t.Key == "XML:com.adobe.xmp" || IsProfile(t, MetadataBlocks.Xmp)))
             && !(newExif && IsProfile(t, MetadataBlocks.Exif)) && !(newIptc && IsProfile(t, MetadataBlocks.Iptc)))];
         List<int> unmatched = [];
         for (int i = 0; i < _chunks.Count; i++)
@@ -298,6 +298,7 @@ internal sealed class PngRewrite : RangeRewrite
         {
             "exif" or "APP1" => block == MetadataBlocks.Exif,
             "iptc" => block == MetadataBlocks.Iptc,
+            "xmp" => block == MetadataBlocks.Xmp,
             _ => false,
         };
 

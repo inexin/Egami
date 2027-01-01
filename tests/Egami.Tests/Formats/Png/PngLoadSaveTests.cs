@@ -182,6 +182,89 @@ public class PngLoadSaveTests
         Assert.Null(Raster.ReadMetadata(saved.ToArray()).Hdr);
     }
 
+    [Fact]
+    public void RemovedXmpStaysRemovedWhenTheFileHadTwoRawProfiles()
+    {
+        byte[] file = TwoXmpProfiles();
+        using Raster loaded = Raster.Load(file);
+        Assert.False(loaded.Metadata.Xmp.IsEmpty);
+        loaded.Metadata.Xmp = default;
+        using MemoryStream saved = new();
+        loaded.Save(saved, PngFormat.Info);
+        Assert.True(Raster.ReadMetadata(saved.ToArray()).Xmp.IsEmpty);
+
+        using MemoryStream edited = new();
+        Raster.EditMetadata(new MemoryStream(file), edited, m => m.Xmp = default);
+        Assert.True(Raster.ReadMetadata(edited.ToArray()).Xmp.IsEmpty);
+    }
+
+    [Fact]
+    public void RemovingXmpAndChangingTextInPlaceLeavesNoPacket()
+    {
+        byte[] packet = new XmpData { Rights = "Ada" }.ToBytes().ToArray();
+        byte[] chunk = [.. Encoding.ASCII.GetBytes("XML:com.adobe.xmp"), 0, 0, 0, 0, 0, .. packet];
+        PngBuilder builder = new(1, 1, PngColorType.Gray, 8);
+        builder.ChunksBeforeImageData.Add(("iTXt", chunk));
+        builder.ChunksBeforeImageData.Add(("iTXt", chunk));
+
+        using MemoryStream edited = new();
+        Raster.EditMetadata(new MemoryStream(builder.Build()), edited, m =>
+        {
+            m.Xmp = default;
+            m.Text.Add(new TextEntry("Title", "new"));
+        });
+
+        RasterMetadata back = Raster.ReadMetadata(edited.ToArray());
+        Assert.True(back.Xmp.IsEmpty);
+        Assert.Contains(back.Text, t => t.Key == "Title");
+    }
+
+    [Fact]
+    public void ReducingKeepsColorPixelsUnderAnRgbProfileThatIsNotSrgb()
+    {
+        // More grays than a small palette holds, so the smallest form would be a gray PNG.
+        using Raster<Rgb8> image = Raster.Create<Rgb8>(64, 1);
+        for (int x = 0; x < image.Width; x++)
+        {
+            image.Row(0)[x] = new Rgb8((byte)(x * 3), (byte)(x * 3), (byte)(x * 3));
+        }
+
+        image.Metadata.IccProfile = ColorProfile.ProPhotoRgb.ToIcc();
+        using MemoryStream saved = new();
+
+        image.Save(saved, PngFormat.Info, new PngWriterOptions { Reduce = true });
+
+        using Raster back = Raster.Load(saved.ToArray());
+        Assert.Equal(image.Metadata.IccProfile.ToArray(), back.Metadata.IccProfile.ToArray());
+    }
+
+    [Fact]
+    public void PrimariesOutsideTheVisibleColorsSurviveASave()
+    {
+        ColorPrimaries ap0 = new(new(0.7347, 0.2653), new(0, 1), new(0.0001, -0.077), new(0.32168, 0.33767));
+        using Raster<Rgb16> image = Raster.Create<Rgb16>(4, 4, new Rgb16(40000, 10000, 10000));
+        image.Metadata.ColorSpace = ColorSpaceHint.Linear;
+        image.Metadata.Primaries = ap0;
+        using MemoryStream saved = new();
+
+        image.Save(saved, PngFormat.Info);
+
+        using Raster<Rgb16> back = Raster.Load<Rgb16>(saved.ToArray());
+        using Raster<RgbF32> expected = image.ConvertColor<RgbF32>(ColorProfile.LinearSrgb);
+        using Raster<RgbF32> actual = back.ConvertColor<RgbF32>(ColorProfile.LinearSrgb);
+        Assert.InRange(actual.GetPixel(0, 0).R, expected.GetPixel(0, 0).R - 0.01f, expected.GetPixel(0, 0).R + 0.01f);
+        Assert.InRange(actual.GetPixel(0, 0).G, expected.GetPixel(0, 0).G - 0.01f, expected.GetPixel(0, 0).G + 0.01f);
+    }
+
+    private static byte[] TwoXmpProfiles()
+    {
+        string profile = RawProfiles.Encode("xmp", new XmpData { Rights = "Ada" }.ToBytes().Span);
+        PngBuilder builder = new(1, 1, PngColorType.Gray, 8);
+        builder.ChunksBeforeImageData.Add(("tEXt", PngBuilder.Latin1("Raw profile type xmp", profile)));
+        builder.ChunksBeforeImageData.Add(("tEXt", PngBuilder.Latin1("Raw profile type xmp", profile)));
+        return builder.Build();
+    }
+
     // Two "Raw profile type" chunks for one EXIF block, as some tools leave them.
     private static byte[] TwoProfiles(string kind)
     {
