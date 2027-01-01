@@ -7,8 +7,8 @@ using Egami.Pixels;
 namespace Egami.Drawing.Tests.Layers;
 
 /// <summary>
-/// A filtered layer in a knockout group against its own parts: what was there keeps what the layer's filtered coverage leaves,
-/// and the layer comes in as its blend mode makes it. Dissolve, which places its own dots, is not among the modes.
+/// A layer in a knockout group against its own parts: what was there keeps what the layer's coverage leaves, filtered coverage
+/// for a filter that spreads it, and the layer comes in as its blend mode makes it. Dissolve, which places its own dots, is not among the modes.
 /// </summary>
 public class KnockoutFilterTests
 {
@@ -16,8 +16,11 @@ public class KnockoutFilterTests
 
     private static readonly RgbaF32 First = new(0.1f, 0.4f, 0.9f, 0.8f);
 
-    private static readonly Dictionary<string, Action<RasterOps>> Filters = new()
+    // "none" and "invert" leave the coverage where it was drawn; the others spread it.
+    private static readonly Dictionary<string, Action<RasterOps>?> Filters = new()
     {
+        ["none"] = null,
+        ["invert"] = o => o.Invert(),
         ["blur"] = o => o.Blur(1.5f),
         ["offset"] = o => o.Offset(3, 2, EdgeMode.Transparent),
         ["shadow"] = o => o.DropShadow(-3, 2, 1, new Rgba8(0, 0, 0, 255), new DropShadowOptions { Expand = false }),
@@ -130,7 +133,7 @@ public class KnockoutFilterTests
 
     private static void DrawElement(Egami.Drawing.Canvas c, float alpha) => c.FillOval(new RectF(9.25f, 6.5f, 17, 13), new SolidPaint(new RgbaF32(0.9f, 0.5f, 0.2f, alpha)));
 
-    private static void Scene(Egami.Drawing.Canvas c, Action<RasterOps> filter, BlendMode mode, float alpha, float opacity, bool clipped)
+    private static void Scene(Egami.Drawing.Canvas c, Action<RasterOps>? filter, BlendMode mode, float alpha, float opacity, bool clipped)
     {
         c.SaveLayer(new LayerOptions { Knockout = true });
         DrawFirst(c);
@@ -175,7 +178,8 @@ public class KnockoutFilterTests
     private static void Check<TPixel>(string name, float alpha, bool clipped, float levels, bool opaque)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        Action<RasterOps> filter = Filters[name];
+        Action<RasterOps>? filter = Filters[name];
+        bool spreads = name is not ("none" or "invert");
         using Raster<RgbaF32> first = Render<RgbaF32>(default, DrawFirst);
         using Raster<RgbaF32> clip = Render<RgbaF32>(default, c =>
         {
@@ -213,7 +217,9 @@ public class KnockoutFilterTests
                         Compositor.Blend<RgbaF32>(mode, source, made, opacity);
                         RgbaF32 m = made[0];
                         float f = MathF.Max(Premultiplied(coverage, x, y).W, s.W), c = clip.GetPixel(x, y).A;
-                        Vector4 want = (Premultiplied(first, x, y) * (1 - (f * c))) + (new Vector4(m.R * m.A, m.G * m.A, m.B * m.A, m.A) * c);
+                        // A spread layer's edges are in its pixels; any other element is also mixed in by its coverage.
+                        float share = spreads ? c : f * c;
+                        Vector4 want = (Premultiplied(first, x, y) * (1 - (f * c))) + (new Vector4(m.R * m.A, m.G * m.A, m.B * m.A, m.A) * share);
                         if (opaque)
                         {
                             want += Vector4.One * (1 - want.W);

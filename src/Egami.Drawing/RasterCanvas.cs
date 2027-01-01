@@ -696,7 +696,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         before.CopyFrom(_target, merge);
         _target.CopyFrom(backdrop, merge);
         bool replaces = spread && !KeepsDestination(options.BlendMode);
-        _target.Merge(pixels, merge, replaces ? null : _clip.Mask, options.BlendMode, options.Opacity, Options.ColorSpace);
+        _target.Merge(pixels, merge, spread && !replaces ? _clip.Mask : null, options.BlendMode, options.Opacity, Options.ColorSpace);
         if (!spread)
         {
             _target.Mix(before, merge, ShapeWeights(pixels, shape, merge));
