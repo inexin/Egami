@@ -29,6 +29,8 @@ public class EmfDropShadowLayerTests
         });
 
         using Raster<Rgba8> played = EmfCanvasTests.Play(file);
-        Assert.InRange(played.GetPixel(40, 60).R, 0, 40);
+        Rgba8 pixel = played.GetPixel(40, 60);
+        Assert.InRange(pixel.A, 220, 255);
+        Assert.InRange(pixel.R, 0, 40);
     }
 }

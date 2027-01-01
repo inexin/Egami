@@ -4,6 +4,7 @@ using Egami.Fonts;
 using Egami.Fonts.Layout;
 using Egami.Operations;
 using Egami.Pixels;
+using Egami.Quantization;
 
 namespace Egami.Drawing.Tests.Canvas;
 
@@ -64,18 +65,50 @@ public class DropShadowLayerTests
     }
 
     [Fact]
-    public void ClipBoundsCoverWhatTheLayerReads()
+    public void ARasterShadowLayerKeepsItsClipBoundsAndRejectsLess()
     {
         using Raster<Rgba8> raster = Raster.Create<Rgba8>(Size, Size);
         using RasterCanvas<Rgba8> canvas = raster.CreateCanvas();
         canvas.ClipRect(new RectF(0, 0, 50, 50));
         RectF outer = canvas.DeviceClipBounds;
         canvas.SaveLayer(Shadow(60, 0, 0));
-        Assert.Equal(new RectF(-60, 0, 110, 50), canvas.DeviceClipBounds);
+        Assert.Equal(outer, canvas.DeviceClipBounds);
+        Assert.Equal(outer, canvas.LocalClipBounds);
         Assert.False(canvas.QuickReject(new RectF(-50, 10, 10, 10)));
         Assert.True(canvas.QuickReject(new RectF(60, 10, 10, 10)));
         canvas.Restore();
-        Assert.Equal(outer, canvas.DeviceClipBounds);
+        Assert.True(canvas.QuickReject(new RectF(-50, 10, 10, 10)));
+    }
+
+    // A recording does not know the scale it will be played at, so nothing is rejected inside the layer.
+    [Fact]
+    public void ARecordingShadowLayerKeepsItsClipBoundsAndRejectsNothing()
+    {
+        using PictureRecorder recorder = new(new RectF(0, 0, Size, Size));
+        recorder.ClipRect(new RectF(0, 0, 50, 50));
+        RectF outer = recorder.DeviceClipBounds;
+        recorder.SaveLayer(Shadow(60, 0));
+        Assert.Equal(outer, recorder.DeviceClipBounds);
+        Assert.False(recorder.QuickReject(new RectF(-5000, 10, 10, 10)));
+        recorder.Restore();
+        Assert.True(recorder.QuickReject(new RectF(-5000, 10, 10, 10)));
+    }
+
+    [Fact]
+    public void ARecordingPlayedSmallerKeepsWhatCastsAShadow()
+    {
+        PictureRecorder recorder = new(new RectF(0, 0, Size, Size));
+        recorder.SaveLayer(Shadow(0, 60));
+        recorder.DrawText("MMMM", new RectF(0, -110, 200, 40), RedText());
+        recorder.Restore();
+        Picture picture = recorder.Finish();
+
+        using Raster<Rgba8> drawn = Draw(canvas =>
+        {
+            canvas.Scale(0.5f);
+            canvas.DrawPicture(picture);
+        });
+        Assert.Contains(Enumerable.Range(0, Size), x => Enumerable.Range(0, 30).Any(y => drawn.GetPixel(x, y).R < 160));
     }
 
     [Fact]
@@ -274,6 +307,138 @@ public class DropShadowLayerTests
         }
     }
 
+    public static TheoryData<string, int> PositionedChains() => new()
+    {
+        { "point light", 16 },
+        { "spot light", 16 },
+        { "dissolve", 16 },
+        { "light after the shadow", 16 },
+        { "ordered dither", 0 },
+        { "pixelate", 0 },
+        { "dissolve within a rectangle", 0 },
+    };
+
+    private static Action<RasterOps> Chain(string name)
+    {
+        static void Cast(RasterOps o) => o.DropShadow(10, 10, 1, Rgba8.Black, new DropShadowOptions { Expand = false });
+
+        static void CastThenLight(RasterOps o)
+        {
+            Cast(o);
+            o.Lighting(new PointLight(new Vector3(40, 30, 25)), LightingModel.Diffuse());
+        }
+
+        return name switch
+        {
+            "point light" => o => Cast(o.Lighting(new PointLight(new Vector3(40, 30, 25)), LightingModel.Diffuse())),
+            "spot light" => o => Cast(o.Lighting(new SpotLight(new Vector3(20, 20, 60), new Vector3(60, 60, 0), 4, 40), LightingModel.Diffuse())),
+            "dissolve" => o => Cast(o.BlendColor(Rgba8.Blue, BlendMode.Dissolve, 0.5f)),
+            "light after the shadow" => CastThenLight,
+            "ordered dither" => o => Cast(o.Posterize(3, DitherMode.Ordered)),
+            "pixelate" => o => Cast(o.Pixelate(7)),
+            _ => o => Cast(o.Within(new Rect(5, 5, 60, 60), s => s.BlendColor(Rgba8.Blue, BlendMode.Dissolve, 0.5f))),
+        };
+    }
+
+    private static void Shapes(Egami.Drawing.Canvas canvas)
+    {
+        canvas.FillRect(new RectF(20, 25, 31, 40), new SolidPaint(new Rgba8(200, 120, 40, 255)));
+        canvas.FillOval(new RectF(50, 45, 40, 45), new SolidPaint(new Rgba8(0, 0, 255, 128)));
+    }
+
+    // Content on a layer the picture's size, with the chain run on it.
+    private static Raster<PremulRgba8> Filtered(Action<RasterOps> chain)
+    {
+        Raster<PremulRgba8> layer = Raster.Create<PremulRgba8>(Size, Size);
+        using (RasterCanvas<PremulRgba8> canvas = layer.CreateCanvas())
+        {
+            Shapes(canvas);
+        }
+
+        layer.Apply(chain, TestContext.Current.CancellationToken);
+        return layer;
+    }
+
+    private static void AssertSame(Raster<Rgba8> expected, Raster<Rgba8> drawn, int inset)
+    {
+        for (int y = inset; y < Size - inset; y++)
+        {
+            Assert.True(expected.Row(y)[inset..(Size - inset)].SequenceEqual(drawn.Row(y)[inset..(Size - inset)]), $"row {y}");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(PositionedChains))]
+    public void StepsThatGoByPositionStayWhereTheyWere(string name, int inset)
+    {
+        using Raster<PremulRgba8> layer = Filtered(Chain(name));
+        using Raster<Rgba8> expected = Draw(canvas => canvas.DrawImage(layer, Vector2.Zero));
+        using Raster<Rgba8> drawn = Draw(canvas =>
+        {
+            canvas.SaveLayer(new LayerOptions { Filter = Chain(name) });
+            Shapes(canvas);
+            canvas.Restore();
+        });
+
+        AssertSame(expected, drawn, inset);
+    }
+
+    // A layer inside a shadow layer holds more than it would alone; its filter or backdrop draws as before.
+    [Theory]
+    [InlineData("point light", false, 16)]
+    [InlineData("dissolve", false, 16)]
+    [InlineData("pixelate", false, 0)]
+    [InlineData("point light", true, 16)]
+    [InlineData("dissolve", true, 16)]
+    [InlineData("pixelate", true, 0)]
+    public void ALayerInsideAShadowLayerKeepsItsStepsInPlace(string name, bool backdrop, int inset)
+    {
+        static void Cast(RasterOps o) => o.DropShadow(10, 10, 1, Rgba8.Black, new DropShadowOptions { Expand = false });
+        Action<RasterOps> chain = name switch
+        {
+            "point light" => o => o.Lighting(new PointLight(new Vector3(40, 30, 25)), LightingModel.Diffuse()),
+            "dissolve" => o => o.BlendColor(Rgba8.Blue, BlendMode.Dissolve, 0.5f),
+            _ => o => o.Pixelate(7),
+        };
+
+        // The same layers without the shadow, on a layer the picture's size, then the shadow run on that.
+        Raster<PremulRgba8> layer = Raster.Create<PremulRgba8>(Size, Size);
+        using (layer)
+        {
+            using (RasterCanvas<PremulRgba8> canvas = layer.CreateCanvas())
+            {
+                Inner(canvas);
+            }
+
+            layer.Apply(Cast, TestContext.Current.CancellationToken);
+            using Raster<Rgba8> expected = Draw(canvas => canvas.DrawImage(layer, Vector2.Zero));
+            using Raster<Rgba8> drawn = Draw(canvas =>
+            {
+                canvas.SaveLayer(new LayerOptions { Filter = Cast });
+                Inner(canvas);
+                canvas.Restore();
+            });
+
+            AssertSame(expected, drawn, inset);
+        }
+
+        void Inner(Egami.Drawing.Canvas canvas)
+        {
+            if (backdrop)
+            {
+                Shapes(canvas);
+                canvas.SaveLayer(new LayerOptions { Backdrop = chain });
+            }
+            else
+            {
+                canvas.SaveLayer(new LayerOptions { Filter = chain });
+                Shapes(canvas);
+            }
+
+            canvas.Restore();
+        }
+    }
+
     // Past four canvases' pixels, or 4M on a small canvas, a layer is not grown; layers nested in it do not add up.
     [Theory]
     [InlineData(2500, 2500, false)]
@@ -326,7 +491,7 @@ public class DropShadowLayerTests
             canvas =>
             {
                 canvas.SaveLayer(Shadow(300, 0, 3));
-                Assert.True(canvas.DeviceClipBounds.Width > 400);
+                Assert.False(canvas.QuickReject(new RectF(-250, 40, 10, 10)));
                 canvas.DrawBevel(Path.Rect(new RectF(-1000, 20, 2000, 2000)), new Bevel { Width = 20, Height = 20 });
                 canvas.Restore();
             },
