@@ -216,7 +216,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
             // A shadow reaches as far as its offset: one from too far off to hold is cut off where the layer would else end.
             if (shadows && !ShadowLayerFits(area, reach.GetValueOrDefault(), parent))
             {
-                area = bounds ?? parent.Area;
+                area = (bounds ?? parent.Area).Intersect(parent.Area);
             }
 
             area = Union(area, merge);

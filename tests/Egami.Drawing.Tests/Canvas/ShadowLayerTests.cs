@@ -169,6 +169,22 @@ public class ShadowLayerTests
     }
 
     [Fact]
+    public void AShadowTooFarUnderBoundsLargerThanThePictureLeavesTheLayerAsLargeAsThePicture()
+    {
+        EgamiContext context = new() { Limits = SafetyLimits.Default with { MaxTotalBytes = 10_000_000 } };
+        using Raster<Rgba8> image = Raster.Create(200, 200, White, context);
+        using (RasterCanvas<Rgba8> canvas = image.CreateCanvas())
+        {
+            canvas.SaveLayer(new LayerOptions { Bounds = new RectF(-3000, 0, 3200, 200), Filter = o => o.DropShadow(3000, 0, 0, Black, new DropShadowOptions { Expand = false }) });
+            Assert.Equal(new RectF(0, 0, 200, 200), canvas.DeviceClipBounds);
+            canvas.FillRect(new RectF(80, 80, 40, 40), new SolidPaint(Black));
+            canvas.Restore();
+        }
+
+        Assert.Equal(Black, image.GetPixel(100, 100));
+    }
+
+    [Fact]
     public void ShadowLayersInsideOneAnotherAreMeasuredAgainstThePicture()
     {
         using Raster<Rgba8> image = Raster.Create(100, 100, White);
