@@ -31,6 +31,10 @@ public sealed class OutputRuleTests : IDisposable
         ToolRun folder = _tool.Run("montage", first, second, "-o", "sheets/");
         Assert.True(folder.Code == 0, folder.Error);
         Assert.True(File.Exists(_tool.PathOf("sheets/montage.png")));
+
+        ToolRun unnamed = _tool.Run("montage", first, second, "-o", "");
+        Assert.True(unnamed.Code == 0, unnamed.Error);
+        Assert.True(File.Exists(_tool.PathOf("montage.png")));
     }
 
     [Fact]
@@ -60,6 +64,25 @@ public sealed class OutputRuleTests : IDisposable
         Assert.Equal(2, run.Code);
         Assert.Equal(before, File.ReadAllBytes(_tool.PathOf("a.ttf")));
         Assert.Equal(0, _tool.Run(["font", command, "a.ttf", "--in-place", "--format", "ttf", .. extra]).Code);
+    }
+
+    [Theory]
+    [InlineData("convert")]
+    [InlineData("subset")]
+    public void InPlaceTakesTheFormatFromTheFileWhenItsNameSaysNone(string command)
+    {
+        _tool.Copy(Font, "face");
+        byte[] before = File.ReadAllBytes(_tool.PathOf("face"));
+        string[] extra = command == "subset" ? ["--text", "abc"] : [];
+
+        Assert.Equal(2, _tool.Run(["font", command, "face", "--in-place", "--format", "woff2", .. extra]).Code);
+        Assert.Equal(before, File.ReadAllBytes(_tool.PathOf("face")));
+        foreach (string[] format in (string[][])[["--format", "ttf"], []])
+        {
+            ToolRun run = _tool.Run(["font", command, "face", "--in-place", .. format, .. extra]);
+            Assert.True(run.Code == 0, run.Error);
+            Assert.Equal(before[..4], File.ReadAllBytes(_tool.PathOf("face"))[..4]);
+        }
     }
 
     [Fact]

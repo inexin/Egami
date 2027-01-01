@@ -216,7 +216,10 @@ internal static class DrawingCommands
                 // The sheet is no one input's: in a folder it is named for the command.
                 if (OutputTemplate.Parse(save.Path!).IsFolder(session))
                 {
-                    save = save with { Path = save.Path!.TrimEnd('/', '\\') + "/montage.{format}" };
+                    // No separator after nothing (the working folder), after a separator, or after a drive's own name.
+                    string folder = save.Path!;
+                    bool joined = folder.Length == 0 || System.IO.Path.EndsInDirectorySeparator(folder) || (OperatingSystem.IsWindows() && folder.Length == 2 && folder[1] == ':');
+                    save = save with { Path = folder + (joined ? "montage.{format}" : "/montage.{format}") };
                 }
 
                 (_, string path, Formats.FormatInfo outputFormat) = Runner.Resolve(session, new InputSource(files[0] with { Path = null }), save, null, Formats.Png.PngFormat.Info);
