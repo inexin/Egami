@@ -26,6 +26,9 @@ public sealed partial class EmfCanvas
             // Recorded as it is, so that it is still text when the layer is played back.
             _recorder!.DrawGlyphRun(run, origin, Owned(paint));
             Note(Blends(paint));
+
+            // Color glyphs are drawn with layers of their own, whose blend modes must not reach what is beneath this layer.
+            _blendsInside |= run.Font.ColorGlyphs && run.Font.EffectiveTypeface.ColorFormats != 0;
             return;
         }
 

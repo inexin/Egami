@@ -39,6 +39,9 @@ public sealed partial class EmfCanvas
     private bool _plain;
     private bool _blends;
     private bool _anyBlends;
+
+    // Set when something recorded draws with layers of its own, which may blend: they are then not inlined.
+    private bool _blendsInside;
     private int _containedAt;
     private bool _inline;
 
@@ -134,7 +137,7 @@ public sealed partial class EmfCanvas
         _recordDepth = 1;
         _plain = reason is null;
         _recordFiltered = options.Filter is not null || options.Backdrop is not null;
-        (_blends, _anyBlends, _containedAt) = (false, false, 0);
+        (_blends, _anyBlends, _blendsInside, _containedAt) = (false, false, false, 0);
         _recordReason = reason ?? "an isolated layer with a blend mode inside";
         _recordBackdrop = options.BlendMode != BlendMode.SourceOver || options.Backdrop is not null;
         _recordNonIsolated = !options.Isolated;
@@ -203,7 +206,7 @@ public sealed partial class EmfCanvas
     {
         Picture picture = _recorder!.Finish();
         _recorder = null;
-        bool plain = _plain, clean = !_anyBlends;
+        bool plain = _plain, clean = !_anyBlends && !_blendsInside;
         bool backdrop = _recordBackdrop || (_recordNonIsolated && _anyBlends);
         _plain = false;
         if (plain ? _blends : !_foldable)
