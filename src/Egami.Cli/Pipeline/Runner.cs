@@ -1,8 +1,10 @@
 using Egami.Cli.Host;
 using Egami.Cli.Steps;
 using Egami.Formats;
+using Egami.Formats.Ani;
 using Egami.Formats.Extended.Raw;
 using Egami.Formats.Gif;
+using Egami.Formats.Jpeg;
 using Egami.Formats.Png;
 using Egami.Formats.Radiance;
 using Egami.Formats.Tga;
@@ -131,6 +133,12 @@ internal static class Runner
             case RadianceDetails radiance:
                 radiance.Software = null;
                 break;
+            case JpegDetails jpeg:
+                jpeg.PhotoshopResources = default;
+                break;
+            case AniDetails ani:
+                (ani.Title, ani.Artist) = (null, null);
+                break;
         }
 
         metadata.Exif = null;
@@ -172,6 +180,12 @@ internal static class Runner
                 break;
             case (RadianceDetails radiance, RadianceDetails kept):
                 radiance.Software = kept.Software;
+                break;
+            case (JpegDetails jpeg, JpegDetails kept):
+                jpeg.PhotoshopResources = kept.PhotoshopResources;
+                break;
+            case (AniDetails ani, AniDetails kept):
+                (ani.Title, ani.Artist) = (kept.Title, kept.Artist);
                 break;
         }
     }

@@ -1,6 +1,8 @@
 using Egami.Formats;
+using Egami.Formats.Ani;
 using Egami.Formats.Extended.Raw;
 using Egami.Formats.Gif;
+using Egami.Formats.Jpeg;
 using Egami.Formats.Png;
 using Egami.Formats.Tga;
 using Egami.Formats.Webp;
@@ -21,6 +23,8 @@ public sealed class StripBlocksTests : IDisposable
     [InlineData("webp", false)]
     [InlineData("gif", false)]
     [InlineData("tga", false)]
+    [InlineData("jpg", false)]
+    [InlineData("ani", false)]
     public void StripLeavesOutKeptBlocks(string extension, bool indexed)
     {
         string name = "in." + extension;
@@ -32,14 +36,18 @@ public sealed class StripBlocksTests : IDisposable
         Assert.False(Holds(_tool.PathOf("out." + extension)));
     }
 
-    [Fact]
-    public void ASaveAfterAStrippingSaveGetsTheBlocksBack()
+    [Theory]
+    [InlineData("png")]
+    [InlineData("jpg")]
+    [InlineData("ani")]
+    public void ASaveAfterAStrippingSaveGetsTheBlocksBack(string extension)
     {
-        Make(_tool.PathOf("in.png"), indexed: false);
-        ToolRun run = _tool.Run("run", "in.png", "save", "bare.png", "--strip", "+", "save", "kept.png");
+        string name = "in." + extension;
+        Make(_tool.PathOf(name), indexed: false);
+        ToolRun run = _tool.Run("run", name, "save", "bare." + extension, "--strip", "+", "save", "kept." + extension);
         Assert.Equal(0, run.Code);
-        Assert.False(Holds(_tool.PathOf("bare.png")));
-        Assert.True(Holds(_tool.PathOf("kept.png")));
+        Assert.False(Holds(_tool.PathOf("bare." + extension)));
+        Assert.True(Holds(_tool.PathOf("kept." + extension)));
     }
 
     [Fact]
@@ -93,6 +101,14 @@ public sealed class StripBlocksTests : IDisposable
                 gif.OtherExtensions.Add(new GifApplicationExtension("PRIVATE1.00", new byte[] { 1, 2, 3 }));
                 image.Metadata.FormatDetails = gif;
                 break;
+            case ".jpg":
+                // One Photoshop image resource, a URL (0x040B), which is not the IPTC one.
+                byte[] resource = [.. "8BIM"u8, 4, 11, 0, 0, 0, 0, 0, 4, .. "here"u8];
+                image.Metadata.FormatDetails = new JpegDetails { PhotoshopResources = resource };
+                break;
+            case ".ani":
+                image.Metadata.FormatDetails = new AniDetails { Title = "A title", Artist = "An artist" };
+                break;
             default:
                 image.Metadata.FormatDetails = new TgaDetails { ImageId = new byte[] { 1, 2, 3 } };
                 break;
@@ -110,6 +126,8 @@ public sealed class StripBlocksTests : IDisposable
             WebpDetails webp => webp.OtherChunks.Count > 0,
             GifDetails gif => gif.OtherExtensions.Count > 0,
             TgaDetails tga => tga.ImageId.Length > 0,
+            JpegDetails jpeg => jpeg.PhotoshopResources.Length > 0,
+            AniDetails ani => ani.Title is not null || ani.Artist is not null,
             _ => false,
         };
     }
