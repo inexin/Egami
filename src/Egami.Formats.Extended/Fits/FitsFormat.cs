@@ -238,7 +238,8 @@ public sealed class FitsHeader : IReadOnlyList<FitsCard>
 
 /// <summary>
 /// Details only FITS has, kept in <see cref="RasterMetadata.FormatDetails"/>: the HDU's header and how its values became the
-/// picture. The writer writes the header's own keywords (all but the structural ones) back.
+/// picture. The writer writes the header's own keywords (all but the structural ones) back; with
+/// <see cref="WriterOptions.StripMetadata"/>, only those that say what the pixels are and where they lie.
 /// </summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="fits-stretch"/>

@@ -96,7 +96,7 @@ public enum DpxTransfer
     ZHomogeneous = 12,
 }
 
-/// <summary>Details only DPX has, kept in <see cref="RasterMetadata.FormatDetails"/>. The writer writes the text, film and television fields back.</summary>
+/// <summary>Details only DPX has, kept in <see cref="RasterMetadata.FormatDetails"/>. The writer writes the text, film and television fields back, unless <see cref="WriterOptions.StripMetadata"/> is set.</summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="dpx-details"/>
 /// </example>
@@ -210,7 +210,7 @@ public sealed class DpxDetails : FormatDetails
     }
 }
 
-/// <summary>Details only Cineon has, kept in <see cref="RasterMetadata.FormatDetails"/>. The writer writes the text and film fields back.</summary>
+/// <summary>Details only Cineon has, kept in <see cref="RasterMetadata.FormatDetails"/>. The writer writes the text and film fields back, unless <see cref="WriterOptions.StripMetadata"/> is set.</summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="cineon"/>
 /// </example>
