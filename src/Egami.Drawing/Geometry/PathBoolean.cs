@@ -235,11 +235,24 @@ internal static class PathBoolean
         private bool _together;
         private readonly List<(double A, double B)> _found = [];
         private int[] _order = [];
+        private int[] _depth = [];
+        private int[] _treeOrder = [];
+        private double[] _treeKeys = [];
         private double[] _keys = [];
 
         // How many pairs of pieces one pair of curves may still be cut into.
         private const int SubdivisionBudget = 20_000;
         private int _budget;
+
+        // How many all the pairs of curves of one operation may together be cut into beyond the few each is always allowed, so
+        // that curves running along each other cost in proportion to how many there are and not to how many pairs they make.
+        private const int SharedBudget = 1 << 18, SharedBudgetPerPiece = 256, LeastBudget = 32;
+        private long _shared;
+
+        // Once an operation has cut this many, parts of one curve lying on each other are told apart from curves that only
+        // run close, and are not cut: drawings that stay below it come out as they always have.
+        private const int ManyCuts = 1 << 16;
+        private long _cuts;
         private readonly List<Edge> _live = [];
         private readonly List<double> _areas = [];
         private readonly List<int> _firstHalf = [];
@@ -290,7 +303,7 @@ internal static class PathBoolean
             _live.Clear();
             _crossed.Clear();
             _outsideInputs = null;
-            (_snapped, _together, _piecesUsed, _edgesUsed) = (false, false, 0, 0);
+            (_snapped, _together, _piecesUsed, _edgesUsed, _cuts) = (false, false, 0, 0, 0);
         }
 
         private Piece NewPiece(Segment curve, int input, int source, double t0, double t1)
@@ -335,6 +348,8 @@ internal static class PathBoolean
             {
                 return Path.Empty;
             }
+
+            _shared = SharedBudget + ((long)SharedBudgetPerPiece * _pieces.Count);
 
             Intersect();
             BuildEdges();
@@ -602,10 +617,19 @@ internal static class PathBoolean
             {
                 LineCurve(b, a, found, swap: false);
             }
+            else if (_cuts >= ManyCuts && SameStretch(a, b))
+            {
+                // Parts of one curve, lying on each other where both are: the ends already split them there, and that is all
+                // that cutting them into ever smaller pieces would find of use.
+                _together = true;
+            }
             else
             {
-                _budget = SubdivisionBudget;
+                int allowed = (int)Math.Clamp(_shared, LeastBudget, SubdivisionBudget);
+                _budget = allowed;
                 Subdivide(a, b, a, b, 0, 1, 0, 1, 0, found);
+                _shared -= allowed - _budget;
+                _cuts += allowed - _budget;
             }
         }
 
@@ -630,6 +654,67 @@ internal static class PathBoolean
             }
 
             return along || against;
+        }
+
+        /// <summary>
+        /// Whether two curves of one degree are parts of one curve: each end of the stretch they share is an end of one of them,
+        /// and over that stretch they have the same control points, within half the merge distance.
+        /// </summary>
+        private bool SameStretch(Segment a, Segment b)
+        {
+            if (a.Kind != b.Kind)
+            {
+                return false;
+            }
+
+            // Only an end within a curve's bounds can lie on it, and the stretch needs two.
+            (D2 Min, D2 Max) boxA = EndBox(a), boxB = EndBox(b);
+            int within = (Overlap(boxA, (b.P0, b.P0), _merge) ? 1 : 0) + (Overlap(boxA, (b.End, b.End), _merge) ? 1 : 0)
+                + (Overlap(boxB, (a.P0, a.P0), _merge) ? 1 : 0) + (Overlap(boxB, (a.End, a.End), _merge) ? 1 : 0);
+            if (within < 2)
+            {
+                return false;
+            }
+
+            // The parameters on each of the first and last point along a at which both curves are.
+            double limit = _merge * 0.5, fromA = double.MaxValue, toA = double.MinValue, fromB = 0, toB = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                bool ofA = i < 2;
+                double end = i & 1;
+                D2 p = (i & 1) == 0 ? (ofA ? a.P0 : b.P0) : ofA ? a.End : b.End;
+                if (!Overlap(ofA ? boxB : boxA, (p, p), _merge))
+                {
+                    continue;
+                }
+
+                (double t, double distance) = Project(ofA ? b : a, p);
+                if (distance > limit)
+                {
+                    continue;
+                }
+
+                double onA = ofA ? end : t, onB = ofA ? t : end;
+                if (onA < fromA)
+                {
+                    (fromA, fromB) = (onA, onB);
+                }
+
+                if (onA > toA)
+                {
+                    (toA, toB) = (onA, onB);
+                }
+            }
+
+            // No stretch, or one too short to tell from a shared end.
+            if (!(fromA < toA) || D2.Distance(a.Point(fromA), a.Point(toA)) <= 4 * _merge || fromB == toB)
+            {
+                return false;
+            }
+
+            Segment partA = a.Sub(fromA, toA);
+            Segment partB = b.Sub(Math.Min(fromB, toB), Math.Max(fromB, toB));
+            return SameCurve(partA, partB);
         }
 
         private static void LineLineParams(D2 a0, D2 a1, D2 b0, D2 b1, out double t, out double s, out double denominator)
@@ -786,8 +871,8 @@ internal static class PathBoolean
         /// </summary>
         private void Subdivide(Segment a, Segment b, Segment sa, Segment sb, double a0, double a1, double b0, double b1, int depth, List<(double A, double B)> found)
         {
-            // Pathological pairs (huge loops running along each other) would cut without end: past the budget, each pair of
-            // pieces is decided as if it were straight.
+            // Pathological pairs (huge loops running along each other) would cut without end: past the pair's budget, or what is
+            // left of the operation's, each pair of pieces is decided as if it were straight.
             bool exhausted = --_budget < 0;
             // Pieces are monotone, so their ends bound them; merging bends ends by less than the merge distance, which the margin
             // covers.
@@ -1223,11 +1308,22 @@ internal static class PathBoolean
             double cell = Math.Max(2 * _merge, Math.Max(maxX - minX, maxY - minY) / Math.Max(1, Math.Sqrt(_vertices.Count)));
             Dictionary<long, int> cells = new(_vertices.Count);
             int[] chain = new int[_vertices.Count];
+            int[] depth = Rent(ref _depth, _vertices.Count);
+            int deepest = 0;
             for (int v = 0; v < _vertices.Count; v++)
             {
                 long key = CellKey((long)Math.Floor((_vertices[v].X - minX) / cell), (long)Math.Floor((_vertices[v].Y - minY) / cell));
                 chain[v] = cells.TryGetValue(key, out int head) ? head : -1;
                 cells[key] = v;
+                depth[v] = chain[v] < 0 ? 1 : depth[chain[v]] + 1;
+                deepest = Math.Max(deepest, depth[v]);
+            }
+
+            // Points crowded into a small part of a large extent share a few cells: they are searched as a tree instead.
+            bool crowded = deepest > CrowdedCell;
+            if (crowded)
+            {
+                PlantTree();
             }
 
             List<(double T, int Vertex)> hits = [];
@@ -1245,24 +1341,27 @@ internal static class PathBoolean
 
                     hits.Clear();
                     (D2 min, D2 max) = e.Curve.ControlBounds();
-                    // Cells outside the points' own hold nothing.
-                    long x0 = (long)Math.Floor((Math.Max(min.X - _merge, minX) - minX) / cell), x1 = (long)Math.Floor((Math.Min(max.X + _merge, maxX) - minX) / cell);
-                    long y0 = (long)Math.Floor((Math.Max(min.Y - _merge, minY) - minY) / cell), y1 = (long)Math.Floor((Math.Min(max.Y + _merge, maxY) - minY) / cell);
-                    for (long y = y0; y <= y1; y++)
+                    if (crowded)
                     {
-                        for (long x = x0; x <= x1; x++)
+                        SearchTree(e, new D2(min.X - _merge, min.Y - _merge), new D2(max.X + _merge, max.Y + _merge), 0, _vertices.Count, false, hits);
+                    }
+                    else
+                    {
+                        // Cells outside the points' own hold nothing.
+                        long x0 = (long)Math.Floor((Math.Max(min.X - _merge, minX) - minX) / cell), x1 = (long)Math.Floor((Math.Min(max.X + _merge, maxX) - minX) / cell);
+                        long y0 = (long)Math.Floor((Math.Max(min.Y - _merge, minY) - minY) / cell), y1 = (long)Math.Floor((Math.Min(max.Y + _merge, maxY) - minY) / cell);
+                        for (long y = y0; y <= y1; y++)
                         {
-                            if (cells.TryGetValue(CellKey(x, y), out int first))
+                            for (long x = x0; x <= x1; x++)
                             {
-                                for (int v = first; v >= 0; v = chain[v])
+                                if (cells.TryGetValue(CellKey(x, y), out int first))
                                 {
-                                    D2 p = _vertices[v];
-                                    if (v != e.V0 && v != e.V1 && p.X >= min.X - _merge && p.X <= max.X + _merge && p.Y >= min.Y - _merge && p.Y <= max.Y + _merge)
+                                    for (int v = first; v >= 0; v = chain[v])
                                     {
-                                        (double t, double distance) = Project(e.Curve, p);
-                                        if (distance <= _merge && t > 0 && t < 1 && D2.Distance(p, e.Curve.P0) > _merge && D2.Distance(p, e.Curve.End) > _merge)
+                                        D2 p = _vertices[v];
+                                        if (p.X >= min.X - _merge && p.X <= max.X + _merge && p.Y >= min.Y - _merge && p.Y <= max.Y + _merge)
                                         {
-                                            hits.Add((t, v));
+                                            Near(e, v, hits);
                                         }
                                     }
                                 }
@@ -1282,6 +1381,101 @@ internal static class PathBoolean
                 {
                     return;
                 }
+            }
+        }
+
+        // A cell of the snap-rounding grid holds a few points where they are spread over the extent; more than this, and they
+        // are not.
+        private const int CrowdedCell = 64;
+
+        /// <summary>Adds a point near an edge's bounds to the places the edge is split, if the edge passes it.</summary>
+        private void Near(Edge e, int v, List<(double T, int Vertex)> hits)
+        {
+            if (v == e.V0 || v == e.V1)
+            {
+                return;
+            }
+
+            D2 p = _vertices[v];
+            (double t, double distance) = Project(e.Curve, p);
+            if (distance <= _merge && t > 0 && t < 1 && D2.Distance(p, e.Curve.P0) > _merge && D2.Distance(p, e.Curve.End) > _merge)
+            {
+                hits.Add((t, v));
+            }
+        }
+
+        private const int Leaf = 8;
+
+        /// <summary>
+        /// Orders the points' numbers as a balanced tree over x and y in turn, whose middle entry splits each range: finding the
+        /// points in a box takes about the square root of their number, however they are spread.
+        /// </summary>
+        private void PlantTree()
+        {
+            int count = _vertices.Count;
+            int[] order = Rent(ref _treeOrder, count);
+            Rent(ref _treeKeys, count);
+            for (int i = 0; i < count; i++)
+            {
+                order[i] = i;
+            }
+
+            Plant(0, count, false);
+        }
+
+        private void Plant(int from, int to, bool byY)
+        {
+            if (to - from <= Leaf)
+            {
+                return;
+            }
+
+            for (int i = from; i < to; i++)
+            {
+                D2 p = _vertices[_treeOrder[i]];
+                _treeKeys[i] = byY ? p.Y : p.X;
+            }
+
+            Array.Sort(_treeKeys, _treeOrder, from, to - from);
+            int middle = (from + to) >>> 1;
+            Plant(from, middle, !byY);
+            Plant(middle + 1, to, !byY);
+        }
+
+        /// <summary>Tries each point of a range of the tree that lies in the box against the edge.</summary>
+        private void SearchTree(Edge e, D2 min, D2 max, int from, int to, bool byY, List<(double T, int Vertex)> hits)
+        {
+            if (to - from <= Leaf)
+            {
+                for (int i = from; i < to; i++)
+                {
+                    TryInBox(e, _treeOrder[i], min, max, hits);
+                }
+
+                return;
+            }
+
+            int middle = (from + to) >>> 1;
+            D2 split = _vertices[_treeOrder[middle]];
+            double at = byY ? split.Y : split.X;
+            if ((byY ? min.Y : min.X) <= at)
+            {
+                SearchTree(e, min, max, from, middle, !byY, hits);
+            }
+
+            TryInBox(e, _treeOrder[middle], min, max, hits);
+            if ((byY ? max.Y : max.X) >= at)
+            {
+                SearchTree(e, min, max, middle + 1, to, !byY, hits);
+            }
+        }
+
+        private void TryInBox(Edge e, int v, D2 min, D2 max, List<(double T, int Vertex)> hits)
+        {
+            D2 p = _vertices[v];
+            if (p.X >= min.X && p.X <= max.X && p.Y >= min.Y && p.Y <= max.Y)
+            {
+                Near(e, v, hits);
             }
         }
 
