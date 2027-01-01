@@ -319,7 +319,8 @@ public class CdrLimitTests
         string text = new('a', 100_000);
         int[] runs = [.. Enumerable.Range(0, text.Length).Select(i => i % 2)];
         byte[] body = Txsm(V, [1], [Paragraph(V, 0, [Run(V), Run(V)], text, runs)]);
-        AssertPastTotalBytes(OnePage(w, [body], TextObject(w, 1, w.Trfd())), 6_000_000);
+        // No object shows the text: it is kept all the same.
+        AssertPastTotalBytes(OnePage(w, [body]), 6_000_000);
     }
 
     [Fact]

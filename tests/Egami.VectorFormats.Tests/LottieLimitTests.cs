@@ -97,11 +97,11 @@ public class LottieLimitTests
     [InlineData("""{"p":2,"k":{"sid":"a"}}""", false)]
     public void GradientsNamingOneSlotShareWhatIsReadOfIt(string named, bool animated)
     {
-        // 200 gradients of one slot: 5,000 keyframes, or 20,000 numbers that stand still.
+        // 200 gradients of one slot: 5,000 keyframes, or 100,000 numbers that stand still.
         string keys = animated
             ? "{\"a\":1,\"k\":[" + List(5000, i => $$"""{"t":{{i}},"s":[0,1,0,0,1,0,0,1]}""") + "]}"
-            : Value("[" + List(20000, _ => "0") + "]");
-        string slot = "\"slots\":{\"a\":{\"p\":{\"p\":" + (animated ? 2 : 5000) + ",\"k\":" + keys + "}}}";
+            : Value("[" + List(100_000, _ => "0") + "]");
+        string slot = "\"slots\":{\"a\":{\"p\":{\"p\":" + (animated ? 2 : 25000) + ",\"k\":" + keys + "}}}";
         string gradient = $$"""{"ty":"gf","o":{{Value("100")}},"s":{{Value("[0,0]")}},"e":{{Value("[100,0]")}},"g":{{named}}}""";
         string json = Anim(Shapes(Rect + "," + List(200, _ => gradient)), slot);
         Load(json);
