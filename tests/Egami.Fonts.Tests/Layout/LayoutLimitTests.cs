@@ -112,6 +112,34 @@ public class LayoutLimitTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
+    public void AWordDictionaryTooLargeToLoadIsNotSaved()
+    {
+        // Long words that share next to nothing make a graph over 16 MiB.
+        var random = new Random(1);
+        char[] letters = new char[200];
+        string[] words = new string[50_000];
+        for (int i = 0; i < words.Length; i++)
+        {
+            for (int c = 0; c < letters.Length; c++)
+            {
+                letters[c] = (char)(0x0E01 + random.Next(40));
+            }
+
+            words[i] = new string(letters);
+        }
+
+        WordDictionary dictionary = WordDictionary.FromWords(words);
+        Assert.True(dictionary.Graph.GraphLength > 1 << 24, $"{dictionary.Graph.GraphLength}");
+        Assert.True(dictionary.Contains(words[^1]));
+        using var file = new MemoryStream();
+
+        Assert.Throws<InvalidOperationException>(() => dictionary.Save(file));
+
+        Assert.Equal(0, file.Length);
+    }
+
+    [Fact]
     public void AWordDictionaryShorterThanItClaimsAllocatesLittle()
     {
         MemoryStream file = Edict(1 << 24, [1, 3]);

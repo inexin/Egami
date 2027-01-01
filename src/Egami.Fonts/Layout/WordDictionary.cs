@@ -65,8 +65,12 @@ public sealed class WordDictionary
     }
 
     /// <summary>Writes the dictionary in Egami's compiled form (<c>.edict</c>), which <see cref="Load"/> reads back.</summary>
+    /// <remarks>The compiled form holds a word graph of at most 16 MiB. A dictionary with a larger one works in memory but
+    /// cannot be saved.</remarks>
     /// <param name="stream">The stream to write to; it is left open.</param>
     /// <exception cref="ArgumentNullException"><paramref name="stream"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The word graph is larger than the compiled form holds; nothing is
+    /// written.</exception>
     public void Save(Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);
