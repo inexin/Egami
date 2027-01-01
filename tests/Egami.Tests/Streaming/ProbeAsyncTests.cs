@@ -34,6 +34,27 @@ public class ProbeAsyncTests
     }
 
     [Fact]
+    public async Task ScatteredDirectoriesCostWhatTheyHold()
+    {
+        // Twelve pages of 400 KB, each directory behind its pixels, probed with a budget of one megabyte.
+        Raster[] pages = [.. Enumerable.Range(0, 12).Select(_ => Raster.Create(640, 640, new Gray8(7)))];
+        using MemoryStream file = new();
+        Raster.SaveAll(pages, file, TiffFormat.Info, new TiffWriterOptions { Compression = TiffCompression.None });
+        foreach (Raster page in pages)
+        {
+            page.Dispose();
+        }
+
+        byte[] data = file.ToArray();
+        EgamiContext context = EgamiContext.Default with { Limits = SafetyLimits.Default with { MaxTotalBytes = 1 << 20 } };
+
+        RasterInfo info = await Raster.ProbeAsync(new MemoryStream(data), context, cancellationToken: Ct);
+
+        Assert.Equal(12, info.ImageCount);
+        Assert.Equal(Raster.Probe(data, context).ImageCount, info.ImageCount);
+    }
+
+    [Fact]
     public async Task AFooterAtTheEndIsRead()
     {
         using Raster<Rgb8> raster = Raster.Create<Rgb8>(300, 300);

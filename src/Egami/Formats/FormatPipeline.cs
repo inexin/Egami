@@ -895,7 +895,9 @@ internal static class FormatPipeline
         long limit = context.Limits.MaxTotalBytes;
         using HeldStream held = new(stream.Length - start);
         held.Add(0, first, first.Length);
-        for (long block = first.Length; ; block = Math.Min(block * 2, Array.MaxLength / 2))
+        long block = first.Length;
+        long lastStart = 0, lastEnd = first.Length;
+        while (true)
         {
             held.Restart();
             try
@@ -911,7 +913,16 @@ internal static class FormatPipeline
             {
             }
 
+            // The block grows while the reads stay together; a read far from the last one (a TIFF's next directory, behind its
+            // page) starts small again, so what is held stays near what is asked for.
+            long missing = held.Missing!.Value.At;
+            block = missing >= lastStart - block && missing <= lastEnd + block ? Math.Min(block * 2, Array.MaxLength / 2) : first.Length;
             (long at, int count) = held.Wanted(block);
+            if (held.Held + count > limit)
+            {
+                (at, count) = held.Wanted(1);
+            }
+
             if (held.Held + count > limit)
             {
                 throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limit, held.Held + count);
@@ -926,6 +937,7 @@ internal static class FormatPipeline
             }
 
             held.Add(at, bytes, count);
+            (lastStart, lastEnd) = (at, at + count);
         }
     }
 
