@@ -72,6 +72,37 @@ public class FontFileReadingTests
     }
 
     [Fact]
+    public void ALinkToADirectoryThatIsGoneIsPassedOver()
+    {
+        InTempDirectory(dir =>
+        {
+            File.Copy(TestFonts.FontPath("NotoSans-Regular.ttf"), Path.Combine(dir, "a.ttf"));
+            string target = Path.Combine(dir, "target"), link = Path.Combine(dir, "link");
+            Directory.CreateDirectory(target);
+            LinkDirectory(link, target);
+            Directory.Delete(target);
+            try
+            {
+                var collection = new FontCollection();
+                Assert.Equal(1, collection.AddDirectory(dir));
+                Assert.Throws<DirectoryNotFoundException>(() => collection.AddDirectory(target));
+            }
+            finally
+            {
+                // A link that points nowhere is a directory to Windows and a file elsewhere.
+                if (OperatingSystem.IsWindows())
+                {
+                    Directory.Delete(link);
+                }
+                else
+                {
+                    File.Delete(link);
+                }
+            }
+        });
+    }
+
+    [Fact]
     public void HangulJamoBringTheSyllablesTheyMake()
     {
         Typeface face = Mapped(0x1100, 0x1161, 0x11A8, 0xAC00, 0xAC01, 0xAC1C);
