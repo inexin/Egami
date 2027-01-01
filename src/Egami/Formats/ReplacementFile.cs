@@ -1,3 +1,5 @@
+using System.Runtime.Versioning;
+
 namespace Egami.Formats;
 
 /// <summary>
@@ -17,9 +19,9 @@ internal static class ReplacementFile
             BufferSize = bufferSize,
             Options = options,
         };
-        if (!OperatingSystem.IsWindows() && File.Exists(replaced))
+        if (!OperatingSystem.IsWindows() && ModeOf(replaced) is UnixFileMode mode)
         {
-            how.UnixCreateMode = File.GetUnixFileMode(replaced);
+            how.UnixCreateMode = mode;
         }
 
         return new FileStream(temporary, how);
@@ -31,9 +33,8 @@ internal static class ReplacementFile
     /// </summary>
     internal static void KeepMode(string temporary, string replaced)
     {
-        if (!OperatingSystem.IsWindows() && File.Exists(replaced))
+        if (!OperatingSystem.IsWindows() && ModeOf(replaced) is UnixFileMode wanted)
         {
-            UnixFileMode wanted = File.GetUnixFileMode(replaced);
             ChangeMode(File.GetUnixFileMode(temporary), wanted, () =>
             {
                 if (!OperatingSystem.IsWindows())
@@ -41,6 +42,25 @@ internal static class ReplacementFile
                     File.SetUnixFileMode(temporary, wanted);
                 }
             });
+        }
+    }
+
+    /// <summary>The mode of the file at <paramref name="path"/>, or null where there is none: no file, or a link to nothing.</summary>
+    [UnsupportedOSPlatform("windows")]
+    private static UnixFileMode? ModeOf(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            return File.GetUnixFileMode(path);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
         }
     }
 

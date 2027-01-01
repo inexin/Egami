@@ -526,6 +526,35 @@ public class MetadataEditingTests
         }
     }
 
+    // A link to nothing has no mode to keep: the result takes its place.
+    [Theory]
+    [InlineData("gone.jpg")]
+    [InlineData("gone/gone.jpg")]
+    public void ALosslessTransformReplacesALinkToNothing(string linksTo)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string folder = Directory.CreateTempSubdirectory("egami-metadata").FullName;
+        try
+        {
+            string source = Path.Combine(folder, "photo.jpg"), link = Path.Combine(folder, "turned.jpg");
+            File.WriteAllBytes(source, Jpeg());
+            File.CreateSymbolicLink(link, Path.Combine(folder, linksTo));
+
+            JpegTransform.Apply(source, link, new JpegTransformOptions { Operation = JpegTransformOperation.Rotate180 });
+
+            Assert.Null(File.ResolveLinkTarget(link, returnFinalTarget: false));
+            Assert.True(new FileInfo(link).Length > 0);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Fact]
     public void OtherFormatsAreRefused()
     {
