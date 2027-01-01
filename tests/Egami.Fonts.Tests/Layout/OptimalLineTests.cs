@@ -216,6 +216,21 @@ public sealed class OptimalLineTests
     }
 
     [Fact]
+    public void ConsecutiveHyphenLimitHoldsAroundAPieceTooWideForTheLine()
+    {
+        string text = string.Join(' ', Enumerable.Repeat("extraordinarily international considerable conventions", 3));
+        HyphenationOptions limit = new() { Dictionaries = AutoHyphenTests.Dictionaries(), MaxConsecutiveLines = 1 };
+        for (float width = 12; width <= 70; width += 1)
+        {
+            TextLayout layout = Paragraph.Create(text, Style(hyphens: true, hyphenation: limit)).Layout(width);
+            for (int i = 1; i < layout.Lines.Count; i++)
+            {
+                Assert.False(layout.Lines[i - 1].AutoHyphen && layout.Lines[i].AutoHyphen, $"Lines {i - 1} and {i} at {width}.");
+            }
+        }
+    }
+
+    [Fact]
     public void HyphenPenaltyAndDemeritsSteerTheChoice()
     {
         string text = "Extraordinarily conspicuous international hyphenation conventions considerably complicate typography.";

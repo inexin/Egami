@@ -157,6 +157,8 @@ public abstract partial class Canvas
     /// </summary>
     internal sealed class ShadowBlur(float sigma)
     {
+        public float Sigma => sigma;
+
         public void Apply(RasterOps operations) => operations.Blur(sigma, ColorSpace.Encoded, BlurMethod.Fast);
     }
 

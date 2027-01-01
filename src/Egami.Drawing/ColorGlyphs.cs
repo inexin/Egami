@@ -25,25 +25,31 @@ internal static class ColorGlyphDrawing
     /// <summary>Draws a blurred color glyph, or a shadow a file cannot hold, into an image, at no more than 1024 pixels a side, and the image onto the canvas.</summary>
     private static void DrawAsImage(Canvas canvas, Font font, Typeface face, ColorGlyph glyph, Vector2 origin, Paint paint, float sigma, Matrix3x2? glyphTransform)
     {
+        // The picture being saved draws the image under its own transform. The blur's sigma is in device pixels, so it is divided
+        // by that transform's scale here, and the image's resolution multiplied by it.
+        float device = canvas is PictureRecorder recorder ? recorder.DeviceScale * MathF.Sqrt(MathF.Abs(canvas.Matrix.GetDeterminant())) : 1;
+        if (!(device > 1e-6f && float.IsFinite(device)))
+        {
+            device = 1;
+        }
+
+        sigma /= device;
+
         // The image covers where the glyph lies in the text's coordinates: the box of its ink, or where that has no area, room for a
         // glyph that overhangs its em, slanted, turned and squeezed as Draw places it, and the blur around that.
-        float size = font.Size, unit = font.Scale, reach = 3 * sigma;
-        RectF box = Ink(face, glyph) is GlyphExtents { IsEmpty: false } e
-            ? RectF.FromEdges(e.XMin * unit, -e.YMax * unit, e.XMax * unit, -e.YMin * unit)
-            : RectF.FromEdges(-0.5f * size, -1.5f * size, 2 * size, 0.75f * size);
-        Matrix3x2 placed = (font.AppliedSynthesis & FontSynthesis.Italic) != 0 ? new Matrix3x2(1, 0, -Synthesis.Skew, 1, 0, 0) : Matrix3x2.Identity;
-        placed = placed * (glyphTransform ?? Matrix3x2.Identity) * Matrix3x2.CreateTranslation(origin);
-        RectF area = Canvas.MapRect(box, placed);
+        float size = font.Size, reach = 3 * sigma;
+        RectF box = InkBox(font, face, glyph) ?? RectF.FromEdges(-0.5f * size, -1.5f * size, 2 * size, 0.75f * size);
+        RectF area = Canvas.MapRect(box, Placed(font, origin, glyphTransform));
         if (area.IsEmpty)
         {
             return;
         }
 
-        // A blurred glyph needs no more than two pixels a unit. A sharp shadow has to stay sharp however small the font is: a
+        // A blurred glyph needs no more than two pixels a device pixel. A sharp shadow has to stay sharp however small the font is: a
         // picture may be drawn scaled up, so its image is no less than 256 pixels along its longer side. A glyph shrunk to under a
         // 256th of a unit gets no more for that: its scale would not stay a number.
         float longer = MathF.Max(area.Width, area.Height) + (2 * reach);
-        float scale = MathF.Min(sigma > 0 ? 2 : MathF.Max(2, 256 / MathF.Max(longer, 1f / 256)), 1022 / longer);
+        float scale = MathF.Min(sigma > 0 ? 2 * device : MathF.Max(2 * MathF.Max(1, device), 256 / MathF.Max(longer, 1f / 256)), 1022 / longer);
         float edge = reach + (1 / scale);
         area = RectF.FromEdges(area.Left - edge, area.Top - edge, area.Right + edge, area.Bottom + edge);
         if (!area.IsFinite)
@@ -61,6 +67,44 @@ internal static class ColorGlyphDrawing
         }
 
         canvas.DrawImage(image, new RectF(area.X, area.Y, image.Width / scale, image.Height / scale), paint: new SolidPaint(Rgba8.Black) { BlendMode = paint.BlendMode });
+    }
+
+    // The box of a glyph's ink about its origin, at the font's size and before it is placed; null where the ink has no bound.
+    private static RectF? InkBox(Font font, Typeface face, ColorGlyph glyph)
+    {
+        float unit = font.Scale;
+        return Ink(face, glyph) is GlyphExtents { IsEmpty: false } e
+            ? RectF.FromEdges(e.XMin * unit, -e.YMax * unit, e.XMax * unit, -e.YMin * unit)
+            : null;
+    }
+
+    // Takes a glyph from about its origin to where Draw puts it in the text's coordinates: slanted, then transformed, then moved.
+    private static Matrix3x2 Placed(Font font, Vector2 origin, Matrix3x2? glyphTransform)
+    {
+        Matrix3x2 slant = (font.AppliedSynthesis & FontSynthesis.Italic) != 0 ? new Matrix3x2(1, 0, -Synthesis.Skew, 1, 0, 0) : Matrix3x2.Identity;
+        return slant * (glyphTransform ?? Matrix3x2.Identity) * Matrix3x2.CreateTranslation(origin);
+    }
+
+    // The bounds of a glyph's layer: its ink and the reach of its blur. A layer blended with a mode that changes what lies under
+    // its empty pixels keeps the whole clip, as does a glyph whose ink has no bound.
+    private static RectF? LayerBounds(Canvas canvas, Font font, Typeface face, ColorGlyph glyph, Vector2 origin, BlendMode mode, float sigma, Matrix3x2? glyphTransform)
+    {
+        if (mode is BlendMode.Clear or BlendMode.Source or BlendMode.SourceIn or BlendMode.DestinationIn or BlendMode.SourceOut
+            or BlendMode.DestinationAtop or BlendMode.Modulate
+            || InkBox(font, face, glyph) is not RectF box)
+        {
+            return null;
+        }
+
+        // The reach is in device pixels. The least the transform stretches any direction turns it into local units.
+        Matrix3x2 m = canvas.Matrix;
+        float squares = (m.M11 * m.M11) + (m.M12 * m.M12) + (m.M21 * m.M21) + (m.M22 * m.M22);
+        float area = MathF.Abs(m.GetDeterminant());
+        float most = MathF.Sqrt((squares + MathF.Sqrt(MathF.Max(0, (squares * squares) - (4 * area * area)))) / 2);
+        float reach = ((3 * sigma * canvas.MaskBlurScale) + 2) / (area / most);
+        RectF placed = Canvas.MapRect(box, Placed(font, origin, glyphTransform));
+        RectF bounds = RectF.FromEdges(placed.Left - reach, placed.Top - reach, placed.Right + reach, placed.Bottom + reach);
+        return bounds.IsFinite ? bounds : null;
     }
 
     /// <summary>Draws a color glyph with its origin at a local point, at the font's size.</summary>
@@ -112,6 +156,7 @@ internal static class ColorGlyphDrawing
                 Opacity = alpha,
                 BlendMode = paint.BlendMode,
                 Filter = sigma > 0 ? new Canvas.ShadowBlur(sigma).Apply : null,
+                Bounds = LayerBounds(canvas, font, face, glyph, origin, paint.BlendMode, sigma, glyphTransform),
             });
         }
 
@@ -168,8 +213,7 @@ internal static class ColorGlyphDrawing
 
         canvas.RestoreToCount(count);
 
-        // A recording keeps the image it was given, and so may another canvas until every layer around it is closed.
-        if (canvas.DrawsAtOnce || (canvas is not PictureRecorder && !canvas.HasOpenLayer))
+        if (!canvas.MayKeepImages)
         {
             decoded?.Dispose();
         }

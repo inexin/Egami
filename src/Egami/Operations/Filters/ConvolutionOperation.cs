@@ -260,8 +260,8 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
             _three = op._column is not null && op._row is not null && op._full is null && !op._box && op._edge != EdgeMode.Transparent
                 && !_preserveAlpha && op._sharpen == 0 && op._offset == 0 && RowConverter<TPixel>.FourByte && Vector128.IsHardwareAccelerated;
             _ringLength = (op._full is null ? _width : _width + (2 * op._rx)) * 4;
-            _markWindows = !op._box && op._edge != EdgeMode.Transparent && !_preserveAlpha && op._sharpen == 0 && !_converter.Raw
-                && Math.Abs(Gain(op) - 1) > 1e-4f;
+            // Inks carry black where alpha would be, so their windows are never marked; their rows count as opaque.
+            _markWindows = !op._box && !_preserveAlpha && op._sharpen == 0 && !RowConverter<TPixel>.Ink && Math.Abs(Gain(op) - 1) > 1e-4f;
         }
 
         private static float Gain(ConvolutionOperation op)

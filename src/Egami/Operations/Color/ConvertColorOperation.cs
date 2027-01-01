@@ -94,7 +94,7 @@ internal sealed class ConvertColorOperation(ColorProfile target, ColorTransformO
             GrayProfiles.AddOrUpdate(target, bytes);
         }
 
-        metadata.IccProfile = bytes;
+        metadata.SetGrayProfile(bytes);
     }
 
     private static readonly ConditionalWeakTable<ColorProfile, byte[]> GrayProfiles = [];

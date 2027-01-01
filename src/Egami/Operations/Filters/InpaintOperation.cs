@@ -32,7 +32,7 @@ internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, IN
     private readonly Mask _mask;
     private readonly InpaintOptions _options;
     private readonly Disc _disc;
-    private SelfCopy _self;
+    private SelfCopy _self = new();
 
     internal InpaintOperation(Mask mask, InpaintOptions options)
     {
@@ -52,7 +52,7 @@ internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, IN
 
     public IRasterOperation? InArea(Rect area)
     {
-        return new InpaintOperation(_mask with { Offset = new Point(_mask.Offset.X - area.X, _mask.Offset.Y - area.Y) }, _options);
+        return new InpaintOperation(_mask with { Offset = new Point(_mask.Offset.X - area.X, _mask.Offset.Y - area.Y) }, _options) { _self = _self };
     }
 
     public void Run<TPixel>(OperationInput<TPixel> input)

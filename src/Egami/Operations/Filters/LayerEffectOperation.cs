@@ -28,6 +28,8 @@ internal sealed class LayerEffectOperation(
     /// <summary>Gets the layer's chain: recorded until bound, planned after.</summary>
     internal IReadOnlyList<IRasterOperation> Layer => layer;
 
+    public IReadOnlyList<IRasterOperation> Steps => layer;
+
     public (int X, int Y)? Reach => null;
 
     public Size OutputSize(Size input) => input;

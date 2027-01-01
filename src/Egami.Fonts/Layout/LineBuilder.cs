@@ -399,7 +399,7 @@ internal sealed partial class LineBuilder
                 int g = NextBreakableGrapheme(start);
                 while (g < first.Index)
                 {
-                    float w = Measure(start, g);
+                    float w = Measure(start, g) + AtLineStart(start, g);
                     if (w > width + Epsilon && (!shrinks || !CanShrink(false) || !FitsShrunk(start, g, w, width, -1, 0)))
                     {
                         break;
@@ -516,7 +516,8 @@ internal sealed partial class LineBuilder
         float half = EastAsianSpacing.Half(cp, _m.Advance[start], SizeAt(start));
         if (TrimmedBefore(start))
         {
-            return trims ? 0 : -half;
+            // On a character grid the mark keeps its trim: it already has whole cells, which hold its ink.
+            return trims || _paragraph.Style.CharacterStep is not null ? 0 : -half;
         }
 
         return !trims || _m.LeadAt(start) < 0 ? 0 : half;
@@ -649,7 +650,7 @@ internal sealed partial class LineBuilder
                 break;
             }
 
-            float w = Measure(start, point) + HyphenWidth(point);
+            float w = Measure(start, point) + HyphenWidth(point) + AtLineStart(start, point);
             if (w <= width + Epsilon)
             {
                 return point;
@@ -658,7 +659,7 @@ internal sealed partial class LineBuilder
             if (shrink)
             {
                 int before = p > 0 && points[p - 1] > start ? points[p - 1] : previousEnd;
-                float beforeWidth = p > 0 && points[p - 1] > start ? Measure(start, before) + HyphenWidth(before) : previousWidth;
+                float beforeWidth = p > 0 && points[p - 1] > start ? Measure(start, before) + HyphenWidth(before) + AtLineStart(start, before) : previousWidth;
                 if (FitsShrunk(start, point, w, width, before, beforeWidth))
                 {
                     return point;
@@ -2455,12 +2456,14 @@ internal sealed partial class LineBuilder
                 for (int g = start; g < b.Index; g = NextBreakableGrapheme(g))
                 {
                     int next = NextBreakableGrapheme(g);
-                    min = Math.Max(min, Measure(g, ContentEnd(g, next)) + IndentAt(g));
+                    int content = ContentEnd(g, next);
+                    min = Math.Max(min, Measure(g, content) + AtLineStart(g, content) + IndentAt(g));
                 }
             }
             else
             {
-                min = Math.Max(min, Measure(start, ContentEnd(start, b.Index)) + (b.IsSoftHyphen && !b.IsMandatory ? HyphenWidth(b.Index) : 0) + IndentAt(start));
+                int content = ContentEnd(start, b.Index);
+                min = Math.Max(min, Measure(start, content) + AtLineStart(start, content) + (b.IsSoftHyphen && !b.IsMandatory ? HyphenWidth(b.Index) : 0) + IndentAt(start));
             }
 
             start = b.Index;
@@ -2480,6 +2483,10 @@ internal sealed partial class LineBuilder
         // as Blink clamps it.
         return (min, Math.Max(min, max));
     }
+
+    /// <summary>What a piece is wider by where it starts a line: a mark trimmed against the one before it gets that back.</summary>
+    private float AtLineStart(int start, int contentEnd) =>
+        (_paragraph.Style.SpacingTrim & TextSpacingTrim.TrimAdjacent) != 0 ? Math.Max(0, -StartTrim(start, contentEnd)) : 0;
 
     /// <summary>A placeholder's box relative to the baseline, for the alignments that hang off the baseline.</summary>
     private (float Top, float Bottom) PlaceholderBox(Placeholder box) => box.Alignment switch
@@ -3162,7 +3169,7 @@ internal sealed partial class LineBuilder
 
         int styleIndex = _paragraph.RichText.SpanAt(Math.Max(line.Start, cut - 1)) + 1;
         float room = _paragraph.Ellipses![styleIndex].Glyphs.Advance;
-        if (cut > line.Start && float.IsFinite(width) && Measure(line.Start, cut) + room > width + Epsilon)
+        if (cut > line.Start && float.IsFinite(width) && Measure(line.Start, cut) + AtLineStart(line.Start, cut) + room > width + Epsilon)
         {
             // The boundaries are found once; text far wider than the width is passed over without measuring it.
             List<int> bounds = [];
@@ -3172,7 +3179,7 @@ internal sealed partial class LineBuilder
             }
 
             int at = bounds.Count - 1;
-            while (at > 0 && (_m.Width(line.Start, bounds[at]) > (2 * width) + 100 || Measure(line.Start, bounds[at]) + room > width + Epsilon))
+            while (at > 0 && (_m.Width(line.Start, bounds[at]) > (2 * width) + 100 || Measure(line.Start, bounds[at]) + AtLineStart(line.Start, bounds[at]) + room > width + Epsilon))
             {
                 at--;
             }
@@ -3197,7 +3204,7 @@ internal sealed partial class LineBuilder
             End = line.End,
             HardBreak = false,
             Runs = runs,
-            ContentWidth = Measure(line.Start, content) + ellipsis.Advance,
+            ContentWidth = Measure(line.Start, content) + AtLineStart(line.Start, content) + ellipsis.Advance,
             HangWidth = 0,
             Ascent = stepped.Ascent,
             Descent = stepped.Descent,

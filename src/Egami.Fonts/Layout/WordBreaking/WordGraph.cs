@@ -292,8 +292,15 @@ internal sealed class WordGraph
     }
 
     /// <summary>Writes the file form.</summary>
+    /// <exception cref="InvalidOperationException">The graph is longer than <see cref="Read"/> takes; nothing is written.</exception>
     public void Write(Stream output)
     {
+        if (_graph.Length > MaxGraphLength)
+        {
+            throw new InvalidOperationException(
+                $"The dictionary's word graph is {_graph.Length} bytes, more than the {MaxGraphLength} a compiled dictionary holds.");
+        }
+
         output.Write(Signature);
         output.WriteByte(Version);
         using DeflateWriteStream deflate = new(output, 9, DeflateFormat.Raw, leaveOpen: true);

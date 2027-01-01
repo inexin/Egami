@@ -20,7 +20,7 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
     private readonly Mask _mask;
     private readonly IReadOnlyList<IRasterOperation> _steps;
     private readonly MaskCoverage? _coverage;
-    private SelfCopy _self;
+    private readonly SelfCopy _self = new();
     private MaskCoverage? _ofCopy;
 
     // The mask is the raster the chain changes: earlier steps may change it where it lies, with no copy taken.
@@ -34,6 +34,8 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
     }
 
     public Raster? Reads => _mask.Source;
+
+    public IReadOnlyList<IRasterOperation> Steps => _steps;
 
     public void ReadsChanging() => _ofChanging = true;
 
@@ -68,7 +70,12 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
             coverage = coverage.Scanned(coverage.Source);
         }
 
-        Tone.MeasureScope inner = outer.WithMask(coverage);
+        // Where a step inside reads the raster the chain changes, measuring changes what that raster holds for a while: a mask
+        // of it is measured from a copy, taken as the scope starts, as the step takes one when it runs.
+        using Raster? start = outer.InPlace && coverage.Source.HasPlane(frames[0]) && Tone.MeasuredScopeOperation.Changing(_steps, _steps.Count, frames[0]) is not null
+            ? coverage.Source.Derive(_ => { }, cancellationToken)
+            : null;
+        Tone.MeasureScope inner = outer.WithMask(start is null ? coverage : coverage.Scanned(start));
         return new MaskScopeOperation(_mask, Tone.MeasuredScopeOperation.ResolveSteps(_steps, frames, inner.Area, inner, context, cancellationToken), coverage) { _ofChanging = _ofChanging };
     }
 

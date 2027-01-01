@@ -470,34 +470,59 @@ public sealed class FontCollection : IReadOnlyCollection<FontFamily>
         pending.Enqueue((directory, root, 0));
         while (pending.TryDequeue(out (string Path, string Real, int Depth) current))
         {
-            var entries = new FileSystemEnumerable<(string Path, bool Directory, bool Link)>(
-                current.Path,
-                static (ref FileSystemEntry e) => (e.ToSpecifiedFullPath(), e.IsDirectory, (e.Attributes & FileAttributes.ReparsePoint) != 0),
-                options);
-            foreach ((string path, bool isDirectory, bool link) in entries)
+            IEnumerator<(string Path, bool Directory, bool Link)>? entries = null;
+            try
             {
-                if (isDirectory)
+                while (true)
                 {
-                    if (recursive && current.Depth < MaxDirectoryDepth)
+                    (string path, bool isDirectory, bool link) = (string.Empty, false, false);
+                    try
                     {
-                        string real = link ? RealPath(path) : global::System.IO.Path.Combine(current.Real, global::System.IO.Path.GetFileName(path));
-                        if (visited.Add(real))
+                        entries ??= new FileSystemEnumerable<(string Path, bool Directory, bool Link)>(
+                            current.Path,
+                            static (ref FileSystemEntry e) => (e.ToSpecifiedFullPath(), e.IsDirectory, (e.Attributes & FileAttributes.ReparsePoint) != 0),
+                            options).GetEnumerator();
+                        if (!entries.MoveNext())
                         {
-                            pending.Enqueue((path, real, current.Depth + 1));
+                            break;
                         }
+
+                        (path, isDirectory, link) = entries.Current;
+                    }
+                    catch (IOException) when (current.Depth > 0)
+                    {
+                        // A directory below the one asked for that cannot be opened, because it is gone or is a link to one that
+                        // is, holds no fonts.
+                        break;
                     }
 
-                    continue;
-                }
+                    if (isDirectory)
+                    {
+                        if (recursive && current.Depth < MaxDirectoryDepth)
+                        {
+                            string real = link ? RealPath(path) : global::System.IO.Path.Combine(current.Real, global::System.IO.Path.GetFileName(path));
+                            if (visited.Add(real))
+                            {
+                                pending.Enqueue((path, real, current.Depth + 1));
+                            }
+                        }
 
-                string ext = global::System.IO.Path.GetExtension(path);
-                if (ext.Equals(".ttf", StringComparison.OrdinalIgnoreCase) || ext.Equals(".otf", StringComparison.OrdinalIgnoreCase)
-                    || ext.Equals(".ttc", StringComparison.OrdinalIgnoreCase) || ext.Equals(".otc", StringComparison.OrdinalIgnoreCase)
-                    || ext.Equals(".woff", StringComparison.OrdinalIgnoreCase) || ext.Equals(".woff2", StringComparison.OrdinalIgnoreCase)
-                    || ext.Equals(".eot", StringComparison.OrdinalIgnoreCase) || ext.Equals(".dfont", StringComparison.OrdinalIgnoreCase))
-                {
-                    yield return path;
+                        continue;
+                    }
+
+                    string ext = global::System.IO.Path.GetExtension(path);
+                    if (ext.Equals(".ttf", StringComparison.OrdinalIgnoreCase) || ext.Equals(".otf", StringComparison.OrdinalIgnoreCase)
+                        || ext.Equals(".ttc", StringComparison.OrdinalIgnoreCase) || ext.Equals(".otc", StringComparison.OrdinalIgnoreCase)
+                        || ext.Equals(".woff", StringComparison.OrdinalIgnoreCase) || ext.Equals(".woff2", StringComparison.OrdinalIgnoreCase)
+                        || ext.Equals(".eot", StringComparison.OrdinalIgnoreCase) || ext.Equals(".dfont", StringComparison.OrdinalIgnoreCase))
+                    {
+                        yield return path;
+                    }
                 }
+            }
+            finally
+            {
+                entries?.Dispose();
             }
         }
     }

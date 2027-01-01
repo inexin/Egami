@@ -52,6 +52,53 @@ public class ConvolutionTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Edges))]
+    public void OpaqueWindowsTakeTheWeightedSumAsItIs(EdgeMode edge)
+    {
+        ConvolutionKernel twice = new(3, 3, [0, 0, 0, 0, 2, 0, 0, 0, 0]);
+        ConvolutionKernel twiceSeparable = ConvolutionKernel.Separable([0, 2, 0], [0, 1, 0]);
+        foreach (ConvolutionKernel kernel in (ConvolutionKernel[])[twice, twiceSeparable])
+        {
+            using Raster<Rgba8> straight = Raster.Create(9, 9, new Rgba8(60, 60, 60, 255));
+            using Raster<Rgba8> straightResult = straight.Derive(ops => ops.Convolve(kernel, edge), Ct);
+            Assert.Equal(new Rgba8(120, 120, 120, 255), straightResult.GetPixel(4, 4));
+
+            using Raster<Rgb8> plain = Raster.Create(9, 9, new Rgb8(60, 60, 60));
+            using Raster<Rgb8> plainResult = plain.Derive(ops => ops.Convolve(kernel, edge), Ct);
+            Assert.Equal(new Rgb8(120, 120, 120), plainResult.GetPixel(4, 4));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Edges))]
+    public void OpaquePremultipliedPixelsStayOpaqueWhereWeightsDoNotSumToOne(EdgeMode edge)
+    {
+        ConvolutionKernel edges = new(3, 3, [0, -1, 0, -1, 4, -1, 0, -1, 0], offset: 0.5f);
+        using Raster<PremulRgba8> rgba = Raster.Create(9, 9, new PremulRgba8(60, 90, 120, 255));
+        using Raster<PremulRgba8> rgbaResult = rgba.Derive(ops => ops.Convolve(edges, edge), Ct);
+        Assert.Equal(new PremulRgba8(128, 128, 128, 255), rgbaResult.GetPixel(4, 4));
+
+        using Raster<PremulBgra8> bgra = Raster.Create(9, 9, new PremulBgra8(120, 90, 60, 255));
+        using Raster<PremulBgra8> bgraResult = bgra.Derive(ops => ops.Convolve(edges, edge), Ct);
+        Assert.Equal(new PremulBgra8(128, 128, 128, 255), bgraResult.GetPixel(4, 4));
+
+        using Raster<PremulRgbaF32> floats = Raster.Create(9, 9, new PremulRgbaF32(0.25f, 0.5f, 0.75f, 1));
+        using Raster<PremulRgbaF32> floatResult = floats.Derive(ops => ops.Convolve(edges, edge), Ct);
+        Assert.Equal(1, floatResult.GetPixel(4, 4).A);
+        Assert.Equal(0.5f, floatResult.GetPixel(4, 4).R, 4);
+    }
+
+    [Theory]
+    [MemberData(nameof(Edges))]
+    public void BlackInkIsFilteredAsANumberWhereWeightsDoNotSumToOne(EdgeMode edge)
+    {
+        ConvolutionKernel half = new(3, 3, [0, 0, 0, 0, 0.5f, 0, 0, 0, 0]);
+        using Raster<Cmyk8> inks = Raster.Create(9, 9, new Cmyk8(100, 120, 140, 255));
+        using Raster<Cmyk8> result = inks.Derive(ops => ops.Convolve(half, edge), Ct);
+        Assert.InRange(result.GetPixel(4, 4).K, 127, 128);
+    }
+
     [Fact]
     public void BlurBoxAndSharpenMatchTheirDefinitions()
     {

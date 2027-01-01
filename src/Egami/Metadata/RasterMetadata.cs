@@ -507,6 +507,38 @@ public sealed partial class RasterMetadata
         ColorSpace = ColorSpaceHint.EmbeddedIcc;
     }
 
+    // The gray profile gray pixels were given, and the RGB one it is the gray form of: the profile for the same pixels held or
+    // saved as RGB.
+    private GrayForm? _grayForm;
+
+    private sealed record GrayForm(ReadOnlyMemory<byte> Gray, ReadOnlyMemory<byte> Rgb);
+
+    /// <summary>Replaces the RGB profile of gray pixels with its gray form, and keeps both.</summary>
+    internal void SetGrayProfile(ReadOnlyMemory<byte> gray)
+    {
+        if (!IccProfile.Span.SequenceEqual(gray.Span))
+        {
+            _grayForm = new GrayForm(gray, IccProfile);
+        }
+
+        IccProfile = gray;
+    }
+
+    /// <summary>
+    /// Returns <paramref name="icc"/> in the form for gray or RGB pixels, when it is one of the two kept and the other is asked
+    /// for; else as it is.
+    /// </summary>
+    internal ReadOnlyMemory<byte> ProfileForm(ReadOnlyMemory<byte> icc, bool gray)
+    {
+        if (_grayForm is not GrayForm form)
+        {
+            return icc;
+        }
+
+        ReadOnlyMemory<byte> other = gray ? form.Rgb : form.Gray;
+        return icc.Span.SequenceEqual(other.Span) ? (gray ? form.Gray : form.Rgb) : icc;
+    }
+
     /// <summary>Gets whether there is IPTC, parsed or not.</summary>
     internal bool HasIptc => _iptc is not null || !_iptcSource.IsEmpty;
 
@@ -541,6 +573,7 @@ public sealed partial class RasterMetadata
             _iptcSource = _iptcSource,
             _iptcLimit = _iptcLimit,
             IccProfile = IccProfile.ToArray(),
+            _grayForm = _grayForm,
             Xmp = _xmpView is null ? Xmp.ToArray() : default,
             ColorSpace = ColorSpace,
             Gamma = Gamma,
@@ -586,6 +619,7 @@ public sealed partial class RasterMetadata
         Exif = source.Exif;
         ShareIptc(source);
         IccProfile = source.IccProfile;
+        _grayForm = source._grayForm;
         _xmp = source._xmp;
         _xmpView = source._xmpView;
         _xmpParsed = source._xmpParsed;

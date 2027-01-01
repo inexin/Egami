@@ -52,6 +52,9 @@ internal interface IScope
 
     /// <summary>Checks every step of the sub-chain keeps the size of the area it runs on, in an image of <paramref name="size"/>.</summary>
     void Validate(Size size);
+
+    /// <summary>Gets the sub-chain: recorded until bound, planned after.</summary>
+    IReadOnlyList<IRasterOperation> Steps { get; }
 }
 
 /// <summary>

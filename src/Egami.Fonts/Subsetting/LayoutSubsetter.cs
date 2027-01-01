@@ -453,7 +453,7 @@ internal sealed class LayoutTableWriter
 
         // The lookups each is written with: those the subset drops are left out.
         int ca = fa == 0 ? 0 : U16(d, fa + 2), cb = fb == 0 ? 0 : U16(d, fb + 2);
-        steps += ca;
+        steps += ca + cb;
         int i = 0, j = 0;
         while (true)
         {

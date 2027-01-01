@@ -11,11 +11,21 @@ namespace Egami.Operations.Scopes;
 /// from the original, as ImageMagick's -channel does. A sub-chain of color matrices never gets here: RasterOps turns it into one
 /// matrix whose other rows are the identity.
 /// </summary>
-internal sealed class ChannelScopeOperation(ColorChannels channels, IReadOnlyList<IRasterOperation> steps) : IRasterOperation, IAreaStep, IScope, Tone.IMeasuredScope
+internal sealed class ChannelScopeOperation(ColorChannels channels, IReadOnlyList<IRasterOperation> steps) : IRasterOperation, IAreaStep, IScope, Tone.IMeasuredScope, Geometry.IHoldsBuffers
 {
+    public IReadOnlyList<IRasterOperation> Steps => steps;
+
     public Size OutputSize(Size input)
     {
         return input;
+    }
+
+    public void ReleaseBuffers()
+    {
+        foreach (IRasterOperation step in steps)
+        {
+            (step as Geometry.IHoldsBuffers)?.ReleaseBuffers();
+        }
     }
 
     public IRasterOperation Bind(Func<Colors.LinearCurve?> curve)

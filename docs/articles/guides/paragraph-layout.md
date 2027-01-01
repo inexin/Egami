@@ -41,8 +41,10 @@ Egami.Fonts ships ICU's word lists for Thai, Lao, Khmer and Myanmar, the ones br
 `WordDictionaries.BuiltIn`: a `WordDictionary` per `Script`, each loaded the first time a lookup asks for it. A dictionary
 answers `Contains` for a word, spelled exactly; `WordDictionary.FromWords` makes one from your own words, `WithWords` adds
 names and terms to a copy, and `Load` reads a UTF-8 list with one word per line (lines starting with `#` are comments) or the
-compiled `.edict` form `Save` writes. `new WordDictionaries(WordDictionaries.BuiltIn)` copies the set to add a script Egami
-ships no list for, such as Tai Tham, or to replace one; `WordDictionaries.None` is the empty set.
+compiled `.edict` form `Save` writes. That form holds a word graph of at most 16 MiB: `Save` throws
+`InvalidOperationException` for a larger dictionary, which still works in memory.
+`new WordDictionaries(WordDictionaries.BuiltIn)` copies the set to add a script Egami ships no list for, such as Tai Tham, or
+to replace one; `WordDictionaries.None` is the empty set.
 
 Line breaking uses the built-in set unless `LineBreakOptions.Dictionaries` names another, and `WordDictionaries.None` turns
 dictionary breaks off. Inside each run of one script's complex-context (line breaking class SA) letters the segmenter matches

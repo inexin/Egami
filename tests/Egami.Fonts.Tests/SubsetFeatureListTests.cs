@@ -36,6 +36,18 @@ public class SubsetFeatureListTests
         Assert.InRange(compared.Value, 0, 1 << 21);
     }
 
+    [Fact]
+    public void TheStepsCountTheLookupsOfBothFeaturesCompared()
+    {
+        // The second feature names 5,000 lookups that the font does not have before the one it does.
+        const int Missing = 5000;
+        byte[] first = Join(U16(0), U16(1), U16(0));
+        byte[] second = Join(U16(0), U16(Missing + 1), Repeat(Missing, U16(100)), U16(1));
+        var compared = new StrongBox<long>();
+        Write(Gsub(2, [0, 1], [first, second]), compared);
+        Assert.InRange(compared.Value, Missing, 2 * Missing);
+    }
+
     private static int FeatureCount(byte[] table) => BinaryPrimitives.ReadUInt16BigEndian(table.AsSpan(BinaryPrimitives.ReadUInt16BigEndian(table.AsSpan(6))));
 
     private static byte[] Write(byte[] gsub, StrongBox<long> compared)

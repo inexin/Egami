@@ -113,7 +113,18 @@ internal sealed class EgdrWriter
     private readonly Dictionary<Raster, int> _images = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<Path, int> _paths = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<EncodedImage, int> _encoded = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<Picture, int> _pictures = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<(Picture, float), int> _pictures = [];
+    private readonly Dictionary<Picture, bool> _scaled = new(ReferenceEqualityComparer.Instance);
+
+    // The most scales one picture is written for, so that a file stays in proportion to its pictures however they are drawn; a
+    // further scale takes the nearest of them.
+    private const int MaxScales = 16;
+    private readonly Dictionary<Picture, List<float>> _scales = new(ReferenceEqualityComparer.Instance);
+    private readonly Stack<Matrix3x2> _saved = new();
+
+    // The transform of the call being written, and the scale the picture holding it is drawn under.
+    private Matrix3x2 _matrix = Matrix3x2.Identity;
+    private float _scale = 1;
 
     private bool _cmyk;
 
@@ -209,12 +220,21 @@ internal sealed class EgdrWriter
         return index;
     }
 
-    private int DrawingIndex(Picture picture)
+    private int DrawingIndex(Picture picture, float scale = 1)
     {
-        if (_pictures.TryGetValue(picture, out int index))
+        // A picture whose images of blurred glyphs depend on the scale it is drawn under is written once for each scale.
+        scale = DependsOnScale(picture) ? WrittenScale(picture, scale) : 1;
+        (Picture, float) key = (picture, scale);
+        if (_pictures.TryGetValue(key, out int index))
         {
             return index;
         }
+
+        Matrix3x2 outerMatrix = _matrix;
+        float outerScale = _scale;
+        int outerSaves = _saved.Count;
+        _matrix = Matrix3x2.Identity;
+        _scale = scale;
 
         // Everything a call refers to is written before the picture's own chunk; the inks go just before it.
         Buffer b = new();
@@ -223,6 +243,19 @@ internal sealed class EgdrWriter
         b.U32((uint)calls.Length);
         for (int i = 0; i < calls.Length; i++)
         {
+            switch (calls[i])
+            {
+                case SaveCall or SaveLayerCall:
+                    _saved.Push(_matrix);
+                    break;
+                case RestoreCall when _saved.Count > outerSaves:
+                    _matrix = _saved.Pop();
+                    break;
+                case SetMatrixCall set:
+                    _matrix = set.Matrix;
+                    break;
+            }
+
             try
             {
                 WriteCall(b, calls[i]);
@@ -264,9 +297,90 @@ internal sealed class EgdrWriter
 
         Chunk(Egdr.DrawingChunk, b.Span);
         index = _pictures.Count;
-        _pictures[picture] = index;
+        _pictures[key] = index;
+
+        while (_saved.Count > outerSaves)
+        {
+            _saved.Pop();
+        }
+
+        _matrix = outerMatrix;
+        _scale = outerScale;
         return index;
     }
+
+    private float WrittenScale(Picture picture, float scale)
+    {
+        if (!_scales.TryGetValue(picture, out List<float>? written))
+        {
+            _scales[picture] = written = [];
+        }
+
+        if (written.Contains(scale))
+        {
+            return scale;
+        }
+
+        if (written.Count < MaxScales)
+        {
+            written.Add(scale);
+            return scale;
+        }
+
+        return written.MinBy(other => MathF.Abs(MathF.Log(other / scale)));
+    }
+
+    // The scale of what is drawn under a transform within the picture being written.
+    private float ScaleUnder(Matrix3x2 transform) => _scale * MathF.Sqrt(MathF.Abs(transform.GetDeterminant()));
+
+    private bool DependsOnScale(Picture picture)
+    {
+        if (!_scaled.TryGetValue(picture, out bool depends))
+        {
+            foreach (DrawingCall call in picture.Calls)
+            {
+                depends = call switch
+                {
+                    DrawGlyphRunCall c => (c.Paint.Blur is { Sigma: > 0 } || c.Paint is SolidPaint { Silhouette: true }) && HasColorGlyphs(c.Run),
+                    DrawPictureCall c => DependsOnScale(c.Picture),
+                    _ => false,
+                };
+                depends = depends || DependsOnScale(PaintOf(call));
+                if (depends)
+                {
+                    break;
+                }
+            }
+
+            _scaled[picture] = depends;
+        }
+
+        return depends;
+    }
+
+    // Whether a paint draws a picture that depends on the scale it is drawn under.
+    private bool DependsOnScale(Paint? paint) => paint switch
+    {
+        PicturePaint p => DependsOnScale(p.Picture),
+        BlendPaint b => DependsOnScale(b.Destination) || DependsOnScale(b.Source),
+        ColorMatrixPaint m => DependsOnScale(m.Source),
+        _ => false,
+    };
+
+    private static Paint? PaintOf(DrawingCall call) => call switch
+    {
+        DrawPaintCall c => c.Paint,
+        DrawRectCall c => c.Paint,
+        DrawRoundRectCall c => c.Paint,
+        DrawOvalCall c => c.Paint,
+        DrawPathCall c => c.Paint,
+        DrawPointsCall c => c.Paint,
+        DrawImageMaskCall c => c.Paint,
+        DrawGlyphRunCall c => c.Paint,
+        DrawMeshCall c => c.Paint,
+        DrawPatchCall c => c.Paint,
+        _ => null,
+    };
 
     private static bool HasColorGlyphs(GlyphRun run)
     {
@@ -461,7 +575,7 @@ internal sealed class EgdrWriter
                     // glyphs as the clips, fills and images they draw with, in a picture of their own.
                     if (HasColorGlyphs(c.Run))
                     {
-                        var recorder = new PictureRecorder(RectF.FromEdges(-1e6f, -1e6f, 1e6f, 1e6f)) { ExpandText = true };
+                        var recorder = new PictureRecorder(RectF.FromEdges(-1e6f, -1e6f, 1e6f, 1e6f)) { ExpandText = true, DeviceScale = ScaleUnder(_matrix) };
                         recorder.DrawGlyphRun(c.Run, c.Origin, c.Paint);
                         WriteCall(b, new DrawPictureCall(recorder.Finish(), Matrix3x2.Identity, null, false));
                         break;
@@ -657,7 +771,7 @@ internal sealed class EgdrWriter
 
             case DrawPictureCall c:
                 {
-                    int picture = DrawingIndex(c.Picture);
+                    int picture = DrawingIndex(c.Picture, ScaleUnder(c.Matrix * _matrix));
                     Buffer? paint = c.Paint is null ? null : PaintBytes(c.Paint);
                     b.Op(Egdr.Op.DrawPicture);
                     b.U32((uint)picture);
@@ -745,7 +859,10 @@ internal sealed class EgdrWriter
     }
 
     /// <summary>A paint's bytes; images and pictures it uses are written as chunks first.</summary>
-    private Buffer PaintBytes(Paint paint)
+    private Buffer PaintBytes(Paint paint) => PaintBytes(paint, Matrix3x2.Identity);
+
+    // The same for a paint placed by the local matrices of the paints that hold it.
+    private Buffer PaintBytes(Paint paint, Matrix3x2 outer)
     {
         Buffer b = new();
         if (paint.Overprint != Overprint.Off)
@@ -821,7 +938,8 @@ internal sealed class EgdrWriter
                 break;
             case BlendPaint bp:
                 {
-                    Buffer destination = PaintBytes(bp.Destination), source = PaintBytes(bp.Source);
+                    Matrix3x2 inner = bp.LocalMatrix * outer;
+                    Buffer destination = PaintBytes(bp.Destination, inner), source = PaintBytes(bp.Source, inner);
                     b.U8((byte)Egdr.PaintKind.Blend);
                     Common(b, paint);
                     b.Append(destination);
@@ -832,7 +950,7 @@ internal sealed class EgdrWriter
 
             case ColorMatrixPaint cm:
                 {
-                    Buffer source = PaintBytes(cm.Source);
+                    Buffer source = PaintBytes(cm.Source, cm.LocalMatrix * outer);
                     b.U8((byte)Egdr.PaintKind.ColorMatrix);
                     Common(b, paint);
                     b.Append(source);
@@ -849,7 +967,7 @@ internal sealed class EgdrWriter
 
             case PicturePaint dp:
                 {
-                    int picture = DrawingIndex(dp.Picture);
+                    int picture = DrawingIndex(dp.Picture, ScaleUnder(dp.LocalMatrix * outer * _matrix));
                     b.U8((byte)Egdr.PaintKind.Picture);
                     Common(b, paint);
                     b.U32((uint)picture);

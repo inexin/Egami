@@ -152,14 +152,28 @@ public sealed class ToneCurve
 
     /// <summary>
     /// Returns whether straight lines between <paramref name="table"/>'s evenly spaced entries stay within 1/1000 of the curve from
-    /// cell <paramref name="first"/> on. Only cells that change by more than 2/1000 are evaluated again, at their middle.
+    /// cell <paramref name="first"/> on. Only cells that change by more than 2/1000 are evaluated again, at their quarters, thirds
+    /// and middle: at the middle alone, a ramp centred on it looks like a straight line.
     /// </summary>
     internal bool FitsTable(ReadOnlySpan<float> table, int first)
     {
         for (int i = first; i < table.Length - 1; i++)
         {
             float a = table[i], b = table[i + 1];
-            if (Math.Abs(b - a) > 0.002f && Math.Abs(Map((i + 0.5) / (table.Length - 1)) - ((a + b) / 2.0)) > 0.001)
+            if (Math.Abs(b - a) > 0.002f && !IsStraight(i, a, b, table.Length - 1))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool IsStraight(int cell, double a, double b, int cells)
+    {
+        foreach (double at in (ReadOnlySpan<double>)[0.5, 0.25, 0.75, 1.0 / 3, 2.0 / 3])
+        {
+            if (Math.Abs(Map((cell + at) / cells) - (a + ((b - a) * at))) > 0.001)
             {
                 return false;
             }

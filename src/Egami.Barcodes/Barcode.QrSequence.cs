@@ -108,7 +108,18 @@ public sealed partial class Barcode
         int Bits(int start, int end) =>
             QrEncoder.Bits(new QrEncoder.Input(data[start..end], kanji, eci, Gs1: false, (0, count, parity)), range).Count;
 
-        List<(int Start, int End)> parts = Split(cuts, count, Bits, MostQrBits, limit => limit / 3, parameter);
+        List<(int Start, int End)> parts;
+        try
+        {
+            parts = Split(cuts, count, Bits, MostQrBits, limit => limit / 3, parameter);
+        }
+        catch (ArgumentException) when (options.Version is null && range == 1)
+        {
+            // Data this large goes into the largest versions, whose longer counts need fewer segments.
+            range = 2;
+            parts = Split(cuts, count, Bits, MostQrBits, limit => limit / 3, parameter);
+        }
+
         var symbols = new List<Barcode>(count);
         for (int i = 0; i < parts.Count; i++)
         {

@@ -24,6 +24,44 @@ public class PaintEdgeCaseTests
         GradientTests.Close(new RgbaF32(1 - t, 0, t, 1), GradientTests.Pixels(sweep, 100, 100)[(y * 100) + x], 0.01f);
     }
 
+    [Theory]
+    [InlineData(450, 810, 90, 450)]
+    [InlineData(-450, -90, -90, 270)]
+    [InlineData(720, 1080, 0, 360)]
+    [InlineData(-630, -540, 90, 180)]
+    public void ASweepSeveralTurnsAwayDrawsAsTheOneNearer(float start, float end, float nearStart, float nearEnd)
+    {
+        RgbaF32[] far = Draw(start, end), near = Draw(nearStart, nearEnd);
+        // Where both ranges take a direction in, they agree.
+        for (int y = 0; y < 100; y++)
+        {
+            for (int x = 0; x < 100; x++)
+            {
+                float degrees = ((MathF.Atan2(y + 0.5f - 50, x + 0.5f - 50) * (180 / MathF.PI)) + 360) % 360;
+                if ((((degrees - nearStart) % 360) + 360) % 360 <= nearEnd - nearStart)
+                {
+                    GradientTests.Close(near[(y * 100) + x], far[(y * 100) + x], 0.01f);
+                }
+            }
+        }
+
+        static RgbaF32[] Draw(float from, float to) =>
+            GradientTests.Pixels(new SweepGradient(new Vector2(50, 50), from, to, new GradientStop(0, Red), new GradientStop(0.5f, Green), new GradientStop(1, Blue)), 100, 100);
+    }
+
+    [Theory]
+    [InlineData(-450, 270)]
+    [InlineData(90, 810)]
+    [InlineData(-400, 300)]
+    public void ASweepLongerThanOneTurnRunsOnAcrossTheXAxis(float start, float end)
+    {
+        var sweep = new SweepGradient(new Vector2(50, 50), start, end, new GradientStop(0, Red), new GradientStop(1, Blue));
+        RgbaF32[] pixels = GradientTests.Pixels(sweep, 100, 100);
+
+        // Just above and just below the positive x axis.
+        GradientTests.Close(pixels[(50 * 100) + 95], pixels[(49 * 100) + 95], 0.01f);
+    }
+
     [Fact]
     public void ASweepLeavesAnglesOutsideItsRangeAtTheNearerEndOfTheCircle()
     {

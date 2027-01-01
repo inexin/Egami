@@ -442,7 +442,7 @@ internal sealed class SweepGeometry(Matrix3x2 inverse, Vector2 center, float sta
         }
     }
 
-    // A range that reaches past 0 or 360 takes the angles that are a whole turn away from it.
+    // A range that reaches past 0 or 360 takes the angles that are whole turns away from it.
     private void Turn(Span<float> t)
     {
         float span = endAngle - startAngle;
@@ -454,7 +454,10 @@ internal sealed class SweepGeometry(Matrix3x2 inverse, Vector2 center, float sta
                 continue;
             }
 
-            float turned = degrees < startAngle ? degrees + 360 : degrees - 360;
+            // The angle in the same direction the fewest whole turns away: down from above the end, up from below the start.
+            float turned = degrees > endAngle
+                ? degrees - (360 * MathF.Ceiling((degrees - endAngle) / 360))
+                : degrees + (360 * MathF.Ceiling((startAngle - degrees) / 360));
             if (turned >= startAngle && turned <= endAngle)
             {
                 t[i] = (turned - startAngle) * _scale;

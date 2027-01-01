@@ -51,7 +51,7 @@ internal static class Search
             });
         }
 
-        List<Found> first = Merge(RunJobs(jobs, threads));
+        List<Found> first = Merge(image, inverted: false, RunJobs(jobs, threads));
         var results = first.Select(f => ToResult(f, false)).ToList();
         if (tryInverted && !(firstOnly && results.Count > 0))
         {
@@ -59,7 +59,7 @@ internal static class Search
             BitImage? swapped = matrix ? local?.Complement() : null;
             jobs = Jobs(image, true, swapped, ReferenceEquals(global, local) ? swapped ?? local.Complement() : global.Complement(), formats, effort, fullAscii, first);
             jobs.Add(() => linearInverted);
-            results.AddRange(Merge(RunJobs(jobs, threads)).Select(f => ToResult(f, true)));
+            results.AddRange(Merge(image, inverted: true, RunJobs(jobs, threads)).Select(f => ToResult(f, true)));
         }
 
         return results;
@@ -147,7 +147,7 @@ internal static class Search
     }
 
     /// <summary>Keeps one result per symbol: the same format and text found again near the same place is a duplicate.</summary>
-    private static List<Found> Merge(List<Found> results)
+    private static List<Found> Merge(LuminanceImage image, bool inverted, List<Found> results)
     {
         var kept = new List<Found>();
         Found[] matrices = [.. results.Where(f => IsMatrix(f.Data.Format))];
@@ -161,7 +161,7 @@ internal static class Search
             }
 
             bool duplicate = kept.Any(k => k.Data.Format == found.Data.Format && k.Data.Text == found.Data.Text
-                && SamePlace(k.Corners, found.Corners, found.Data.Format));
+                && SamePlace(k.Corners, found.Corners, found.Data.Format) && !TwoLabels(image, inverted, k, found));
             if (!duplicate)
             {
                 kept.Add(found);
@@ -187,6 +187,26 @@ internal static class Search
         Vector2 along = a[1] - a[0];
         return Vector2.Distance(first, second) < Size(a) + Size(b)
             && ((format & DataBarCollector.Formats) != 0 || MathF.Abs(Vector2.Dot(second - first, along)) <= along.LengthSquared() / 2);
+    }
+
+    /// <summary>Whether two linear reads lined up along each other are two symbols all the same, with light picture between them.</summary>
+    private static bool TwoLabels(LuminanceImage image, bool inverted, Found a, Found b)
+    {
+        BarcodeFormat format = a.Data.Format;
+        if (IsMatrix(format) || (format & DataBarCollector.Formats) != 0)
+        {
+            return false;
+        }
+
+        // A result's corners are its first line's ends and its last line's, the latter the other way round; a read of one line
+        // has two corners. All are in the source image's coordinates.
+        var offset = new Vector2(image.Left, image.Top);
+        ((Vector2 From, Vector2 To) Top, (Vector2 From, Vector2 To) Bottom) Lines(Vector2[] c) =>
+            c.Length == 4 ? ((c[0] - offset, c[1] - offset), (c[3] - offset, c[2] - offset)) : ((c[0] - offset, c[1] - offset), (c[0] - offset, c[1] - offset));
+        var first = Lines(a.Corners);
+        var second = Lines(b.Corners);
+        int light = -1;
+        return LinearScanner.Apart(image, inverted, first.Top, first.Bottom, ((second.Top.From + second.Bottom.From) / 2, (second.Top.To + second.Bottom.To) / 2), ref light);
     }
 
     private static bool IsMatrix(BarcodeFormat format) => (format & (BarcodeFormat.Matrix | BarcodeFormat.MaxiCode | BarcodeFormat.MicroPdf417)) != 0;

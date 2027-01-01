@@ -19,7 +19,7 @@ internal sealed class DrawImageOperation(
     Raster image, Rect sourceArea, Point position, float opacity, BlendMode mode = BlendMode.SourceOver, bool linear = false, Colors.LinearCurve? curve = null)
     : IRasterOperation, ILinearLight, Scopes.IAreaTranslatable, IHoldsBuffers, IReadsRaster
 {
-    private SelfCopy _self;
+    private SelfCopy _self = new();
 
     /// <summary>Initializes a new instance of the <see cref="DrawImageOperation"/> class that draws the whole image.</summary>
     public DrawImageOperation(Raster image, Point position, float opacity, BlendMode mode = BlendMode.SourceOver, bool linear = false)
@@ -37,7 +37,7 @@ internal sealed class DrawImageOperation(
     public IRasterOperation WithCurve(Colors.LinearCurve curve) => new DrawImageOperation(image, sourceArea, position, opacity, mode, linear, curve);
 
     public IRasterOperation? InArea(Rect area) =>
-        new DrawImageOperation(image, sourceArea, new Point(position.X - area.X, position.Y - area.Y), opacity, mode, linear, curve);
+        new DrawImageOperation(image, sourceArea, new Point(position.X - area.X, position.Y - area.Y), opacity, mode, linear, curve) { _self = _self };
 
     public void ReleaseBuffers() => _self.Release();
 

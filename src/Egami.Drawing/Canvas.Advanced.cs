@@ -102,7 +102,9 @@ public abstract partial class Canvas
             throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), context.Limits.MaxTotalBytes, bytes);
         }
 
-        using Raster<RgbaF32> image = Raster.Create<RgbaF32>(w, h, context);
+        // Where the image may be kept, it goes with what keeps it, as a caller's image does.
+        Raster<RgbaF32> image = Raster.Create<RgbaF32>(w, h, context);
+        using Raster<RgbaF32>? owned = MayKeepImages ? null : image;
         using (RasterCanvas<RgbaF32> mask = image.CreateCanvas())
         {
             mask.Translate(-x0, -y0);
@@ -113,7 +115,7 @@ public abstract partial class Canvas
         if (painted is not null)
         {
             // The paint is drawn in local coordinates, so gradients and images follow the transform as FillPath's do.
-            using RasterCanvas<RgbaF32> canvas = painted.CreateCanvas();
+            using RasterCanvas<RgbaF32> canvas = new(painted) { BlurScale = MaskBlurScale };
             canvas.SetMatrix(m * Matrix3x2.CreateTranslation(-x0, -y0));
             canvas.FillPath(path, fill! with { BlendMode = BlendMode.SourceOver, Opacity = 1 });
         }

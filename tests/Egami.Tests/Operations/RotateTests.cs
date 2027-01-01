@@ -19,6 +19,18 @@ public class RotateTests
     }
 
     [Fact]
+    public void ASampleThatIsNotANumberSpoilsOnlyThePixelsThatReadIt()
+    {
+        using Raster<RgbaF32> raster = Raster.Create(100, 100, new RgbaF32(0.5f, 0.5f, 0.5f, 1));
+        raster.SetPixel(50, 50, new RgbaF32(float.NaN, 0.5f, 0.5f, 1));
+
+        using Raster<RgbaF32> turned = raster.Derive(ops => ops.Rotate(10), Ct);
+        Assert.Equal(0.5f, turned.GetPixel(30, turned.Height / 2).R, 3);
+        using Raster<RgbaF32> resized = raster.Derive(ops => ops.Resize(60, 60), Ct);
+        Assert.Equal(0.5f, resized.GetPixel(10, 30).R, 3);
+    }
+
+    [Fact]
     public void MultiplesOfNinetyStayExact()
     {
         using Raster<Rgba8> raster = Gradient(31, 17);

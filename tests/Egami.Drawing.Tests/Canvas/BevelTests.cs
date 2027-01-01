@@ -39,6 +39,42 @@ public class BevelTests
         Assert.True(Luma(flipped.GetPixel(70, 116)) > 150);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARecordedBevelPlaysBackAsItDraws(bool filled)
+    {
+        Path square = Path.Rect(new RectF(20, 20, 100, 100));
+        Bevel bevel = new() { Width = 10, Height = 10 };
+        PictureRecorder recorder = new(new RectF(0, 0, 140, 140));
+        using Raster<Rgba8> direct = Raster.Create(140, 140, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = direct.CreateCanvas())
+        {
+            foreach (Egami.Drawing.Canvas each in new Egami.Drawing.Canvas[] { canvas, recorder })
+            {
+                if (filled)
+                {
+                    each.FillBevel(square, new SolidPaint(Gray), bevel);
+                }
+                else
+                {
+                    each.DrawBevel(square, bevel);
+                }
+            }
+        }
+
+        using Raster<Rgba8> replayed = Raster.Create(140, 140, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = replayed.CreateCanvas())
+        {
+            recorder.Finish().Playback(canvas);
+        }
+
+        for (int y = 0; y < direct.Height; y++)
+        {
+            Assert.Equal(direct.Row(y).ToArray(), replayed.Row(y).ToArray());
+        }
+    }
+
     [Fact]
     public void NothingToDrawLeavesTheCanvasAlone()
     {

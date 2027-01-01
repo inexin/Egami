@@ -179,6 +179,12 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
 
     private void PushLayer(LayerOptions options)
     {
+        // A shadow layer's blur is in device pixels, as a mask blur is.
+        if (BlurScale != 1 && options.Filter?.Target is ShadowBlur shadow)
+        {
+            options = options with { Filter = new ShadowBlur(MathF.Min(shadow.Sigma * BlurScale, MaskBlur.MaxSigma)).Apply };
+        }
+
         RasterTarget parent = _target;
         Rect? bounds = options.Bounds is RectF b ? DeviceRect(b) : null;
         Rect merge = _clip.Bounds.Intersect(parent.Area);
@@ -565,6 +571,8 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     /// </summary>
     internal float BlurScale { get; set; } = 1;
 
+    internal override float MaskBlurScale => BlurScale;
+
     private MaskBlur Scaled(MaskBlur blur) => BlurScale == 1 || blur.Sigma <= 0 ? blur : new MaskBlur(MathF.Min(blur.Sigma * BlurScale, MaskBlur.MaxSigma), blur.Style);
 
     /// <summary>Whether a fill can take the exact blur: a normal blur, antialiased, under a scale and translation.</summary>
@@ -630,7 +638,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         }
 
         using Raster<RgbaF32> drawn = Raster.Create<RgbaF32>(area.Width, area.Height, _context);
-        using (RasterCanvas<RgbaF32> canvas = new(drawn, Options))
+        using (RasterCanvas<RgbaF32> canvas = new(drawn, Options) { BlurScale = BlurScale })
         {
             if (mask.Kind == SoftMaskKind.Luminosity)
             {
