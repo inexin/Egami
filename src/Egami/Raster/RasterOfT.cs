@@ -747,7 +747,14 @@ public sealed class Raster<TPixel> : Raster
             throw;
         }
 
-        return new Raster<TTo>(frames, Metadata.Copy(), Context);
+        RasterMetadata metadata = Metadata.Copy();
+        Colors.ColorModel model = Colors.ColorTransform.ModelOf<TTo>() ?? Colors.ColorModel.Rgb;
+        if (model is Colors.ColorModel.Gray or Colors.ColorModel.Rgb && !metadata.IccProfile.IsEmpty)
+        {
+            metadata.IccProfile = metadata.ProfileForm(metadata.IccProfile, model == Colors.ColorModel.Gray);
+        }
+
+        return new Raster<TTo>(frames, metadata, Context);
     }
 
     private protected override void WriteWith(Formats.IFormatWriter writer, Stream output, Formats.WriterOptions options)

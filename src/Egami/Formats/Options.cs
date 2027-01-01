@@ -188,6 +188,12 @@ public class WriterOptions
     internal ReadOnlyMemory<byte> ProfileToWrite(Metadata.RasterMetadata metadata, bool gray = false)
     {
         ReadOnlyMemory<byte> icc = metadata.IccForSave(!gray);
+        if (!gray)
+        {
+            // A gray raster written as RGB takes the RGB profile its gray one stands for.
+            icc = metadata.ProfileForm(icc, gray: false);
+        }
+
         if (!OmitSrgbProfile || icc.IsEmpty || metadata.Hdr?.AdaptiveToneMap is not null)
         {
             return icc;
