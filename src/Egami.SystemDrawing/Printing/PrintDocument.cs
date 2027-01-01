@@ -73,6 +73,7 @@ public class PrintDocument : Component
     }
 
     /// <summary>Gets or sets the printer settings; null is new settings for the default printer.</summary>
+    /// <remarks>Pages are laid out for this printer, page settings assigned before it too.</remarks>
     [Browsable(false)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public PrinterSettings PrinterSettings

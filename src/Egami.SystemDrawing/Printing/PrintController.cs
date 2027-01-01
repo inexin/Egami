@@ -92,10 +92,24 @@ public abstract class PrintController
         }
     }
 
+    // A page is laid out for the printer it goes to: settings bound to another one, such as assigned ones from before
+    // PrinterSettings was replaced, are copied and bound to the document's. Their own choices stay.
+    private static PageSettings ForPrinter(PageSettings settings, PrintDocument document)
+    {
+        if (ReferenceEquals(settings.PrinterSettings, document.PrinterSettings))
+        {
+            return settings;
+        }
+
+        PageSettings bound = (PageSettings)settings.Clone();
+        bound.PrinterSettings = document.PrinterSettings;
+        return bound;
+    }
+
     /// <summary>The page loop; returns whether the print was cancelled.</summary>
     private bool PrintPages(PrintDocument document)
     {
-        QueryPageSettingsEventArgs query = new((PageSettings)document.DefaultPageSettings.Clone());
+        QueryPageSettingsEventArgs query = new(ForPrinter((PageSettings)document.DefaultPageSettings.Clone(), document));
         while (true)
         {
             document.RaiseQueryPageSettings(query);
@@ -104,7 +118,7 @@ public abstract class PrintController
                 return true;
             }
 
-            PageSettings settings = query.PageSettings;
+            PageSettings settings = ForPrinter(query.PageSettings, document);
             Rectangle page = settings.Bounds;
             Margins? m = settings.Margins;
             Rectangle margins = m is null ? page : new Rectangle(m.Left, m.Top, page.Width - (m.Left + m.Right), page.Height - (m.Top + m.Bottom));
