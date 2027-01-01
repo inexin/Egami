@@ -277,6 +277,9 @@ and, when every animation repeats forever, the period after which the whole pict
 Animations that wait for a click, a key or a wall-clock time never begin, as in a browser nobody touches. <code>animate</code> and <code>set</code>
 change attributes and properties, <code>animateTransform</code> transforms, <code>animateMotion</code> moves an element along a path after its own
 transform, and <code>discard</code> removes an element for good once it begins.</p>
+<p>As in browsers, an animated property such as <code>fill</code> or <code>opacity</code>, or a geometry property such as <code>x</code> or <code>r</code>, wins over style
+sheets and the <code>style</code> attribute; only <code>!important</code> rules and CSS animations win over it. Transforms, <code>transform-origin</code> and
+the path data <code>d</code> are the exception: where CSS sets them, CSS wins.</p>
 <pre><code class="lang-csharp">// What the SMIL animations do: here a 2 s loop that never ends.
 SvgAnimationInfo info = document.Animation;
 Console.WriteLine($&quot;Animated: {info.HasAnimations}, loop: {info.LoopPeriod}, ends: {info.Duration?.ToString() ?? &quot;never&quot;}&quot;);
@@ -344,8 +347,8 @@ using Raster&lt;Rgba8&gt; animation = Raster.Load&lt;Rgba8&gt;(path, context, ne
 // Or one moment of it, half a second in.
 using Raster&lt;Rgba8&gt; moment = Raster.Load&lt;Rgba8&gt;(path, context, new SvgDecodeOptions { Time = TimeSpan.FromSeconds(0.5) });
 </code></pre>
-<p><code>SvgDocument.Freeze</code> bakes one moment into a static copy: the animated values are written into the attributes and
-<code>style</code>, <code>animateMotion</code> into the transform, discarded elements are left out, and the animation elements and CSS
+<p><code>SvgDocument.Freeze</code> bakes one moment into a static copy: the animated values are written into the attributes (and into
+<code>style</code> where CSS would win over the attribute), <code>animateMotion</code> into the transform, discarded elements are left out, and the animation elements and CSS
 animations are taken away, so any viewer shows that moment.</p>
 <pre><code class="lang-csharp">// A static SVG of the moment half a second in: the circle where it is then, no animation left.
 SvgDocument still = document.Freeze(TimeSpan.FromSeconds(0.5));

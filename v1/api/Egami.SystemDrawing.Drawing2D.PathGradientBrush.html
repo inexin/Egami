@@ -511,7 +511,7 @@ Blend? blend = linear.Blend;  // 511 factors: the bell, as GDI+ samples it</code
 
   <h3 id="Egami_SystemDrawing_Drawing2D_PathGradientBrush_Blend" data-uid="Egami.SystemDrawing.Drawing2D.PathGradientBrush.Blend">
   Blend
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L476"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L480"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the falloff from the boundary (0) to the center (1); null while preset colors are set.</p>
@@ -607,7 +607,7 @@ Blend? blend = linear.Blend;  // 511 factors: the bell, as GDI+ samples it</code
 
   <h3 id="Egami_SystemDrawing_Drawing2D_PathGradientBrush_FocusScales" data-uid="Egami.SystemDrawing.Drawing2D.PathGradientBrush.FocusScales">
   FocusScales
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L463"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L467"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the scale of the center color's area; Egami keeps it but draws the plain gradient.</p>
@@ -639,7 +639,7 @@ Blend? blend = linear.Blend;  // 511 factors: the bell, as GDI+ samples it</code
 
   <h3 id="Egami_SystemDrawing_Drawing2D_PathGradientBrush_InterpolationColors" data-uid="Egami.SystemDrawing.Drawing2D.PathGradientBrush.InterpolationColors">
   InterpolationColors
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L483"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L487"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets preset colors from the boundary (0) to the center (1).</p>
@@ -671,7 +671,7 @@ Blend? blend = linear.Blend;  // 511 factors: the bell, as GDI+ samples it</code
 
   <h3 id="Egami_SystemDrawing_Drawing2D_PathGradientBrush_Rectangle" data-uid="Egami.SystemDrawing.Drawing2D.PathGradientBrush.Rectangle">
   Rectangle
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L466"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L470"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the bounds of the boundary.</p>
@@ -703,7 +703,7 @@ Blend? blend = linear.Blend;  // 511 factors: the bell, as GDI+ samples it</code
 
   <h3 id="Egami_SystemDrawing_Drawing2D_PathGradientBrush_SurroundColors" data-uid="Egami.SystemDrawing.Drawing2D.PathGradientBrush.SurroundColors">
   SurroundColors
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L446"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L450"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the colors at the boundary's points; the last repeats for the rest.</p>
@@ -727,6 +727,10 @@ Blend? blend = linear.Blend;  // 511 factors: the bell, as GDI+ samples it</code
 
 
 
+  <h4 class="section" id="Egami_SystemDrawing_Drawing2D_PathGradientBrush_SurroundColors_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>Over a curved path they go to the points of the path as flattened for the drawing, as GDI+ gives them, so where each
+color lies depends on the drawing scale.</p>
+</div>
 
   <h4 class="section">Exceptions</h4>
   <dl class="parameters">
@@ -779,7 +783,7 @@ Blend? blend = linear.Blend;  // 511 factors: the bell, as GDI+ samples it</code
 
   <h3 id="Egami_SystemDrawing_Drawing2D_PathGradientBrush_WrapMode" data-uid="Egami.SystemDrawing.Drawing2D.PathGradientBrush.WrapMode">
   WrapMode
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L490"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L494"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets how the gradient repeats beyond the boundary.</p>
@@ -815,7 +819,7 @@ Blend? blend = linear.Blend;  // 511 factors: the bell, as GDI+ samples it</code
 
   <h3 id="Egami_SystemDrawing_Drawing2D_PathGradientBrush_Clone" data-uid="Egami.SystemDrawing.Drawing2D.PathGradientBrush.Clone">
   Clone()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L515"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L519"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>A copy.</p>
@@ -1088,7 +1092,7 @@ Blend? blend = linear.Blend;  // 511 factors: the bell, as GDI+ samples it</code
 
   <h3 id="Egami_SystemDrawing_Drawing2D_PathGradientBrush_SetBlendTriangularShape_System_Single_" data-uid="Egami.SystemDrawing.Drawing2D.PathGradientBrush.SetBlendTriangularShape(System.Single)">
   SetBlendTriangularShape(float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L507"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L511"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes the blend a triangle.</p>
@@ -1121,7 +1125,7 @@ Blend? blend = linear.Blend;  // 511 factors: the bell, as GDI+ samples it</code
 
   <h3 id="Egami_SystemDrawing_Drawing2D_PathGradientBrush_SetBlendTriangularShape_System_Single_System_Single_" data-uid="Egami.SystemDrawing.Drawing2D.PathGradientBrush.SetBlendTriangularShape(System.Single,System.Single)">
   SetBlendTriangularShape(float, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L512"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L516"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes the blend a triangle.</p>
@@ -1157,7 +1161,7 @@ Blend? blend = linear.Blend;  // 511 factors: the bell, as GDI+ samples it</code
 
   <h3 id="Egami_SystemDrawing_Drawing2D_PathGradientBrush_SetSigmaBellShape_System_Single_" data-uid="Egami.SystemDrawing.Drawing2D.PathGradientBrush.SetSigmaBellShape(System.Single)">
   SetSigmaBellShape(float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L498"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L502"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes the blend a bell from the normal curve.</p>
@@ -1190,7 +1194,7 @@ Blend? blend = linear.Blend;  // 511 factors: the bell, as GDI+ samples it</code
 
   <h3 id="Egami_SystemDrawing_Drawing2D_PathGradientBrush_SetSigmaBellShape_System_Single_System_Single_" data-uid="Egami.SystemDrawing.Drawing2D.PathGradientBrush.SetSigmaBellShape(System.Single,System.Single)">
   SetSigmaBellShape(float, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L503"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/GradientBrushes.cs/#L507"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes the blend a bell from the normal curve.</p>
