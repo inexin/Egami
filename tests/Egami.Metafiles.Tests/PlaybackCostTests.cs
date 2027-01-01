@@ -116,6 +116,22 @@ public class PlaybackCostTests
     [InlineData(3)]
     [InlineData(4)]
     [InlineData(5)]
+    public void ACostlyClipIsNotCombinedWithTheInfiniteRegion(int mode)
+    {
+        // The path replaces the clip, which takes no operation; then the clip is combined with an infinite region.
+        (Raster<Rgba8> raster, List<string> warnings) = Draw(
+            Object(3, 1, Squares(300)[4..]),
+            Plus(0x4033, 1),
+            Object(4, 2, 0, 0x10000003),
+            Plus(0x4034, (mode << 8) | 2));
+        raster.Dispose();
+        Assert.Contains(warnings, w => w.Contains("cross too often", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
     public void ACostlyPathIsNotCombinedWithTheInfiniteRegion(int mode)
     {
         byte[] path = Squares(300);

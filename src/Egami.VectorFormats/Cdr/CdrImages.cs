@@ -86,10 +86,9 @@ internal sealed class CdrImage
                 EgamiContext quiet = context with { Diagnostics = null };
                 RasterInfo info = Egami.Raster.Probe(file, quiet);
                 long pixels = (long)info.Width * info.Height;
-                if (info.Width > context.Limits.MaxWidth || info.Height > context.Limits.MaxHeight || pixels > context.Limits.MaxPixels)
-                {
-                    throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), context.Limits.MaxPixels, pixels);
-                }
+                CheckSize(nameof(SafetyLimits.MaxWidth), context.Limits.MaxWidth, info.Width);
+                CheckSize(nameof(SafetyLimits.MaxHeight), context.Limits.MaxHeight, info.Height);
+                CheckSize(nameof(SafetyLimits.MaxPixels), context.Limits.MaxPixels, pixels);
 
                 budget.Charge(4 * pixels);
                 bmp = Egami.Raster.Load<Rgba8>(file, quiet, new ReaderOptions { Frames = ..1 });
@@ -107,6 +106,14 @@ internal sealed class CdrImage
         uint id = data.U32();
         data.Skip(data.Version >= 700 ? 36 : 32);
         return (id, ReadBlock(ref data, colors, context, budget));
+    }
+
+    private static void CheckSize(string limit, long most, long size)
+    {
+        if (size > most)
+        {
+            throw new LimitExceededException(limit, most, size);
+        }
     }
 
     /// <summary>

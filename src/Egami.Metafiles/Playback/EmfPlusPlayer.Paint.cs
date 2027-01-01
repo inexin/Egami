@@ -122,7 +122,6 @@ internal sealed partial class EmfPlusPlayer
             WarnOnce("Metafile.BadRecord", "A compound pen too costly to work out on its path was drawn as one line.", "costly-pen");
         }
 
-
         PlusFill fill = BrushPaint(plus.Brush);
         Paint paint = fill.Paint ?? Solid(plus.Brush.Color);
         int count = _canvas.Save();
