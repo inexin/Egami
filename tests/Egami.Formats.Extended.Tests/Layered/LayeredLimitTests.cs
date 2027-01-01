@@ -192,6 +192,19 @@ public class LayeredLimitTests
             ]);
     }
 
+    [Fact]
+    public void FilterBuffersUseWhatTheCanvasesKeptForReuseHeld()
+    {
+        byte[] data = KraFile.Create(
+            256,
+            256,
+            KraFile.Layer("adjust", "adjustmentlayer", "filtername=\"invert\" compositeop=\"copy\"") + KraFile.Layer("paint"),
+            KraFile.Paint("paint", 256, 256, 4, (_, _) => [1, 2, 3, 255]));
+
+        // The root canvas and the filter's buffer take 32 bytes a pixel; a canvas kept for reuse would be 16 more.
+        Load(data, new SafetyLimits { MaxTotalBytes = 40 * 256 * 256 });
+    }
+
     private static XcfEntry XcfLayer(int side) => new() { Width = side, Height = side, Pixels = new byte[side * side * 4] };
 
     private static byte[] Xcf(int side, XcfEntry layer)

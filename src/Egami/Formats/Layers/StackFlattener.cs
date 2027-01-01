@@ -68,6 +68,12 @@ internal sealed class StackFlattener : LayerFlattener
     {
         if (bytes > _context.Limits.MaxTotalBytes - _bytes)
         {
+            // The canvas and plane kept for reuse are not needed: give them back before refusing.
+            ReleaseSpares();
+        }
+
+        if (bytes > _context.Limits.MaxTotalBytes - _bytes)
+        {
             throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), _context.Limits.MaxTotalBytes, _bytes + bytes);
         }
 
