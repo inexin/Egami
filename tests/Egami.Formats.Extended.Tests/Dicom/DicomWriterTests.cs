@@ -383,6 +383,16 @@ public class DicomWriterTests
         Assert.Throws<ArgumentException>(() => raster.Save(Stream.Null, DicomFormat.Info, new DicomWriterOptions { Attributes = new Dictionary<string, string> { ["InstanceNumber"] = "1", ["ReferencedImageSequence"] = "x" } }));
     }
 
+    [Theory]
+    [InlineData("DiffusionBValue", "0,5")]
+    [InlineData("DiffusionBValue", "1,000")]
+    [InlineData("RecommendedDisplayFrameRateInFloat", "2,5")]
+    public void TakesNoThousandsSeparatorInAFloatingPointValue(string keyword, string value)
+    {
+        using Raster<Gray8> raster = Raster.Create<Gray8>(2, 2);
+        Assert.Throws<ArgumentException>(() => raster.Save(Stream.Null, DicomFormat.Info, new DicomWriterOptions { Attributes = new Dictionary<string, string> { [keyword] = value } }));
+    }
+
     [Fact]
     public void TakesNumbersAndTagsAsText()
     {
