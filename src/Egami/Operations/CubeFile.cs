@@ -70,6 +70,7 @@ public static class CubeFile
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(lut);
         CheckTitle(title);
+        CheckRanges(lut);
         using FileStream stream = File.Create(path);
         Write(stream, lut, title);
     }
@@ -88,6 +89,7 @@ public static class CubeFile
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(lut);
         CheckTitle(title);
+        CheckRanges(lut);
         using StreamWriter writer = new(stream, new UTF8Encoding(false), 65536, leaveOpen: true) { NewLine = "\n" };
         if (title is not null)
         {
@@ -107,19 +109,15 @@ public static class CubeFile
         {
             writer.WriteLine($"LUT_1D_SIZE {lut.ShaperSize}");
             writer.WriteLine($"LUT_3D_SIZE {lut.Size}");
-            if (Uniform(lut.ShaperMin) && Uniform(lut.ShaperMax) && Uniform(lut.DomainMin) && Uniform(lut.DomainMax))
+            if (UniformRanges(lut))
             {
                 writer.WriteLine($"LUT_1D_INPUT_RANGE {Number(lut.ShaperMin.X)} {Number(lut.ShaperMax.X)}");
                 writer.WriteLine($"LUT_3D_INPUT_RANGE {Number(lut.DomainMin.X)} {Number(lut.DomainMax.X)}");
             }
-            else if (lut.ShaperMin == lut.DomainMin && lut.ShaperMax == lut.DomainMax)
+            else
             {
                 // One range per channel, shared by both tables: DOMAIN_MIN and DOMAIN_MAX say exactly that.
                 WriteDomain(writer, lut.DomainMin, lut.DomainMax);
-            }
-            else
-            {
-                throw new InvalidOperationException("A 1D-plus-3D .cube file gives each table one input range for all channels, or one range per channel for both.");
             }
 
             WriteTriples(writer, lut.Shaper);
@@ -131,6 +129,19 @@ public static class CubeFile
         WriteDomain(writer, lut.DomainMin, lut.DomainMax);
         WriteTriples(writer, lut.Values);
     }
+
+    // Checked before the file is opened or anything is written: a table that cannot be written leaves what was there.
+    private static void CheckRanges(Lut3D lut)
+    {
+        if (lut.Shaper is not null && !IsIdentityGrid(lut) && !UniformRanges(lut)
+            && (lut.ShaperMin != lut.DomainMin || lut.ShaperMax != lut.DomainMax))
+        {
+            throw new InvalidOperationException("A 1D-plus-3D .cube file gives each table one input range for all channels, or one range per channel for both.");
+        }
+    }
+
+    private static bool UniformRanges(Lut3D lut) =>
+        Uniform(lut.ShaperMin) && Uniform(lut.ShaperMax) && Uniform(lut.DomainMin) && Uniform(lut.DomainMax);
 
     private static void WriteDomain(StreamWriter writer, Vector3 min, Vector3 max)
     {

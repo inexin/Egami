@@ -159,6 +159,28 @@ public class LutTests
     }
 
     [Fact]
+    public void ATableThatCannotBeWrittenLeavesTheFileAndTheStreamAlone()
+    {
+        Vector3[] values = [new(0, 0, 0), new(1, 0, 0), new(0, 1, 0), new(1, 1, 0), new(0, 0, 1), new(1, 0, 1), new(0, 1, 1), new(1, 1, 0.5f)];
+        Lut3D lut = Lut3D.FromValues(2, values, Vector3.Zero, new Vector3(1, 2, 1)).WithShaper([Vector3.Zero, Vector3.One]);
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "kept");
+            Assert.Throws<InvalidOperationException>(() => CubeFile.Write(path, lut));
+            Assert.Equal("kept", File.ReadAllText(path));
+
+            using MemoryStream stream = new();
+            Assert.Throws<InvalidOperationException>(() => CubeFile.Write(stream, lut, "title"));
+            Assert.Equal(0, stream.Length);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void LimitsAreCheckedBeforeTheTableIsAllocated()
     {
         EgamiContext tight = EgamiContext.Default with { Limits = SafetyLimits.Default with { MaxTotalBytes = 1000 } };
