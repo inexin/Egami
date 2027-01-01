@@ -1,7 +1,7 @@
 using System.Numerics;
 
-using Egami.Drawing.Shading;
 using Egami.Drawing.Recording;
+using Egami.Drawing.Shading;
 using Egami.Operations;
 using Egami.Pixels;
 
