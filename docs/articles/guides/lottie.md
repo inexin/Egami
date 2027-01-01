@@ -20,8 +20,10 @@ throws a `CorruptDataException`; a file that passes a safety limit (`LottieLoadO
 Drawing is limited too. The layers that effects, opacity, masks and precompositions open at one time may hold 64 million
 pixels, or 32 times the picture where that is more, a drop shadow's working buffer counted with them, so stacked blurs or
 shadows of what lies very far off that would pass it throw a `LimitExceededException` instead of taking the memory. Their
-memory together is held to `SafetyLimits.MaxTotalBytes` too, which a very large picture in a deep pixel type reaches first; where `Draw` is given a
-canvas, a pixel counts as four bytes.
+memory together is held to `SafetyLimits.MaxTotalBytes` too, which a very large picture in a deep pixel type reaches first.
+A pixel of a layer counts as the raster that holds it: 4 bytes over 8-bit pixels, 16 over deeper ones and in a soft mask or
+matte, and twice that and 4 more for a layer merged with a blend mode. Where `Draw` is given a canvas that draws on no raster,
+a pixel counts as four bytes.
 
 ## Packages, themes and slots
 

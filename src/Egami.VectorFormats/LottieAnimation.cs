@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 
 using Egami.AnimationFrameDrawing;
@@ -153,8 +152,7 @@ public sealed class LottieAnimation
             canvas.Translate(destination.X, destination.Y);
             canvas.Scale(destination.Width / _document.Width, destination.Height / _document.Height);
             canvas.ClipRect(new RectF(0, 0, _document.Width, _document.Height));
-            // What the canvas draws on is not known: four bytes a pixel, as the usual one takes.
-            new Renderer(_document).Draw(canvas, FrameAt(time), _context.Limits.MaxTotalBytes, 4);
+            new Renderer(_document).Draw(canvas, FrameAt(time), _context.Limits.MaxTotalBytes, LayerBytes(canvas));
         }
         finally
         {
@@ -514,6 +512,22 @@ public sealed class LottieAnimation
         return frame < _document.OutPoint ? frame : Math.Max(_document.InPoint, _document.OutPoint - 1e-3);
     }
 
+    // What a pixel of a layer takes: 4 bytes on a raster of 8-bit pixels, 16 on a deeper one. A canvas that draws on no
+    // raster holds no layers' pixels; it is counted as the usual one.
+    private static int LayerBytes(Canvas canvas)
+    {
+        Type type = canvas.GetType();
+        if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(RasterCanvas<>))
+        {
+            return 4;
+        }
+
+        Type pixel = type.GenericTypeArguments[0];
+        return pixel == typeof(Rgba8) || pixel == typeof(Bgra8) || pixel == typeof(Argb8) || pixel == typeof(Abgr8) || pixel == typeof(Rgb8)
+            || pixel == typeof(Bgr8) || pixel == typeof(Gray8) || pixel == typeof(GrayAlpha8) || pixel == typeof(Alpha8) || pixel == typeof(Cmyk8)
+            || pixel == typeof(PremulRgba8) || pixel == typeof(PremulBgra8) ? 4 : 16;
+    }
+
     internal Raster<TPixel> RasterizeAt<TPixel>(int width, int height, EgamiContext context, LottieRenderOptions options, TimeSpan time)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
@@ -527,7 +541,7 @@ public sealed class LottieAnimation
             }
 
             canvas.Scale(width / _document.Width, height / _document.Height);
-            new Renderer(_document).Draw(canvas, FrameAt(time), context.Limits.MaxTotalBytes, Unsafe.SizeOf<TPixel>());
+            new Renderer(_document).Draw(canvas, FrameAt(time), context.Limits.MaxTotalBytes, TPixel.Layout.ChannelType == PixelChannelType.Unorm8 ? 4 : 16);
             return raster;
         }
         catch

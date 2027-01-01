@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text;
 
+using Egami.Drawing;
 using Egami.Pixels;
 
 namespace Egami.VectorFormats.Tests;
@@ -521,6 +522,52 @@ public class LottieBoundsTests
             else
             {
                 animation.Rasterize<Rgba8>(TimeSpan.Zero, options).Dispose();
+            }
+        });
+
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), thrown.LimitName);
+    }
+
+    [Theory]
+    [InlineData("gray", 8)]
+    [InlineData("rgba16", 32)]
+    [InlineData("rgba16 canvas", 32)]
+    [InlineData("masked", 2)]
+    public void LayersAreCountedAsTheRastersThatHoldThem(string what, int megabytes)
+    {
+        // Layers are 4 bytes a pixel over 8-bit pictures, 16 over deeper ones, and a soft mask is drawn in 16 whatever the
+        // picture: none of these is counted at the size of the picture's own pixel.
+        string empty = ",\"assets\":[" + List(12, i => $$$$"""{"id":"c{{{{i}}}}","layers":[{{{{Nested($"c{i + 1}", 512, 512, opacity: 99)}}}},{{{{Solid("", width: 512, height: 512)}}}}]}""")
+            + ",{\"id\":\"c12\",\"layers\":[" + Solid("", width: 512, height: 512) + "]}]";
+        string square = """{"c":true,"v":[[0,0],[512,0],[512,512],[0,512]],"i":[[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0]]}""";
+        string mask = $$$$""","hasMask":true,"masksProperties":[{"mode":"a","pt":{{{{Value(square)}}}},"o":{{{{Value("100")}}}},"f":{{{{Value("[1,1]")}}}}}]""";
+        LottieAnimation animation = Load(what == "masked"
+            ? Anim(Solid("", width: 512, height: 512, more: mask), width: 512, height: 512)
+            : Anim(Nested("c0", 512, 512), empty, 512, 512));
+        LottieRenderOptions options = new() { Context = new() { Limits = SafetyLimits.Default with { MaxTotalBytes = megabytes << 20 } } };
+
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() =>
+        {
+            switch (what)
+            {
+                case "gray":
+                    animation.Rasterize<Gray8>(TimeSpan.Zero, options).Dispose();
+                    break;
+                case "rgba16":
+                    animation.Rasterize<Rgba16>(TimeSpan.Zero, options).Dispose();
+                    break;
+                case "rgba16 canvas":
+                    {
+                        using Raster<Rgba16> raster = Raster.Create<Rgba16>(512, 512);
+                        using RasterCanvas<Rgba16> canvas = new(raster);
+                        LottieAnimation limited = LottieAnimation.Load(Encoding.UTF8.GetBytes(Anim(Nested("c0", 512, 512), empty, 512, 512)), new LottieLoadOptions { Context = options.Context });
+                        limited.Draw(canvas, new RectF(0, 0, 512, 512));
+                        break;
+                    }
+
+                default:
+                    animation.Rasterize<Rgba8>(TimeSpan.Zero, options).Dispose();
+                    break;
             }
         });
 
