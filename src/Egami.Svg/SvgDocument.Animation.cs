@@ -4,6 +4,7 @@ using System.Text;
 using System.Xml;
 
 using Egami.AnimationFrameDrawing;
+using Egami.Css;
 using Egami.Pixels;
 using Egami.Svg.Animation;
 using Egami.Svg.Reading;
@@ -91,7 +92,8 @@ public sealed partial class SvgDocument
 
     /// <summary>
     /// Returns a static copy of the document as it looks at one moment: the values SMIL and CSS animations give then are
-    /// written into the copy (SMIL's into the attributes they animate, CSS animations' into each element's <c>style</c>
+    /// written into the copy (SMIL's into the attributes they animate, and into <c>style</c> where a style sheet or style
+    /// attribute sets the same property and would win over the attribute; CSS animations' into each element's <c>style</c>
     /// attribute, geometry such as <c>r</c> and <c>d</c> into its attribute and, where a style sheet or style attribute sets it
     /// too, into <c>style</c>; animateMotion's movement into the element's
     /// transform), elements a discard has removed by then are left out, and the animation elements and the elements' CSS
@@ -134,13 +136,19 @@ public sealed partial class SvgDocument
         {
             if (map.TryGetValue(element, out SvgElement? target))
             {
+                CssCascadedStyle? rules = null;
                 foreach ((string name, string value) in frame.For(element)!)
                 {
                     // An attributeName no XML attribute can have (a typo such as "fi~l", another prefix) animates nothing.
                     if (IsAttributeName(name))
                     {
-                        target.Attributes[name] = Pixels(pixels, element, name, value);
-                        if (IsMixed(name, value))
+                        (bool attribute, bool style) = resolver.Styler.Bake(element, name, value, ref rules);
+                        if (attribute)
+                        {
+                            target.Attributes[name] = Pixels(pixels, element, name, value);
+                        }
+
+                        if (style || IsMixed(name, value))
                         {
                             AppendStyle(target, $"{name}: {value}; ");
                         }
