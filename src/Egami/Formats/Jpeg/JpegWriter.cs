@@ -392,7 +392,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
         }
 
         JpegDetails? details = metadata.FormatDetails as JpegDetails;
-        WriteXmp(writer, (xmp ?? metadata.Xmp).Span, details is null ? default : details.ExtendedXmp.Span, details?.ExtendedXmpGuid);
+        WriteXmp(writer, xmp ?? metadata.Xmp, xmp is not null || metadata.XmpIsEdited, details is null ? default : details.ExtendedXmp.Span, details?.ExtendedXmpGuid);
         WritePhotoshop(writer, metadata, details?.PhotoshopResources ?? default);
 
         foreach (TextEntry entry in metadata.Text)
@@ -433,12 +433,14 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
     }
 
     /// <summary>
-    /// The XMP packet in one APP1 segment. A packet too large for one segment moves whole into extended XMP, behind a small
-    /// standard packet that names it by the MD5 of its bytes, as the XMP specification part 3 describes; an extended part read
-    /// from a JPEG is written back after the standard packet it came with.
+    /// The XMP packet in one APP1 segment. A packet too large for one segment continues in extended XMP, as the XMP
+    /// specification part 3 describes: one Egami wrote from parsed properties (<paramref name="rebuilt"/>) keeps what fits,
+    /// the gain map properties among it, in the standard packet; any other moves whole, behind a small standard packet that
+    /// names it by the MD5 of its bytes. An extended part read from a JPEG is written back after the packet it came with.
     /// </summary>
-    private static void WriteXmp(JpegBitWriter writer, ReadOnlySpan<byte> xmp, ReadOnlySpan<byte> extended, string? readGuid)
+    private static void WriteXmp(JpegBitWriter writer, ReadOnlyMemory<byte> packet, bool rebuilt, ReadOnlySpan<byte> extended, string? readGuid)
     {
+        ReadOnlySpan<byte> xmp = packet.Span;
         if (xmp.IsEmpty)
         {
             return;
@@ -459,7 +461,13 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
         }
 
         int maxStandard = ushort.MaxValue - 2 - XmpId.Length;
-        if (xmp.Length > maxStandard)
+        if (xmp.Length > maxStandard && rebuilt && ExtendedXmp.TrySplit(packet, out ReadOnlyMemory<byte> standard, out ReadOnlyMemory<byte> rest, out string restGuid))
+        {
+            xmp = standard.Span;
+            extended = rest.Span;
+            name = restGuid;
+        }
+        else if (xmp.Length > maxStandard)
         {
             extended = xmp;
             name = Guid(extended);

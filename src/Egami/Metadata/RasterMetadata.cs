@@ -202,6 +202,9 @@ public sealed partial class RasterMetadata
         }
     }
 
+    /// <summary>Gets a value indicating whether <see cref="Xmp"/> is written from an edited <see cref="XmpData"/>.</summary>
+    internal bool XmpIsEdited => _xmpView is { IsEdited: true };
+
     /// <summary>
     /// Gets or sets the XMP packet parsed: a live view of <see cref="Xmp"/>, read on first use, and <see langword="null"/> when
     /// there is no packet or it is not well-formed XML (the bytes are then kept and a warning added). Edits to the view are what

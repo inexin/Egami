@@ -13,6 +13,8 @@ internal static class ExtendedXmp
 {
     internal const string NoteNamespace = "http://ns.adobe.com/xmp/note/";
     internal const string LinkName = "HasExtendedXMP";
+    private const string GainMapNamespace = "http://ns.adobe.com/hdr-gain-map/1.0/";
+    private const string ContainerNamespace = "http://ns.google.com/photos/1.0/container/";
 
     /// <summary>The longest standard packet one APP1 segment holds.</summary>
     internal const int MaxStandard = 65502;
@@ -21,7 +23,9 @@ internal static class ExtendedXmp
     /// Returns the packet to write in the standard segment and, when <paramref name="packet"/> is too big for it, the extended
     /// serialization to write behind it (else empty) with its GUID.
     /// </summary>
-    internal static (ReadOnlyMemory<byte> Standard, ReadOnlyMemory<byte> Extended, string Guid) Split(ReadOnlyMemory<byte> packet)
+    /// <param name="packet">The packet.</param>
+    /// <param name="keepThumbnails">Moves the thumbnails to the extended part instead of dropping them.</param>
+    internal static (ReadOnlyMemory<byte> Standard, ReadOnlyMemory<byte> Extended, string Guid) Split(ReadOnlyMemory<byte> packet, bool keepThumbnails = false)
     {
         if (packet.Length <= MaxStandard)
         {
@@ -49,7 +53,11 @@ internal static class ExtendedXmp
         }
 
         // The XMP form of a thumbnail is large and JPEG has its own, so the specification drops it first.
-        main.Fields.RemoveAll(f => f.Name == new XmpName(XmpNamespaces.XmpBasic, "Thumbnails"));
+        if (!keepThumbnails)
+        {
+            main.Fields.RemoveAll(f => f.Name == new XmpName(XmpNamespaces.XmpBasic, "Thumbnails"));
+        }
+
         main.Set(new XmpName(NoteNamespace, LinkName), new string('0', 32));
         int length = XmpWriter.Write(main, compact: true).Length;
 
@@ -66,7 +74,8 @@ internal static class ExtendedXmp
             List<(XmpField Field, int Size)> sized = [];
             foreach (XmpField field in main.Fields)
             {
-                if (field.Name.Namespace != NoteNamespace)
+                // Readers look for the gain map's properties in the standard packet.
+                if (field.Name.Namespace is not (NoteNamespace or GainMapNamespace or ContainerNamespace))
                 {
                     XmpData single = new();
                     single.AddParsed(field.Name, XmpValues.Copy(field.Value), field.Qualifiers);
@@ -98,6 +107,24 @@ internal static class ExtendedXmp
         return standard.Length <= MaxStandard
             ? (standard, rest, guid)
             : throw new InvalidOperationException("The XMP packet cannot be split into JPEG segments.");
+    }
+
+    /// <summary>
+    /// <see cref="Split"/> with the thumbnails kept, or false when the packet is not readable XMP or its properties cannot be
+    /// shared out between the two parts.
+    /// </summary>
+    internal static bool TrySplit(ReadOnlyMemory<byte> packet, out ReadOnlyMemory<byte> standard, out ReadOnlyMemory<byte> extended, out string guid)
+    {
+        try
+        {
+            (standard, extended, guid) = Split(packet, keepThumbnails: true);
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            (standard, extended, guid) = (default, default, string.Empty);
+            return false;
+        }
     }
 
     /// <summary>Returns whether a packet's bytes hold <paramref name="text"/>.</summary>

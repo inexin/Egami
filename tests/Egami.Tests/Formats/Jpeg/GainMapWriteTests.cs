@@ -1,6 +1,7 @@
 using Egami.Colors;
 using Egami.Formats;
 using Egami.Formats.Jpeg;
+using Egami.Metadata;
 using Egami.Pixels;
 using Egami.Streaming;
 
@@ -13,6 +14,38 @@ namespace Egami.Tests.Formats.Jpeg;
 public class GainMapWriteTests(ITestOutputHelper output)
 {
     private static string Hdr(string name) => Path.Combine(AppContext.BaseDirectory, "images", name);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void XmpTooBigForOneSegmentKeepsWhatFitsInTheStandardPacket(bool gainMap)
+    {
+        using Raster<RgbaF32> hdr = Raster.Create(16, 16, new RgbaF32(0.5f, 0.25f, 0.125f, 1));
+        using MemoryStream first = new();
+        hdr.Save(first, JpegFormat.Info, new JpegWriterOptions { GainMap = gainMap ? new GainMapOptions() : null });
+        using Raster sdr = Raster.Load(first.ToArray());
+
+        XmpName title = new(XmpNamespaces.XmpBasic, "Label");
+        XmpName settings = new(XmpNamespaces.CameraRaw, "Look");
+        sdr.Metadata.XmpData ??= new XmpData();
+        sdr.Metadata.XmpData.Set(title, "kept");
+        sdr.Metadata.XmpData.Set(settings, new string('a', 70_000));
+        using MemoryStream second = new();
+        sdr.Save(second, JpegFormat.Info, JpegWriterOptions.Default);
+
+        using Raster back = Raster.Load(second.ToArray());
+        string standard = System.Text.Encoding.UTF8.GetString(back.Metadata.Xmp.Span);
+        Assert.Contains("kept", standard, StringComparison.Ordinal);
+        if (gainMap)
+        {
+            XmpData packet = XmpData.Parse(back.Metadata.Xmp.Span);
+            Assert.NotNull(packet.Find(new XmpName("http://ns.adobe.com/hdr-gain-map/1.0/", "Version")));
+            Assert.NotNull(packet.Find(new XmpName("http://ns.google.com/photos/1.0/container/", "Directory")));
+            Assert.NotNull(back.Metadata.GainMap);
+        }
+
+        Assert.Equal(70_000, Assert.IsType<string>(back.Metadata.XmpData!.Find(settings)!.Value).Length);
+    }
 
     [Theory]
     [InlineData("radiance/desk-rle.hdr")]
