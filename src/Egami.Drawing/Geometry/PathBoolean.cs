@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Egami.Drawing.Geometry;
@@ -625,10 +626,10 @@ internal static class PathBoolean
             }
             else
             {
-                int allowed = (int)Math.Clamp(_shared, LeastBudget, SubdivisionBudget);
+                long left = _shared - _cuts;
+                int allowed = left >= SubdivisionBudget ? SubdivisionBudget : (int)Math.Max(left, LeastBudget);
                 _budget = allowed;
                 Subdivide(a, b, a, b, 0, 1, 0, 1, 0, found);
-                _shared -= allowed - _budget;
                 _cuts += allowed - _budget;
             }
         }
@@ -1389,6 +1390,7 @@ internal static class PathBoolean
         private const int CrowdedCell = 64;
 
         /// <summary>Adds a point near an edge's bounds to the places the edge is split, if the edge passes it.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void Near(Edge e, int v, List<(double T, int Vertex)> hits)
         {
             if (v == e.V0 || v == e.V1)
