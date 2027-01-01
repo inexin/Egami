@@ -78,20 +78,25 @@ public abstract partial class Canvas
 
         // The shape is measured a bevel's width (and a pixel) past the clip, so the clip's edge is not taken for the shape's.
         Path device = path.Transform(m);
-        RectF clip = DeviceClipBounds;
         float reach = width + 2;
-        RectF bounds = device.Bounds.Intersect(new RectF(clip.X - reach, clip.Y - reach, clip.Width + (2 * reach), clip.Height + (2 * reach)));
-        if (bounds.IsEmpty)
+
+        // The shape's raster, the paint's when there is one and BevelShading's five floats a pixel.
+        EgamiContext context = Context;
+        int perPixel = fill is null ? 36 : 52;
+        (int x0, int y0, int w, int h) = Measured(DeviceClipBounds);
+
+        // A clip grown for a drop shadow is not grown past a limit: then the shape is measured over the clip as it would be.
+        if (_state.Growth is Growth growth && ((long)w * h > context.Limits.MaxPixels || (long)w * h * perPixel > context.Limits.MaxTotalBytes))
+        {
+            (x0, y0, w, h) = Measured(growth.Clip);
+        }
+
+        if (w == 0)
         {
             return true;
         }
 
-        int x0 = (int)MathF.Floor(bounds.X) - 1, y0 = (int)MathF.Floor(bounds.Y) - 1;
-        int w = (int)MathF.Ceiling(bounds.Right) + 1 - x0, h = (int)MathF.Ceiling(bounds.Bottom) + 1 - y0;
-
-        // The shape's raster, the paint's when there is one and BevelShading's five floats a pixel.
-        EgamiContext context = Context;
-        long pixels = (long)w * h, bytes = pixels * (fill is null ? 36 : 52);
+        long pixels = (long)w * h, bytes = pixels * perPixel;
         if (pixels > context.Limits.MaxPixels)
         {
             throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), context.Limits.MaxPixels, pixels);
@@ -134,6 +139,18 @@ public abstract partial class Canvas
         }
 
         return true;
+
+        (int X, int Y, int Width, int Height) Measured(RectF clip)
+        {
+            RectF bounds = device.Bounds.Intersect(new RectF(clip.X - reach, clip.Y - reach, clip.Width + (2 * reach), clip.Height + (2 * reach)));
+            if (bounds.IsEmpty)
+            {
+                return default;
+            }
+
+            int x = (int)MathF.Floor(bounds.X) - 1, y = (int)MathF.Floor(bounds.Y) - 1;
+            return (x, y, (int)MathF.Ceiling(bounds.Right) + 1 - x, (int)MathF.Ceiling(bounds.Bottom) + 1 - y);
+        }
     }
 
     /// <summary>

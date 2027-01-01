@@ -22,6 +22,7 @@ namespace Egami.Drawing;
 public abstract partial class Canvas : IDisposable
 {
     private readonly Stack<State> _saved = new();
+    private readonly RectF _surface;
     private State _state;
     private bool _disposed;
 
@@ -43,7 +44,8 @@ public abstract partial class Canvas : IDisposable
 
         Width = width;
         Height = height;
-        _state = new State(Matrix3x2.Identity, new RectF(0, 0, width, height));
+        _surface = new RectF(0, 0, width, height);
+        _state = new State(Matrix3x2.Identity, _surface);
     }
 
     /// <summary>Initializes a new instance of the <see cref="Canvas"/> class whose clip starts as a rectangle that may not start at the origin, for a recorder.</summary>
@@ -56,6 +58,7 @@ public abstract partial class Canvas : IDisposable
             throw new ArgumentException("The bounds must be finite.", nameof(bounds));
         }
 
+        _surface = bounds;
         _state = new State(Matrix3x2.Identity, bounds);
     }
 
@@ -877,8 +880,14 @@ public abstract partial class Canvas : IDisposable
         // A difference can only remove; the bounds keep what it might leave. An intersection keeps what both reach.
         if (op == ClipOp.Intersect)
         {
-            _state = _state with { ClipBounds = localBounds.IsEmpty ? RectF.Empty : _state.ClipBounds.Intersect(MapRect(localBounds, _state.Matrix)) };
+            _state = _state with { ClipBounds = Narrowed(_state.ClipBounds) };
+            if (_state.Growth is Growth growth)
+            {
+                _state = _state with { Growth = growth with { Clip = Narrowed(growth.Clip) } };
+            }
         }
+
+        RectF Narrowed(RectF clip) => localBounds.IsEmpty ? RectF.Empty : clip.Intersect(MapRect(localBounds, _state.Matrix));
     }
 
     /// <summary>The pen that draws a point as a dot: a butt cap gives a square, and a dot has the pen's own width.</summary>
@@ -1015,7 +1024,7 @@ public abstract partial class Canvas : IDisposable
         return m;
     }
 
-    private readonly record struct State(Matrix3x2 Matrix, RectF ClipBounds, bool IsLayer = false);
+    private readonly record struct State(Matrix3x2 Matrix, RectF ClipBounds, bool IsLayer = false, Growth? Growth = null);
 }
 
 /// <summary>A drawing call rendered into pixels by <c>Canvas.RasterizeFallback</c>, for a backend to place as an image.</summary>

@@ -28,15 +28,20 @@ public abstract partial class Canvas
         int count = SaveCount;
         _saved.Push(_state);
         bool saved = false;
-        RectF clip = _state.ClipBounds;
-        if (options.Bounds is RectF bounds)
-        {
-            clip = bounds.IsEmpty ? RectF.Empty : clip.Intersect(MapRect(bounds, _state.Matrix));
-        }
-
-        _state = _state with { ClipBounds = clip, IsLayer = true };
         try
         {
+            LayerPlan? plan = PlanLayer(options);
+            RectF clip = Bounded(_state.ClipBounds);
+            Growth? growth = _state.Growth;
+            if (plan is { Grown: true } grown)
+            {
+                RectF plain = Bounded(growth?.Clip ?? _state.ClipBounds);
+                clip = grown.Shadow ? grown.Covered : grown.Refused ? plain : clip;
+                growth = new Growth(plain, grown.Area, grown.PlainArea, grown.Held);
+            }
+
+            _state = _state with { ClipBounds = clip, IsLayer = true, Growth = growth };
+            CurrentPlan = plan ?? default;
             OnSaveLayer(options);
             saved = true;
         }
@@ -50,6 +55,9 @@ public abstract partial class Canvas
         }
 
         return count;
+
+        RectF Bounded(RectF clip)
+            => options.Bounds is not RectF bounds ? clip : bounds.IsEmpty ? RectF.Empty : clip.Intersect(MapRect(bounds, _state.Matrix));
     }
 
     /// <summary>Starts a layer merged with an opacity: group opacity, the most common layer.</summary>
@@ -63,7 +71,7 @@ public abstract partial class Canvas
 
     /// <summary>
     /// Called by <see cref="SaveLayer(LayerOptions?)"/> after the state is pushed; <see cref="DeviceClipBounds"/> is already limited
-    /// by the options' bounds. The raster backend allocates the layer; a PDF backend would begin a transparency group. By default it
+    /// by the options' bounds, and for a filter with a drop shadow that keeps the size it covers what the layer reads. The raster backend allocates the layer; a PDF backend would begin a transparency group. By default it
     /// calls <see cref="OnSave"/>, so a backend without layers draws their contents directly.
     /// </summary>
     /// <param name="options">How the layer is merged.</param>
