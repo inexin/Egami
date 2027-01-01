@@ -57,8 +57,8 @@ public abstract partial class Canvas
     private static readonly RectF Everywhere = new(-1e30f, -1e30f, 2e30f, 2e30f);
 
     /// <summary>
-    /// Gets what drawing may be skipped outside of: the clip bounds, and inside a layer whose filter casts a drop shadow that keeps
-    /// the size also whatever the shadow may come from, which may lie off the canvas or outside the clip.
+    /// Gets what drawing may be skipped outside of: the clip bounds, and inside a layer with a filter also whatever the filter may
+    /// bring in, which may lie off the canvas or outside the clip.
     /// </summary>
     private protected RectF CullBounds => _state.Cull ?? _state.ClipBounds;
 
@@ -67,11 +67,15 @@ public abstract partial class Canvas
 
     /// <summary>
     /// Returns the cull rectangle inside the layer being saved, before the options' bounds limit it; <see langword="null"/> when the
-    /// clip bounds serve. This canvas holds no pixels and does not know at what scale it will be played, so inside a shadow layer it
-    /// culls nothing. A raster canvas answers from what the layer reads.
+    /// clip bounds serve. This canvas holds no pixels and does not know at what scale it will be played, so inside a layer whose
+    /// filter reads past a pixel it culls nothing. A raster canvas answers from what the layer holds.
     /// </summary>
     private protected virtual RectF? LayerCull(LayerOptions options)
-        => options.Filter is not null && RasterOps.KeepsShadow(options.Filter) ? Everywhere : _state.Cull;
+        => options.Filter is Action<RasterOps> filter && ReadsPastAPixel(filter) ? Everywhere : _state.Cull;
+
+    // Whether a pixel of the filter's result may come from another pixel.
+    private protected static bool ReadsPastAPixel(Action<RasterOps> filter)
+        => RasterOps.KeepsShadow(filter) || RasterOps.Reach(filter) is not OperationReach { X: 0, Y: 0 };
 
     /// <summary>Starts a layer merged with an opacity: group opacity, the most common layer.</summary>
     /// <param name="opacity">The opacity the layer is merged with, 0 to 1.</param>

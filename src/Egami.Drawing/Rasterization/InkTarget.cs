@@ -232,6 +232,29 @@ internal sealed class InkTarget : RasterTarget
         }
     }
 
+    internal override void Uncover(RasterTarget before, RasterTarget backdrop, Rect area, ReadOnlySpan<float> shape)
+    {
+        InkTarget from = (InkTarget)before, first = (InkTarget)backdrop;
+        int n = area.Width;
+        float[] row = new float[n * _planes.Length], over = new float[n * _planes.Length], under = new float[n * _planes.Length];
+        for (int y = area.Y; y < area.Bottom; y++)
+        {
+            ReadAll(y, area.X, n, row);
+            from.ReadAll(y, area.X, n, over);
+            first.ReadAll(y, area.X, n, under);
+            ReadOnlySpan<float> w = shape.Slice((y - area.Y) * n, n);
+            for (int p = 0; p < _planes.Length; p++)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    row[(p * n) + i] += (over[(p * n) + i] - under[(p * n) + i]) * (1 - w[i]);
+                }
+            }
+
+            WriteAll(y, area.X, n, row);
+        }
+    }
+
     internal override void ReadRow<T>(int y, int x, Span<T> destination) => throw new NotSupportedException("An ink canvas has no RGB pixels to read.");
 
     internal override void WriteRow<T>(int y, int x, ReadOnlySpan<T> source) => throw new NotSupportedException("An ink canvas has no RGB pixels to write.");

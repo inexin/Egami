@@ -249,9 +249,10 @@ public abstract partial class Canvas : IDisposable
     /// <param name="rect">The rectangle in local coordinates.</param>
     /// <returns><see langword="true"/> if nothing inside it can be drawn.</returns>
     /// <remarks>
-    /// Inside a layer whose filter casts a drop shadow that keeps the size, what lies off the clip may still cast a shadow into it,
-    /// so less is rejected than the clip bounds suggest: a raster canvas keeps what the layer reads, and a canvas that only records
-    /// or writes the calls, which cannot know the scale they will be drawn at, keeps everything inside the layer's bounds.
+    /// Inside a layer whose filter reads past a pixel, as a blur, an offset or a drop shadow does, what lies off the clip may still
+    /// show in it, so less is rejected than the clip bounds suggest: a raster canvas keeps what the layer holds, and a canvas that
+    /// only records or writes the calls, which cannot know the scale they will be drawn at, keeps everything inside the layer's
+    /// bounds.
     /// </remarks>
     public bool QuickReject(RectF rect)
     {

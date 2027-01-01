@@ -249,6 +249,54 @@ public class LayerTests
     }
 
     [Fact]
+    public void AFilteredLayerKeepsDrawingThatItsFilterBringsIntoTheClip()
+    {
+        using Raster<Rgba8> raster = Raster.Create<Rgba8>(40, 40, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = raster.CreateCanvas())
+        {
+            canvas.SaveLayer(new LayerOptions { Filter = o => o.Offset(0, -30, EdgeMode.Transparent) });
+            RectF below = new(10, 45, 10, 10);
+            Assert.False(canvas.QuickReject(below));
+            canvas.FillRect(below, new SolidPaint(new RgbaF32(0, 0, 0, 1)));
+            canvas.Restore();
+        }
+
+        Assert.Equal(new Rgba8(0, 0, 0, 255), raster.GetPixel(15, 20));
+    }
+
+    [Theory]
+    [InlineData("blur")]
+    [InlineData("offset")]
+    [InlineData("shadow")]
+    public void AFilteredLayerInAKnockoutGroupShowsAllItsFilterGives(string filter)
+    {
+        Action<RasterOps> build = filter switch
+        {
+            "blur" => o => o.Blur(4),
+            "offset" => o => o.Offset(30, 0, EdgeMode.Transparent),
+            _ => o => o.DropShadow(30, 0, 2, new Rgba8(0, 0, 0, 255), new DropShadowOptions { Expand = false }),
+        };
+        using Raster<Rgba8> plain = Draw(false), knockout = Draw(true);
+
+        for (int x = 0; x < 60; x++)
+        {
+            Assert.InRange(knockout.GetPixel(x, 20).G, plain.GetPixel(x, 20).G - 2, plain.GetPixel(x, 20).G + 2);
+        }
+
+        Raster<Rgba8> Draw(bool group)
+        {
+            Raster<Rgba8> raster = Raster.Create<Rgba8>(60, 40, Rgba8.White);
+            using RasterCanvas<Rgba8> canvas = raster.CreateCanvas();
+            canvas.SaveLayer(new LayerOptions { Knockout = group });
+            canvas.SaveLayer(new LayerOptions { Filter = build });
+            canvas.FillRect(new RectF(10, 10, 15, 20), new SolidPaint(new RgbaF32(1, 0, 0, 1)));
+            canvas.Restore();
+            canvas.Restore();
+            return raster;
+        }
+    }
+
+    [Fact]
     public void ATraceBackendSeesLayerCalls()
     {
         using TraceCanvas canvas = new(50, 50);

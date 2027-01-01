@@ -274,6 +274,17 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
             if (options.Filter is not null)
             {
                 pixels.Filter(options.Filter);
+
+                // A filter that reads past a pixel moves or spreads what was drawn: a knockout group then takes the shape of
+                // what comes out of it.
+                if (pixels.Shape is float[] drawn && ReadsPastAPixel(options.Filter))
+                {
+                    Rect area = pixels.Area;
+                    for (int y = area.Y; y < area.Bottom; y++)
+                    {
+                        pixels.ReadAlpha(y, area.X, drawn.AsSpan((y - area.Y) * area.Width, area.Width));
+                    }
+                }
             }
 
             if (options.Mask is not null)
@@ -291,7 +302,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
 
                 if (_target.KnockoutBackdrop is RasterTarget backdrop && pixels.Shape is float[] shape)
                 {
-                    MergeKnockout(pixels, backdrop, shape, merge, options);
+                    MergeKnockout(pixels, backdrop, shape, merge, options, options.Filter is not null && ReadsPastAPixel(options.Filter));
                 }
                 else
                 {
@@ -676,13 +687,24 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     /// Merges a layer into a knockout layer as one of its elements: composited onto the knockout layer's first content, then
     /// replacing what the knockout layer holds by the layer's shape and the clip.
     /// </summary>
-    private void MergeKnockout(RasterTarget pixels, RasterTarget backdrop, float[] shape, Rect merge, LayerOptions options)
+    /// <remarks>
+    /// A <paramref name="spread"/> layer's shape is its own alpha, soft where its filter made it so, and that alpha is in the
+    /// merge already: what was there keeps the rest, and nothing is weighted twice.
+    /// </remarks>
+    private void MergeKnockout(RasterTarget pixels, RasterTarget backdrop, float[] shape, Rect merge, LayerOptions options, bool spread)
     {
         using RasterTarget before = _target.CreateLayer(merge, _context);
         before.CopyFrom(_target, merge);
         _target.CopyFrom(backdrop, merge);
-        _target.Merge(pixels, merge, null, options.BlendMode, options.Opacity, Options.ColorSpace);
-        _target.Mix(before, merge, ShapeWeights(pixels, shape, merge));
+        _target.Merge(pixels, merge, spread ? _clip.Mask : null, options.BlendMode, options.Opacity, Options.ColorSpace);
+        if (spread)
+        {
+            _target.Uncover(before, backdrop, merge, ShapeWeights(pixels, shape, merge));
+        }
+        else
+        {
+            _target.Mix(before, merge, ShapeWeights(pixels, shape, merge));
+        }
     }
 
     /// <summary>A layer's shape over <paramref name="merge"/>, times the clip's coverage.</summary>

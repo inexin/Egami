@@ -87,6 +87,30 @@ internal abstract class RasterTarget(Rect area) : IDisposable
     }
 
     /// <summary>
+    /// Adds what an element leaves of a knockout group's earlier content: <c>this + (before - backdrop) * (1 - shape)</c>, per
+    /// pixel, where this is the element merged over the group's backdrop (ISO 32000 11.4.6).
+    /// </summary>
+    internal virtual void Uncover(RasterTarget before, RasterTarget backdrop, Rect area, ReadOnlySpan<float> shape)
+    {
+        PremulRgbaF32[] row = new PremulRgbaF32[area.Width], from = new PremulRgbaF32[area.Width], under = new PremulRgbaF32[area.Width];
+        for (int y = area.Y; y < area.Bottom; y++)
+        {
+            ReadRow<PremulRgbaF32>(y, area.X, row);
+            before.ReadRow<PremulRgbaF32>(y, area.X, from);
+            backdrop.ReadRow<PremulRgbaF32>(y, area.X, under);
+            ReadOnlySpan<float> w = shape.Slice((y - area.Y) * area.Width, area.Width);
+            for (int i = 0; i < row.Length; i++)
+            {
+                PremulRgbaF32 a = from[i], b = row[i], z = under[i];
+                float c = 1 - w[i];
+                row[i] = new PremulRgbaF32(b.R + ((a.R - z.R) * c), b.G + ((a.G - z.G) * c), b.B + ((a.B - z.B) * c), b.A + ((a.A - z.A) * c));
+            }
+
+            WriteRow<PremulRgbaF32>(y, area.X, row);
+        }
+    }
+
+    /// <summary>
     /// Turns a non-isolated layer into the group result PDF composites: the backdrop's contribution removed by
     /// C = Cn + (Cn − C0)·(α0 / αg − α0), with the group alpha αg.
     /// </summary>
