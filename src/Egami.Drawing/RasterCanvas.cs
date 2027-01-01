@@ -204,10 +204,16 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         Rect area = merge;
         if (options.Filter is not null)
         {
-            area = RasterOps.Reach(options.Filter) is OperationReach reach ? Grow(merge, reach) : (bounds ?? parent.Area);
+            area = RasterOps.LayerReach(options.Filter, out bool shadows) is OperationReach reach ? Grow(merge, reach) : (bounds ?? parent.Area);
             if (bounds is Rect limited)
             {
                 area = area.Intersect(limited);
+            }
+
+            // A shadow reaches as far as its offset: one from too far off to hold is cut off where the layer would else end.
+            if (shadows && (long)area.Width * area.Height > Math.Min(Math.Max(ShadowGrowth * parent.Area.Width * parent.Area.Height, ShadowRoom), _context.Limits.MaxPixels))
+            {
+                area = bounds ?? parent.Area;
             }
 
             area = Union(area, merge);
@@ -512,6 +518,9 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         int left = Math.Min(a.X, b.X), top = Math.Min(a.Y, b.Y);
         return new Rect(left, top, Math.Max(a.Right, b.Right) - left, Math.Max(a.Bottom, b.Bottom) - top);
     }
+
+    // The most a drop shadow grows a layer to: this many times the target's pixels, or for a small target this many pixels.
+    private const long ShadowGrowth = 16, ShadowRoom = 1 << 22;
 
     private static Rect Grow(Rect r, OperationReach reach)
         => new(r.X - reach.X, r.Y - reach.Y, r.Width + (2 * reach.X), r.Height + (2 * reach.Y));

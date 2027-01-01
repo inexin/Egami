@@ -156,7 +156,9 @@ ink canvas, as PDF's overprint does; RGB canvases ignore it. The [colour managem
 of Egami's operations that keeps the size) and a soft mask: what PDF calls a transparency group. Two overlapping shapes in a
 half-opacity layer fade as one. The layer covers only its bounds inside the clip, grown by the filter's reach (`RasterOps.Reach`,
 an `OperationReach`), so a blur near the clip's edge still sees what was drawn just outside it. `Backdrop` runs a chain on what
-lies behind the layer first, for frosted glass, and `Isolated = false` starts the layer from the backdrop.
+lies behind the layer first, for frosted glass, and `Isolated = false` starts the layer from the backdrop. A drop shadow's
+reach is its offset and blur; one that would make the layer more than sixteen times the picture (and more than four million
+pixels) leaves the layer as large as the picture, so a shadow cast from further off does not show.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Paints.cs#layers)]
 
