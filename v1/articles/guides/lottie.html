@@ -115,6 +115,9 @@ using Raster&lt;Rgba8&gt; still = animation.Rasterize&lt;Rgba8&gt;(
 <p>An animation does not change once loaded, so threads may draw from one at the same time. A file that is not a Lottie animation
 throws a <code>CorruptDataException</code>; a file that passes a safety limit (<code>LottieLoadOptions.Context</code>) throws a
 <code>LimitExceededException</code>.</p>
+<p>Drawing is limited too. The layers that effects, opacity, masks and precompositions open at one time may hold 64 million
+pixels, or 32 times the picture where that is more, a drop shadow's working buffer counted with them, so stacked blurs or
+shadows of what lies very far off that would pass it throw a <code>LimitExceededException</code> instead of taking the memory.</p>
 <h2 id="packages-themes-and-slots">Packages, themes and slots</h2>
 <p>A <code>.tgs</code> file is gzipped Lottie and loads like any animation. A <code>.lottie</code> package is a ZIP of one or more animations with their
 pictures, fonts and themes; both its version 1 and version 2 layouts are read. <code>AnimationIds</code> and <code>ThemeIds</code> list what it holds,
@@ -201,7 +204,7 @@ mattes (alpha and luma, plain and inverted).</li>
 <li>Ten effects: Fill, Tint, Tritone, Stroke (along the layer's masks), Drop Shadow, Gaussian Blur, Levels, Levels
 (Individual Controls), Radial Wipe and Transform.</li>
 <li>The <code>loopOut</code> and <code>loopIn</code> expressions (cycle, ping-pong, offset and continue, and their <code>Duration</code> forms). Egami repeats
-the keyframes itself; no script runs.</li>
+the keyframes itself; no script runs. A shape path only repeats its keyframes: offset and continue are warned of there.</li>
 </ul>
 <h2 id="text">Text</h2>
 <p>Text layers draw point and box text, justified, with tracking, line height, baseline shift, fill and stroke, and animators
@@ -213,7 +216,7 @@ to installed fonts for characters it lacks.</p>
 <p>Each of these is a warning with a <code>Lottie.*</code> id in <code>Warnings</code> (the <a href="../diagnostics.html">diagnostics catalog</a> lists them):</p>
 <ul>
 <li>Every other expression, a <code>loopOut</code> with more script around it too. Egami never runs a script; the property keeps its
-keyframes.</li>
+keyframes. A loop on a layer's text is left out the same way.</li>
 <li>3D layers are drawn flat, and the 3D turns of letters are left out.</li>
 <li>Text on a path is drawn straight. Characters drawn from pictures or compositions are left out.</li>
 <li>Other effects, twist and layer styles are not drawn. A blur ignores its &quot;repeat edge pixels&quot; setting.</li>
