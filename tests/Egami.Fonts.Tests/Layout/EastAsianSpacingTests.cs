@@ -75,6 +75,46 @@ public sealed class EastAsianSpacingTests
     }
 
     [Theory]
+    [InlineData(TextSpacingTrim.TrimAdjacent, "\u201C", "a", TextAlign.Left)]
+    [InlineData(TextSpacingTrim.Normal, "\u201C", "a", TextAlign.Center)]
+    [InlineData(TextSpacingTrim.Normal, "\u201C", "ab", TextAlign.Right)]
+    [InlineData(TextSpacingTrim.Normal, "\u201C", "abc", TextAlign.Left)]
+    [InlineData(TextSpacingTrim.Normal, "\u2018", "a", TextAlign.Left)]
+    public void AQuoteAtALineStartThatSharesCellsWithNarrowTextIsSetAsUntrimmed(
+        TextSpacingTrim trim, string quote, string narrow, TextAlign alignment)
+    {
+        // A fullwidth quote is not a wide character: the grid rounds it up together with the narrow text after it.
+        ParagraphStyle grid = Cjk with { SpacingTrim = trim, CharacterStep = Size, LineBreaking = new LineBreakOptions { Strictness = LineBreakStrictness.Anywhere }, Align = alignment };
+        string starting = quote + narrow + "\u5927";
+
+        TextLayout layout = Layout("\u5927\u5927\u300D" + starting, grid, 3 * Size);
+        TextLine second = layout.Lines[1];
+        TextLine alone = Layout(starting, grid, 3 * Size).Lines[0];
+
+        Assert.Equal(3, second.Start);
+        Assert.Equal(alone.Length, second.Length);
+        Assert.Equal(alone.Width, second.Width, 2);
+        Assert.Equal(Places(alone), Places(second));
+
+        static float[] Places(TextLine line) =>
+            [.. line.Runs.SelectMany(run => run.Glyphs!.Positions.ToArray().Select(at => MathF.Round(at.X, 2)))];
+    }
+
+    [Fact]
+    public void AQuoteThatStartsALineInsideNarrowTextGetsItsHalfBack()
+    {
+        // The bracket and the quote after it share cells, and the line ends between them.
+        ParagraphStyle grid = Cjk with { SpacingTrim = TextSpacingTrim.Normal, CharacterStep = Size, LineBreaking = new LineBreakOptions { Strictness = LineBreakStrictness.Anywhere } };
+
+        TextLayout layout = Layout("\u5927\u5927(\u201Ca\u5927", grid, 3 * Size);
+        TextLine second = layout.Lines[1];
+
+        Assert.Equal(3, second.Start);
+        Assert.Equal(0, second.Runs[0].X, 2);
+        Assert.True(FirstGlyph(second) >= 0);
+    }
+
+    [Theory]
     [InlineData(TextSpacingTrim.TrimAdjacent)]
     [InlineData(TextSpacingTrim.Normal)]
     public void TheMinContentWidthHoldsAMarkGivenItsHalfBackAtALineStart(TextSpacingTrim trim)

@@ -503,9 +503,13 @@ internal sealed partial class LineBuilder
     // middle of its cells again, which is not as far as its cells grow.
     private float _startShift;
 
+    // The last cluster of the cells that mark shares with narrow text after it, or -1.
+    private int _startSharesTo = -1;
+
     private float TrimOfStart(int start)
     {
         _startShift = 0;
+        _startSharesTo = -1;
         TextSpacingTrim trim = _paragraph.Style.SpacingTrim;
         bool first = start == 0 || IsHardBreakAt(start - 1);
         bool trims = (trim & (TextSpacingTrim.TrimStart | TextSpacingTrim.SpaceFirst)) != 0 && !(first && (trim & TextSpacingTrim.SpaceFirst) != 0);
@@ -545,11 +549,32 @@ internal sealed partial class LineBuilder
             return half;
         }
 
-        // The grid's padding is half in the spacing and half in the lead, which is the trim otherwise: the spacing less the
-        // padding's half leaves the letter and word spacing, which the mark's cells hold too.
-        float width = _m.Advance[start] + _m.Spacing[start] - (_m.LeadAt(start) + half);
+        // A fullwidth quote is not a wide character: its cells are those of the narrow text around it.
+        int end = TextSegmenter.NextGraphemeBoundary(_text, start);
+        if (SharesCells(start))
+        {
+            // Inside such text, which began on a line before, the mark has no cells of its own to grow.
+            if (start > 0 && SharesCells(ClusterBefore(start)))
+            {
+                return half;
+            }
+
+            for (int next = end; next < _text.Length && SharesCells(next); next = TextSegmenter.NextGraphemeBoundary(_text, next))
+            {
+                _startSharesTo = next;
+                end = TextSegmenter.NextGraphemeBoundary(_text, next);
+            }
+        }
+
+        // What the cells hold once the mark has its half: letter and word spacing too, but not the grid's padding, which is
+        // half in the lead, otherwise the trim, and half in the last spacing.
+        float width = _m.Width(start, end) - (2 * _m.LeadAt(start)) - half;
         return (EastAsianSpacing.Cells(width, step) - EastAsianSpacing.Cells(width - half, step)) * step;
     }
+
+    private bool SharesCells(int index) =>
+        !InUnit(index) && _paragraph.Runs[_m.RunOf[index]].Kind == RunKind.Text
+            && EastAsianSpacing.SharesCells(TextSegmenter.CodePointAt(_text, index, out _));
 
     /// <summary>Whether the mark at <paramref name="start"/> was trimmed against the character before it
     /// (<see cref="TextSpacingTrim.TrimAdjacent"/>).</summary>
@@ -1698,12 +1723,56 @@ internal sealed partial class LineBuilder
             }
         }
 
+        // Where the mark shares its cells with narrow text, that text moves as far as the mark does, and the rest of what the
+        // cells grew by follows it.
+        int sharesTo = Math.Min(_startSharesTo, last);
+        if (sharesTo > start && shift != head)
+        {
+            MoveShared(pieces, start, sharesTo, head - shift);
+        }
+
         if (tail > 0)
         {
             AddAfterCluster(pieces, 0, pieces.Count - 1, last, contentEnd, -tail);
         }
 
         return head + tail;
+    }
+
+    /// <summary>Moves the clusters after <paramref name="start"/>, up to the one at <paramref name="to"/>, forward by
+    /// <paramref name="gap"/> without changing the line's width.</summary>
+    private void MoveShared(List<DraftRun> pieces, int start, int to, float gap)
+    {
+        bool rightToLeft = false, mixed = false;
+        foreach (DraftRun piece in pieces)
+        {
+            bool odd = (piece.Level & 1) != 0;
+            if (start >= piece.Start && start < piece.Start + piece.Length)
+            {
+                rightToLeft = odd;
+            }
+
+            mixed |= odd && piece.Start <= to && piece.Start + piece.Length > start;
+        }
+
+        if (!mixed)
+        {
+            AddAfterCluster(pieces, 0, pieces.Count - 1, start, TextSegmenter.NextGraphemeBoundary(_text, start), gap);
+            AddAfterCluster(pieces, 0, pieces.Count - 1, to, TextSegmenter.NextGraphemeBoundary(_text, to), -gap);
+            return;
+        }
+
+        // Where a run goes right to left the advances lie the other way round, so the glyphs themselves move.
+        foreach (DraftRun piece in pieces)
+        {
+            for (int g = 0; g < piece.Clusters.Length; g++)
+            {
+                if (piece.Clusters[g] > start && piece.Clusters[g] <= to)
+                {
+                    piece.Offsets[g] = piece.Offsets[g] with { X = piece.Offsets[g].X + (rightToLeft ? -gap : gap) };
+                }
+            }
+        }
     }
 
     /// <summary>The ruby boxes wholly inside <c>[start, contentEnd)</c>, or null for none; each box's text takes the level of its
