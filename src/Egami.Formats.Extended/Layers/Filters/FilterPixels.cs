@@ -163,10 +163,10 @@ internal readonly struct FilterPixels(float[] data, int width, int height)
         float[] data = Data;
         Vector4[] source = new Vector4[count];
         float scale = 1f / ((2 * radius) + 1);
-        long steps = ((2L * count) + (2 * radius) + 1) / BoxStepsPerPixel;
+        // Counted for all the lines at once: a box's cost is the same for each, whatever the radius.
+        Work?.Add(((2L * count) + (2 * radius) + 1) / BoxStepsPerPixel * lines);
         for (int line = 0; line < lines; line++)
         {
-            Work?.Add(steps);
             int start = line * lineStep;
             for (int i = 0; i < count; i++)
             {
