@@ -184,7 +184,8 @@ public class EmfCanvasDrawingTests
                 }
             },
             GdiOnly with { Text = EmfText.Glyphs });
-        using Raster<Rgba8> played = EmfCanvasTests.Play(file);
+        // The test's own font, so the text plays on a machine where it is not installed.
+        using Raster<Rgba8> played = EmfImageTextTests.Play(file, MetafilePlayback.Auto, EmfCanvasTests.W, EmfCanvasTests.H);
         int dark = 0;
         for (int y = 0; y < 70; y++)
         {

@@ -435,7 +435,7 @@ public class EmfImageTextTests(ITestOutputHelper output)
 
     private static readonly byte[] PngSignature = [0x89, (byte)'P', (byte)'N', (byte)'G'];
 
-    private static Raster<Rgba8> Play(byte[] file, MetafilePlayback playback, int w, int h)
+    internal static Raster<Rgba8> Play(byte[] file, MetafilePlayback playback, int w, int h)
     {
         FontCollection fonts = new();
         fonts.Add(Noto);
