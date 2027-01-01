@@ -152,6 +152,14 @@ internal static class SvgMarkerVertices
                 verb++;
             }
 
+            // A move straight after a move replaced it in the path, which holds one move for both, at the later point.
+            if (upper == 'M' && point > 0 && verbs[verb] != PathVerb.Move)
+            {
+                current = start = points[point - 1];
+                command = command == 'm' ? 'l' : 'L';
+                continue;
+            }
+
             if (upper == 'A')
             {
                 Vector2 end = new Vector2(args[5], args[6]) + (command == 'a' ? current : Vector2.Zero);

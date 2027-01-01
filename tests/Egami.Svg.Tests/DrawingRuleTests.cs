@@ -54,6 +54,16 @@ public class DrawingRuleTests
     }
 
     [Fact]
+    public void MarkersMidGoOnTheVertexBetweenArcsAfterTwoMoves()
+    {
+        // A circle drawn from its middle: a move, a relative move and two half-circle arcs.
+        using Raster<Rgba8> r = Draw(Dot + "<path d='M50 50m-40 0a40 40 0 1 0 80 0a40 40 0 1 0 -80 0' fill='none' marker-mid='url(#m)'/>");
+        Assert.Equal(Red, At(r, 90, 50));
+        Assert.Equal(0, At(r, 50, 90).A);
+        Assert.Equal(0, At(r, 50, 10).A);
+    }
+
+    [Fact]
     public void AHiddenPathDrawsNoMarkers()
     {
         using Raster<Rgba8> r = Draw(Dot + "<path d='M10 10L90 90' visibility='hidden' stroke='black' marker-end='url(#m)'/>");

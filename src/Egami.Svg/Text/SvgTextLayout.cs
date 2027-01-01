@@ -327,7 +327,7 @@ internal static partial class SvgTextLayout
             }
 
             // Only between grapheme clusters: a mark stays with its letter.
-            List<Cluster> pieces = [];
+            List<List<Cluster>> pieces = [];
             for (int from = cluster.Index; from < stop;)
             {
                 int to = from;
@@ -343,27 +343,31 @@ internal static partial class SvgTextLayout
 
                 if (from == cluster.Index && to >= stop)
                 {
-                    pieces.Add(cluster);
+                    pieces.Add([cluster]);
                     break;
                 }
 
-                foreach (Cluster piece in ShapeWith(text[from..to], span, fallback, direction))
+                List<Cluster> shaped = ShapeWith(text[from..to], span, fallback, direction);
+                foreach (Cluster piece in shaped)
                 {
                     piece.Index += from;
-                    pieces.Add(piece);
                 }
 
+                pieces.Add(shaped);
                 from = to;
             }
 
-            // Clusters are in visual order.
+            // Clusters are in visual order, each piece's own as shaping gave them.
             Script script = UnicodeData.GetScript(cluster.CodePoint);
             if (script == Script.Arabic || script == Script.Hebrew || script == Script.Syriac || script == Script.Nko || script == Script.Thaana)
             {
                 pieces.Reverse();
             }
 
-            result.AddRange(pieces);
+            foreach (List<Cluster> piece in pieces)
+            {
+                result.AddRange(piece);
+            }
         }
 
         return result;

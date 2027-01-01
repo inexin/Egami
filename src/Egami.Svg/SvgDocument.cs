@@ -105,7 +105,15 @@ public sealed partial class SvgDocument
     internal bool NoNamespace => Root.Namespace is null;
 
     /// <summary>Gets or sets what context-fill and context-stroke stand for outside any marker or use: a glyph's text paint.</summary>
-    internal Resolving.SvgContextPaint? OuterPaint { get; set; }
+    internal Resolving.SvgContextPaint? OuterPaint
+    {
+        get;
+        set
+        {
+            field = value;
+            _tree = null;
+        }
+    }
 
     /// <summary>Gets a number that changes whenever the tree is edited.</summary>
     internal int Version { get; private set; }
