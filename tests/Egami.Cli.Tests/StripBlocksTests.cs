@@ -1,4 +1,5 @@
 using Egami.Formats;
+using Egami.Formats.Extended.Raw;
 using Egami.Formats.Gif;
 using Egami.Formats.Png;
 using Egami.Formats.Tga;
@@ -39,6 +40,36 @@ public sealed class StripBlocksTests : IDisposable
         Assert.Equal(0, run.Code);
         Assert.False(Holds(_tool.PathOf("bare.png")));
         Assert.True(Holds(_tool.PathOf("kept.png")));
+    }
+
+    [Fact]
+    public void StripToDngLeavesOutTheCamera()
+    {
+        using (Raster<Gray16> mosaic = Raster.Create(64, 48, new Gray16(4000)))
+        {
+            mosaic.Metadata.FormatDetails = new RawDetails
+            {
+                Output = RawOutput.Mosaic,
+                CfaPattern = "RGGB",
+                CfaWidth = 2,
+                CfaHeight = 2,
+                BlackLevels = [512],
+                WhiteLevels = [16383],
+                AsShotNeutral = [0.5, 1, 0.6],
+                Make = "Marked Maker",
+                Model = "Camera",
+            };
+            using FileStream file = File.Create(_tool.PathOf("source.dng"));
+            mosaic.Save(file, RawFormat.Info);
+        }
+
+        Assert.True(Names(_tool.PathOf("source.dng")));
+        ToolRun run = _tool.Run("convert", "source.dng", "-o", "out.dng", "--strip");
+        Assert.True(run.Code == 0, run.Error);
+        Assert.False(Names(_tool.PathOf("out.dng")));
+
+        // The maker on its own: the unique camera model, which a DNG must have, holds it with the model.
+        static bool Names(string path) => File.ReadAllBytes(path).AsSpan().IndexOf("Marked Maker\0"u8) >= 0;
     }
 
     // A file with one block of the kind its format keeps in its details.
