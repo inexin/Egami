@@ -103,8 +103,18 @@ internal sealed class Transform
         {
             // Within the keyframes around the frame only, so that a hold or a pause keeps no direction.
             double start = first, end = last;
-            Narrow(x, at, ref start, ref end);
-            Narrow(y, at, ref start, ref end);
+            // An axis that is past its last keyframes or holds says nothing of where the move goes, unless neither moves.
+            bool movesX = Moves(x, at), movesY = Moves(y, at);
+            if (movesX || !movesY)
+            {
+                Narrow(x, at, ref start, ref end);
+            }
+
+            if (movesY || !movesX)
+            {
+                Narrow(y, at, ref start, ref end);
+            }
+
             for (double span = 0.02; span / 2 < end - start && step.LengthSquared() < least * least; span *= 2)
             {
                 double low = Math.Max(start, Math.Min(at, end - span));
@@ -139,6 +149,20 @@ internal sealed class Transform
     }
 
     // Narrows a time range to the two keyframes around a frame. A hold moves nowhere between them, so it empties the range.
+    // Whether a pair of keyframes that does not hold reaches from at or before a frame to past it.
+    private static bool Moves(IReadOnlyList<Keyframe> keys, double frame)
+    {
+        for (int i = keys.Count - 2; i >= 0; i--)
+        {
+            if (keys[i].Time <= frame)
+            {
+                return !keys[i].Hold && frame < keys[i + 1].Time;
+            }
+        }
+
+        return false;
+    }
+
     private static void Narrow(IReadOnlyList<Keyframe> keys, double frame, ref double start, ref double end)
     {
         for (int i = keys.Count - 2; i >= 0; i--)

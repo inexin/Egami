@@ -328,6 +328,19 @@ public class LottieBoundsTests
     }
 
     [Fact]
+    public void AnAxisThatHasArrivedDoesNotTurnAPositionSplitByAxis()
+    {
+        // Across until frame 10, down from frame 5 to frame 50, slowing to a stop: at its end it still faces down.
+        string x = """{"a":1,"k":[{"t":0,"s":[20]},{"t":10,"s":[100]}]}""";
+        string y = """{"a":1,"k":[{"t":5,"s":[20],"o":{"x":0,"y":0},"i":{"x":0,"y":1}},{"t":50,"s":[150]}]}""";
+        string solid = $$$$"""{"ty":1,"ip":0,"op":100,"st":0,"sw":30,"sh":4,"sc":"#ff0000","ao":1,"ks":{"a":{{{{Value("[15,2]")}}}},"p":{"s":true,"x":{{{{x}}}},"y":{{{{y}}}}}}}""";
+        using Raster<Rgba8> raster = Draw(Anim(solid, width: 200, height: 200), 60);
+
+        Assert.Equal(255, raster.GetPixel(100, 162).A);
+        Assert.Equal(0, raster.GetPixel(112, 150).A);
+    }
+
+    [Fact]
     public void AOneWayBlurTurnsWithItsLayer()
     {
         // Across the layer, which is turned a quarter: up and down on the picture.

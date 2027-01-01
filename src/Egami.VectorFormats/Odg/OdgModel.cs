@@ -239,12 +239,13 @@ internal sealed class OdgParagraph
 internal sealed record OdgRun(string Text, OdgRunStyle Style, OdgField Field = OdgField.None, string? NumberFormat = null);
 
 /// <summary>What a page's fields show: its number, the number of pages and its name.</summary>
-internal sealed record OdgPageFields(int Number, int Count, string Name)
+internal sealed record OdgPageFields(int Number, int Count, string Name, string? NumberFormat = null)
 {
     /// <summary>The text a run shows on the page.</summary>
     public string Value(OdgRun run) => run.Field switch
     {
-        OdgField.PageNumber => OdgReader.Numeral(Number, run.NumberFormat ?? "1"),
+        // A page number without a format of its own takes its page layout's.
+        OdgField.PageNumber => OdgReader.Numeral(Number, run.NumberFormat ?? NumberFormat ?? "1"),
         OdgField.PageCount => OdgReader.Numeral(Count, run.NumberFormat ?? "1"),
         OdgField.PageName when Name.Length > 0 => Name,
         _ => run.Text,
