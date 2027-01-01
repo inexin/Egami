@@ -160,6 +160,15 @@ public class LottieLimitTests
         AssertPast("MaxRepeaterDepth", Anim(Shapes(Rect + "," + Fill + "," + List(200, _ => Repeater(1)))));
 
     [Fact]
+    public void MattesWithEffectsReportTheLimitTheirLayerReaches()
+    {
+        string blur = "\"ef\":[{\"mn\":\"ADBE Gaussian Blur 2\",\"ty\":5,\"en\":1,\"ef\":[{\"v\":" + Value("5") + "}]}]";
+        string matte = Solid("\"td\":1," + blur);
+        string matted = Shapes(Rect + "," + Fill + "," + List(200, _ => Repeater(1)), more: "\"tt\":1," + blur);
+        AssertPast("MaxRepeaterDepth", Anim(matte + "," + matted));
+    }
+
+    [Fact]
     [Trait("Category", "Slow")]
     public void LayersOfHalfOpaqueCopiesCountTheirPixels()
     {

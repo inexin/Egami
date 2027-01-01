@@ -14,7 +14,14 @@ internal enum LoopType
 }
 
 /// <summary>Where the keyframes are read for a frame, and what is added: the value at <c>At</c> plus <c>Times</c> times what changed from <c>From</c> to <c>To</c>.</summary>
-internal readonly record struct LoopSample(double At, double From = 0, double To = 0, double Times = 0);
+internal readonly record struct LoopSample(double At, double From = 0, double To = 0, double Times = 0)
+{
+    /// <summary>Gets which run through a cycle the frame is in, 0 outside them: the value jumps where it changes.</summary>
+    public double Lap { get; init; }
+
+    /// <summary>Gets whether the keyframes are read backwards as the frames go on, as every other run of a ping-pong does.</summary>
+    public bool Backwards { get; init; }
+}
 
 /// <summary>
 /// After Effects' <c>loopOut</c> and <c>loopIn</c>, the two expressions played without running a script: a property repeats
@@ -41,6 +48,12 @@ internal sealed class Loop
     private double _length;
     private bool _byDuration;
     private float _layerIn, _layerOut;
+
+    /// <summary>Gets whether the loop adds to the keyframes' values, as offset and continue do, rather than only repeating them.</summary>
+    public bool Adds => _type is LoopType.Offset or LoopType.Continue;
+
+    /// <summary>Gets whether the loop goes on by the rate of change after the last keyframe.</summary>
+    public bool ContinuesAfter => _type == LoopType.Continue && _after;
 
     /// <summary>
     /// Reads a script that is nothing but a call of <c>loopOut</c>, <c>loopIn</c> or their <c>Duration</c> forms, as exporters
@@ -138,7 +151,8 @@ internal sealed class Loop
         }
 
         double length = end - start;
-        if (!(length > 0))
+        // A stretch far shorter than a frame holds nothing to repeat, and its repeats would be past any count.
+        if (!(length >= Step))
         {
             return new LoopSample(frame);
         }
@@ -152,8 +166,8 @@ internal sealed class Loop
             LoopType.Offset => new LoopSample(forward, start, end, _after ? whole : -(whole + 1)),
 
             // Every other stretch runs backwards.
-            LoopType.PingPong => new LoopSample(whole % 2 == 0 ? start + rest : end - rest),
-            _ => new LoopSample(forward),
+            LoopType.PingPong => new LoopSample(whole % 2 == 0 ? start + rest : end - rest) { Backwards = (whole % 2 != 0) == _after },
+            _ => new LoopSample(forward) { Lap = _after ? whole + 1 : -(whole + 1) },
         };
     }
 }

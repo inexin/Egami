@@ -79,6 +79,23 @@ internal sealed class Transform
 
         double first = Math.Min(x.Count > 0 ? x[0].Time : float.MaxValue, y.Count > 0 ? y[0].Time : float.MaxValue);
         double last = Math.Max(x.Count > 0 ? x[^1].Time : float.MinValue, y.Count > 0 ? y[^1].Time : float.MinValue);
+        // Past its keyframes a looped position goes on moving, and faces the way the loop takes it.
+        bool backwards = false;
+        if ((frame < first || frame > last - 0.01) && LoopedAt(frame) is LoopSample looped)
+        {
+            // A cycle that starts again within the next hundredth of a frame would be seen going back to its start: look behind.
+            double seen = LoopedAt(frame)?.Lap != (LoopedAt(frame + 0.01)?.Lap ?? 0) ? frame - 0.01 : frame;
+            Vector2 here = PositionAt(seen), ahead = PositionAt(seen + 0.01) - here;
+            float enough = 3e-5f * MathF.Max(1, MathF.Max(MathF.Abs(here.X), MathF.Abs(here.Y)));
+            if (ahead.LengthSquared() >= enough * enough && float.IsFinite(ahead.LengthSquared()))
+            {
+                return MathF.Atan2(ahead.Y, ahead.X);
+            }
+
+            // Where it barely moves, as where it eases, the keyframes it repeats there say the way.
+            (frame, backwards) = (looped.At, looped.Backwards);
+        }
+
         double at = Math.Max(first, Math.Min(frame, last - 0.01));
         Vector2 from = PositionAt(at), step = PositionAt(at + 0.01) - from;
         float least = 3e-5f * MathF.Max(1, MathF.Max(MathF.Abs(from.X), MathF.Abs(from.Y)));
@@ -95,7 +112,30 @@ internal sealed class Transform
             }
         }
 
+        if (backwards)
+        {
+            step = -step;
+        }
+
         return step == Vector2.Zero ? 0 : MathF.Atan2(step.Y, step.X);
+    }
+
+    // Where a looped position reads its keyframes at a frame outside them, or null where nothing loops there.
+    private LoopSample? LoopedAt(double frame)
+    {
+        foreach (Animatable? position in (ReadOnlySpan<Animatable?>)[Position, PositionX, PositionY])
+        {
+            if (position?.Loop is Loop loop && position.Keys is { Count: > 1 } keys)
+            {
+                LoopSample sample = loop.At(frame, keys.Count, keys, static (all, i) => all[i].Time);
+                if (sample.At != frame)
+                {
+                    return sample;
+                }
+            }
+        }
+
+        return null;
     }
 
     // Narrows a time range to the two keyframes around a frame. A hold moves nowhere between them, so it empties the range.

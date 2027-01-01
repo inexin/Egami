@@ -17,6 +17,10 @@ An animation does not change once loaded, so threads may draw from one at the sa
 throws a `CorruptDataException`; a file that passes a safety limit (`LottieLoadOptions.Context`) throws a
 `LimitExceededException`.
 
+Drawing is limited too. The layers that effects, opacity, masks and precompositions open at one time may hold 64 million
+pixels, or 32 times the picture where that is more, a drop shadow's working buffer counted with them, so stacked blurs or
+shadows of what lies very far off that would pass it throw a `LimitExceededException` instead of taking the memory.
+
 ## Packages, themes and slots
 
 A `.tgs` file is gzipped Lottie and loads like any animation. A `.lottie` package is a ZIP of one or more animations with their
@@ -80,7 +84,7 @@ takes `--animation`, `--theme`, `--slot name=value`, `--at` and `--animate`.
 - Ten effects: Fill, Tint, Tritone, Stroke (along the layer's masks), Drop Shadow, Gaussian Blur, Levels, Levels
   (Individual Controls), Radial Wipe and Transform.
 - The `loopOut` and `loopIn` expressions (cycle, ping-pong, offset and continue, and their `Duration` forms). Egami repeats
-  the keyframes itself; no script runs.
+  the keyframes itself; no script runs. A shape path only repeats its keyframes: offset and continue are warned of there.
 
 ## Text
 
@@ -96,7 +100,7 @@ to installed fonts for characters it lacks.
 Each of these is a warning with a `Lottie.*` id in `Warnings` (the [diagnostics catalog](../diagnostics.md) lists them):
 
 - Every other expression, a `loopOut` with more script around it too. Egami never runs a script; the property keeps its
-  keyframes.
+  keyframes. A loop on a layer's text is left out the same way.
 - 3D layers are drawn flat, and the 3D turns of letters are left out.
 - Text on a path is drawn straight. Characters drawn from pictures or compositions are left out.
 - Other effects, twist and layer styles are not drawn. A blur ignores its "repeat edge pixels" setting.

@@ -983,6 +983,18 @@ internal sealed partial class Reader
             ? Loop.Parse(script, _rate, _layerIn, _layerOut)
             : null;
 
+    // A shape only repeats its keyframes, so a loop that adds on is said to be left out.
+    private Loop? PathLoop(JsonElement property)
+    {
+        Loop? loop = LoopOf(property);
+        if (loop is { Adds: true })
+        {
+            _report.Warn("Lottie.Expression", "A loop that adds on to its keyframes is not played so on a shape path.");
+        }
+
+        return loop;
+    }
+
     /// <summary>Reads an animatable number or vector; a fixed one lacking components takes them from <paramref name="fallback"/>.</summary>
     private Animatable ReadProperty(JsonElement property, params float[] fallback) => ReadProperty(property, null, fallback);
 
@@ -1140,7 +1152,7 @@ internal sealed partial class Reader
             _slotPaths[(slot, closed, _absoluteTangents)] = shared = ReadPathValue(property, closed);
         }
 
-        return shared.IsAnimated ? shared.WithLoop(LoopOf(property)) : shared;
+        return shared.IsAnimated ? shared.WithLoop(PathLoop(property)) : shared;
     }
 
     private AnimatablePath ReadPathValue(JsonElement property, bool? closed)
@@ -1211,7 +1223,7 @@ internal sealed partial class Reader
             keys[n] = key;
         }
 
-        return new AnimatablePath(keys) { Loop = LoopOf(property) };
+        return new AnimatablePath(keys) { Loop = PathLoop(property) };
     }
 
     // A Bézier object, or the array of one a keyframe holds.

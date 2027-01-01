@@ -190,7 +190,9 @@ internal sealed class Animatable
 
         LoopSample sample = Loop.At(frame, keys.Length, keys, static (all, i) => all[i].Time);
         AtFrame(sample.At, result);
-        if (sample.Times == 0 || result.Length > 16)
+
+        // A value held until the last keyframe has no rate of change to go on with: the jump to it is not one.
+        if (sample.Times == 0 || result.Length > 16 || (Loop.ContinuesAfter && frame > keys[^1].Time && keys[^2].Hold))
         {
             return;
         }
@@ -202,7 +204,10 @@ internal sealed class Animatable
         AtFrame(sample.To, to);
         for (int i = 0; i < result.Length; i++)
         {
-            result[i] += (float)((to[i] - from[i]) * sample.Times);
+            float added = result[i] + (float)((to[i] - from[i]) * sample.Times);
+
+            // Past what a number holds, the value stays as the keyframes give it.
+            result[i] = float.IsFinite(added) ? added : result[i];
         }
     }
 

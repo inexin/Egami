@@ -42,6 +42,28 @@ internal static class RawWhiteEstimate
         warnings.Add("WhiteBalanceDaylight", "The file records no white balance and its preview gave none; daylight (D65) is used.");
     }
 
+    // Whether no pixel has more than one level between its channels while their lightness varies, as in a picture made black and
+    // white. A preview of one gray all over is a gray subject.
+    private static bool IsMonochrome(Raster<Rgb8> preview)
+    {
+        int darkest = 255, lightest = 0;
+        for (int y = 0; y < preview.Height; y++)
+        {
+            foreach (Rgb8 c in preview.Row(y))
+            {
+                if (Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B)) > 1)
+                {
+                    return false;
+                }
+
+                darkest = Math.Min(darkest, c.G);
+                lightest = Math.Max(lightest, c.G);
+            }
+        }
+
+        return lightest - darkest > 16;
+    }
+
     private static double[]? FromPreview(RawFile file, RawFrame frame, RawPixels pixels, EgamiInput input)
     {
         if (frame.Cfa is not { Rows: 2, Columns: 2 } cfa || pixels.Samples != 1 || pixels.IsFloat)
@@ -78,6 +100,12 @@ internal static class RawWhiteEstimate
         long neutralPixels = 0;
         Span<double> block = stackalloc double[3];
         Span<long> blockCount = stackalloc long[3];
+        if (IsMonochrome(preview))
+        {
+            // A black and white preview is neutral everywhere, whatever the light: its pixels say nothing of the balance.
+            return null;
+        }
+
         for (int py = 0; py < height; py++)
         {
             ReadOnlySpan<Rgb8> row = preview.Row(py);
