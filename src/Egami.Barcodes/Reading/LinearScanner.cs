@@ -181,7 +181,7 @@ internal static class LinearScanner
                 return true;
             }
 
-            if (!Apart(reads.Image, reads.Swapped, Top, Bottom, (from, to)))
+            if (!Apart(reads.Image, reads.Swapped, Top, Bottom, (from, to), ref _light))
             {
                 return false;
             }
@@ -200,6 +200,9 @@ internal static class LinearScanner
 
         // The nearest places found apart to either side, measured across the lines.
         private float _apartBelow = float.PositiveInfinity, _apartAbove = float.NegativeInfinity;
+
+        // The level from which the picture counts as light beside this symbol, once read: every line of it says the same.
+        private int _light = -1;
 
         /// <summary>Widens the lines the symbol was read on with another read.</summary>
         public void Cover(Vector2 from, Vector2 to)
@@ -294,9 +297,10 @@ internal static class LinearScanner
     /// <summary>
     /// Whether the picture between a symbol, read from its line <paramref name="top"/> to its line <paramref name="bottom"/>,
     /// and a read beside it says they are two symbols: some band between them is light along the whole symbol, as the space
-    /// between two labels is. A band thinner than a scratch, or one that leaves a bar dark, does not.
+    /// between two labels is. A band thinner than a scratch, or one that leaves a bar dark, does not. The level that counts as
+    /// light is taken from the read when <paramref name="light"/> is negative, and kept there.
     /// </summary>
-    internal static bool Apart(LuminanceImage image, bool inverted, (Vector2 From, Vector2 To) top, (Vector2 From, Vector2 To) bottom, (Vector2 From, Vector2 To) read)
+    internal static bool Apart(LuminanceImage image, bool inverted, (Vector2 From, Vector2 To) top, (Vector2 From, Vector2 To) bottom, (Vector2 From, Vector2 To) read, ref int light)
     {
         Vector2 along = top.To - top.From;
         float length = along.Length();
@@ -329,15 +333,20 @@ internal static class LinearScanner
         }
 
         bool sameWay = Vector2.Dot(Vector2.Normalize(read.To - read.From), along) >= 0.99f;
-        int invert = inverted ? 255 : 0, low = 255, high = 0;
+        int invert = inverted ? 255 : 0, run = 0;
         int samples = (int)MathF.Ceiling(length);
-        for (int i = 0; i < samples; i++)
+        if (light < 0)
         {
-            int value = At(image, Vector2.Lerp(read.From, read.To, (i + 0.5f) / samples)) ^ invert;
-            (low, high) = (Math.Min(low, value), Math.Max(high, value));
+            int low = 255, high = 0;
+            for (int i = 0; i < samples; i++)
+            {
+                int value = At(image, Vector2.Lerp(read.From, read.To, (i + 0.5f) / samples)) ^ invert;
+                (low, high) = (Math.Min(low, value), Math.Max(high, value));
+            }
+
+            light = high - ((high - low) / 4);
         }
 
-        int light = high - ((high - low) / 4), run = 0;
         Vector2 shift = down * MathF.Sign(distance);
         for (int t = 1; t < steps; t++)
         {

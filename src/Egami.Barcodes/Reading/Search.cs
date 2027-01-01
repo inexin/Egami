@@ -205,7 +205,8 @@ internal static class Search
             c.Length == 4 ? ((c[0] - offset, c[1] - offset), (c[3] - offset, c[2] - offset)) : ((c[0] - offset, c[1] - offset), (c[0] - offset, c[1] - offset));
         var first = Lines(a.Corners);
         var second = Lines(b.Corners);
-        return LinearScanner.Apart(image, inverted, first.Top, first.Bottom, ((second.Top.From + second.Bottom.From) / 2, (second.Top.To + second.Bottom.To) / 2));
+        int light = -1;
+        return LinearScanner.Apart(image, inverted, first.Top, first.Bottom, ((second.Top.From + second.Bottom.From) / 2, (second.Top.To + second.Bottom.To) / 2), ref light);
     }
 
     private static bool IsMatrix(BarcodeFormat format) => (format & (BarcodeFormat.Matrix | BarcodeFormat.MaxiCode | BarcodeFormat.MicroPdf417)) != 0;
