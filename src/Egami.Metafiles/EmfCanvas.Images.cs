@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using Egami.Drawing;
+using Egami.Formats.Png;
 using Egami.GdiPlus;
 using Egami.Metadata;
 using Egami.Metafiles.Writing;
@@ -23,13 +24,14 @@ public sealed partial class EmfCanvas
         NoteBlur(paint);
         if (Recording())
         {
-            _recorder!.DrawImage(Snapshot(image), source, destination, sampling, paint);
+            _recorder!.DrawImage(Pinned(Snapshot(image)), source, destination, sampling, paint);
             _foldable = false;
             Note(BlendsPixels(paint));
         }
         else if (_quiet == 0)
         {
-            DrawBitmap(Snapshot(image), null, source, destination, sampling, paint);
+            DrawBitmap(Hold(Snapshot(image)).Pixels, null, source, destination, sampling, paint);
+            TrimSnapshots();
         }
     }
 
@@ -101,13 +103,14 @@ public sealed partial class EmfCanvas
         SamplingOptions how = sampling ?? new SamplingOptions();
         if (Recording())
         {
-            _recorder!.DrawImage(Snapshot(image), clipped, destination, how, paint);
+            _recorder!.DrawImage(Pinned(Snapshot(image)), clipped, destination, how, paint);
             _foldable = false;
             Note(BlendsPixels(paint));
         }
         else if (_quiet == 0)
         {
-            DrawBitmap(Snapshot(image), null, clipped, destination, how, paint, (Snapshot(emfPlusImage), emfPlusSource));
+            DrawBitmap(Hold(Snapshot(image)).Pixels, null, clipped, destination, how, paint, (Hold(Snapshot(emfPlusImage)).Pixels!, emfPlusSource));
+            TrimSnapshots();
         }
     }
 
@@ -136,6 +139,8 @@ public sealed partial class EmfCanvas
             return;
         }
 
+        KeptImage? held = raster is null ? null : Hold(raster);
+
         void Draw(Canvas c)
         {
             if (encoded is not null)
@@ -144,7 +149,7 @@ public sealed partial class EmfCanvas
             }
             else
             {
-                c.DrawImage(raster!, source, destination, sampling, paint);
+                held!.Use(pixels => c.DrawImage(pixels, source, destination, sampling, paint));
             }
         }
 
@@ -281,6 +286,109 @@ public sealed partial class EmfCanvas
         return now;
     }
 
+    /// <summary>
+    /// A snapshot that only the calls remembered for a later blend draw from: its pixels, or past the budget, a PNG of them.
+    /// </summary>
+    private sealed class KeptImage(Raster<Rgba8> pixels)
+    {
+        private byte[]? _png;
+        private readonly EgamiContext _context = pixels.Context;
+
+        public Raster<Rgba8>? Pixels { get; private set; } = pixels;
+
+        public void Compress()
+        {
+            using MemoryStream stream = new();
+            Pixels!.Save(stream, PngFormat.Info, new PngWriterOptions { FirstFrameOnly = true });
+            _png = stream.ToArray();
+            Pixels.Dispose();
+            Pixels = null;
+        }
+
+        public void Use(Action<Raster<Rgba8>> draw)
+        {
+            if (Pixels is not null)
+            {
+                draw(Pixels);
+                return;
+            }
+
+            using Raster<Rgba8> decoded = Raster.Load<Rgba8>(_png!, _context);
+            draw(decoded);
+        }
+    }
+
+    private readonly Dictionary<Raster, KeptImage> _held = [];
+    private readonly List<KeptImage> _decoded = []; // those with pixels, the least recently drawn first
+    private readonly HashSet<Raster> _pinned = []; // snapshots that a paint or a recorded layer holds, which keep their pixels
+
+    /// <summary>Gets or sets the most bytes of snapshot pixels kept for images drawn, before the oldest are compressed.</summary>
+    internal long MaxSnapshotBytes { get; set; } = 1L << 28;
+
+    /// <summary>Gets the bytes of pixels the canvas holds in snapshots now.</summary>
+    internal long SnapshotBytes => _kept.Sum(r => (long)r.Width * r.Height * 4);
+
+    private Raster<Rgba8> Pinned(Raster<Rgba8> snapshot)
+    {
+        _pinned.Add(snapshot);
+        return snapshot;
+    }
+
+    private KeptImage Hold(Raster<Rgba8> snapshot)
+    {
+        if (_held.TryGetValue(snapshot, out KeptImage? held))
+        {
+            _decoded.Remove(held);
+        }
+        else
+        {
+            _held[snapshot] = held = new KeptImage(snapshot);
+        }
+
+        _decoded.Add(held);
+        return held;
+    }
+
+    /// <summary>Compresses the snapshots least recently drawn while their pixels are past the budget.</summary>
+    private void TrimSnapshots()
+    {
+        long bytes = 0;
+        foreach (KeptImage held in _decoded)
+        {
+            bytes += (long)held.Pixels!.Width * held.Pixels.Height * 4;
+        }
+
+        while (bytes > MaxSnapshotBytes && _decoded.Count > 0)
+        {
+            KeptImage held = _decoded[0];
+            _decoded.RemoveAt(0);
+            Raster<Rgba8> pixels = held.Pixels!;
+            bytes -= (long)pixels.Width * pixels.Height * 4;
+            if (_pinned.Contains(pixels))
+            {
+                continue;
+            }
+
+            held.Compress();
+            _held.Remove(pixels);
+            _kept.Remove(pixels);
+            Forget(_snapshots, pixels);
+            Forget(_masks, pixels);
+            foreach ((Raster Image, float Opacity) key in _textures.Keys.Where(k => k.Image == pixels).ToArray())
+            {
+                _textures.Remove(key);
+            }
+        }
+
+        static void Forget(Dictionary<Raster, Raster<Rgba8>> map, Raster<Rgba8> snapshot)
+        {
+            foreach (Raster key in map.Where(p => p.Value == snapshot).Select(p => p.Key).ToArray())
+            {
+                map.Remove(key);
+            }
+        }
+    }
+
     private static bool SamePixels(Raster<Rgba8> a, Raster<Rgba8> b)
     {
         if (a.Width != b.Width || a.Height != b.Height)
@@ -302,7 +410,7 @@ public sealed partial class EmfCanvas
     /// <summary>A paint whose images are snapshots.</summary>
     private Paint Owned(Paint paint) => paint switch
     {
-        ImagePaint image => image with { Image = Snapshot(image.Image) },
+        ImagePaint image => image with { Image = Pinned(Snapshot(image.Image)) },
         ColorMatrixPaint matrix => matrix with { Source = Owned(matrix.Source) },
         BlendPaint blend => blend with { Destination = Owned(blend.Destination), Source = Owned(blend.Source) },
         _ => paint,

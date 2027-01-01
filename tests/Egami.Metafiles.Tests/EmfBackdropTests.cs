@@ -44,6 +44,43 @@ public class EmfBackdropTests(ITestOutputHelper output)
     }
 
     [Theory]
+    [InlineData(MetafileKind.EmfPlusDual)]
+    [InlineData(MetafileKind.Emf)]
+    public void SnapshotsPastTheBudgetAreCompressedAndDrawTheSame(MetafileKind kind)
+    {
+        static void Draw(Canvas c)
+        {
+            using Raster<Rgba8> image = Raster.Create<Rgba8>(16, 16);
+            for (int i = 0; i < 12; i++)
+            {
+                image.Row(i).Fill(new Rgba8((byte)(20 * i), 120, 40, 200));
+                c.DrawImage(image, new RectF(4 * i, 3 * i, 24, 24));
+                c.DrawImageMask(image, new RectF(4 * i, 40, 12, 12), new SolidPaint(new Rgba8(0, 0, 255, 255)));
+            }
+
+            ((EmfCanvas)c).DrawImage(image, new RectF(0, 0, 16, 16), new RectF(90, 10, 16, 16), image, new RectF(0, 0, 16, 16));
+            c.DrawImage(image, new RectF(60, 30, 24, 24));
+            c.FillRect(new RectF(0, 0, 110, 60), Blend(200, 180, 90));
+        }
+
+        EmfWriteOptions options = new() { Kind = kind };
+        long unbounded = 0;
+        byte[] whole = Write(Draw, options, limit: 0, inspect: c => unbounded = c.SnapshotBytes);
+        const long Budget = 3000;
+        using MemoryStream stream = new();
+        using (EmfCanvas c = new(stream, W, H, options))
+        {
+            c.MaxBackdropPixels = 0;
+            c.MaxSnapshotBytes = Budget;
+            Draw(c);
+            Assert.InRange(c.SnapshotBytes, 0, Budget);
+        }
+
+        Assert.True(unbounded > 3 * Budget, $"{unbounded:N0} bytes");
+        Assert.Equal(whole, stream.ToArray());
+    }
+
+    [Theory]
     [InlineData(2, false)]
     [InlineData(20, false)]
     [InlineData(200, true)]

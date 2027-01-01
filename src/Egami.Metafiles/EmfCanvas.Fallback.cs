@@ -150,18 +150,21 @@ public sealed partial class EmfCanvas
             return;
         }
 
-        Raster kept = MaskSnapshot(mask);
+        Raster<Rgba8> kept = MaskSnapshot(mask);
         paint = Owned(paint);
         if (Recording())
         {
-            _recorder!.DrawImageMask(kept, destination, paint, sampling);
+            _recorder!.DrawImageMask(Pinned(kept), destination, paint, sampling);
             _foldable = false;
             Note(BlendsPixels(paint));
         }
         else
         {
-            Remember(c => c.DrawImageMask(kept, destination, paint, sampling));
-            Fallback(destination, 1, c => c.DrawImageMask(kept, destination, paint, sampling), "an image mask", backdrop: paint.BlendMode != BlendMode.SourceOver, removes: RemovesAlpha(paint.BlendMode));
+            KeptImage held = Hold(kept);
+            Action<Canvas> draw = c => held.Use(pixels => c.DrawImageMask(pixels, destination, paint, sampling));
+            Remember(draw);
+            Fallback(destination, 1, draw, "an image mask", backdrop: paint.BlendMode != BlendMode.SourceOver, removes: RemovesAlpha(paint.BlendMode));
+            TrimSnapshots();
         }
     }
 
