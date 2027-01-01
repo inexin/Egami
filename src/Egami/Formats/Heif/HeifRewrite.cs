@@ -776,7 +776,13 @@ internal sealed class HeifRewrite : MetadataRewrite
 
             // An item stored turned otherwise than the primary image (a gain map or thumbnail) keeps that difference: its own
             // turn, then the primary's old one undone, then the new one.
+            // A tone map or sample transform is made from items that carry their turn already: stored otherwise, it stays.
             ImageOrientation own = _image.OrientationOf(item);
+            if (own != _image.Orientation && (item.Type == HeifImage.Tmap || item.Type == HeifImage.Sato))
+            {
+                continue;
+            }
+
             ImageOrientation next = own == _image.Orientation
                 ? orientation
                 : HeifImage.Combine(HeifImage.Combine(own, HeifImageReader.Inverse(_image.Orientation)), orientation);

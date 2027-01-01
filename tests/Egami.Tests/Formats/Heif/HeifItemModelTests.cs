@@ -385,8 +385,24 @@ public class HeifItemModelTests
         Assert.Equal(expected.Pixels.ToArray(), actual.Pixels.ToArray());
     }
 
-    /// <summary>An AVIF that Egami saves with a gain map, its map item given an irot of its own.</summary>
-    private static byte[] WithTurnedGainMap(byte turns)
+    [Fact]
+    public void AnOrientationEditLeavesAToneMapStoredOtherwiseAsItIs()
+    {
+        byte[] file = WithTurnedGainMap(1, toneMap: true);
+
+        byte[] output = Edit(file, m => m.SetOrientation(ImageOrientation.Rotate180));
+
+        Assert.Equal(ToneMapOrientation(file), ToneMapOrientation(output));
+
+        static ImageOrientation ToneMapOrientation(byte[] data)
+        {
+            HeifFile heif = HeifFile.Parse(data, "AVIF");
+            return AvifFile.Open(heif).OrientationOf(heif.Items.Single(i => i.Type == HeifImage.Tmap));
+        }
+    }
+
+    /// <summary>An AVIF that Egami saves with a gain map, its map item (or tone map item) given an irot of its own.</summary>
+    private static byte[] WithTurnedGainMap(byte turns, bool toneMap = false)
     {
         using Raster<Rgb8> map = Raster.Create<Rgb8>(16, 8);
         for (int y = 0; y < map.Height; y++)
@@ -411,7 +427,7 @@ public class HeifItemModelTests
             (int)i.Id,
             IsoTypes.ToString(i.Type),
             heif.ItemData(i).ToArray(),
-            [.. i.Associations.Select(a => (int)a.Index), .. i.Id == gain ? [properties.Count] : Array.Empty<int>()]))];
+            [.. i.Associations.Select(a => (int)a.Index), .. i.Id == (toneMap ? tmap.Id : gain) ? [properties.Count] : Array.Empty<int>()]))];
         uint primary = heif.PrimaryItemId;
         return TestHeif.Build(items, properties, (int)primary, [("dimg", (int)tmap.Id, [.. tmap.ReferencesOf(HeifImage.Dimg)!.Select(id => (int)id)])],
             [[(int)tmap.Id, (int)primary]], "tmap");
