@@ -49,7 +49,10 @@ internal static class GdiPlusPathCost
     /// <summary>The same for one operation on several paths, as the union of them all is.</summary>
     public static bool FitsTogether(params ReadOnlySpan<Path> paths) => FitsTogether(out _, paths);
 
-    /// <summary>The same, with the work estimated: as far as it was added up when the budget was passed.</summary>
+    /// <summary>
+    /// The same, with what a budget is charged for it: the work estimated where the operation fits and will be run, else only what
+    /// this look at the paths took itself, their segments and the pairs of boxes it compared.
+    /// </summary>
     public static bool FitsTogether(out long work, params ReadOnlySpan<Path> paths)
     {
         work = 0;
@@ -115,9 +118,9 @@ internal static class GdiPlusPathCost
             CloseContour(boxes, ref n, last, start);
 
             // The solver also casts a ray for each separate piece, so many contours cost about their square.
-            long limit = Budget + (BudgetPerSegment * n);
-            work = (long)contours * contours / 16;
-            if (work > limit)
+            long limit = Budget + (BudgetPerSegment * n), estimate = (long)contours * contours / 16, looked = 0;
+            work = n;
+            if (estimate > limit)
             {
                 return false;
             }
@@ -137,21 +140,25 @@ internal static class GdiPlusPathCost
                     ref readonly Box b = ref boxes[j];
                     if (b.Top <= a.Bottom && a.Top <= b.Bottom)
                     {
-                        work += Cost(in a, in b);
-                        if (work > limit)
+                        estimate += Cost(in a, in b);
+                        if (estimate > limit)
                         {
+                            work = n + looked + (j - i);
                             return false;
                         }
                     }
                 }
 
-                work += (j - i) >> 4; // the pairs looked at
-                if (work > limit)
+                looked += j - i;
+                estimate += (j - i) >> 4; // the pairs looked at
+                if (estimate > limit)
                 {
+                    work = n + looked;
                     return false;
                 }
             }
 
+            work = estimate;
             return true;
         }
         finally
