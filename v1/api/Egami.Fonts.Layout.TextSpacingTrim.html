@@ -139,7 +139,8 @@ public enum TextSpacingTrim</code></pre>
   
   <dd><p>Punctuation next to more punctuation is trimmed as CSS collapses it: an opening mark after an opening mark,
 middle dot, ideographic space or closing mark, and a closing mark before a closing mark, middle dot or ideographic space
-(<code>trim-adjacent</code>).</p>
+(<code>trim-adjacent</code>). An opening mark trimmed against the line before gets its half back where it starts a line, except
+on a <a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_CharacterStep">CharacterStep</a> grid, where it keeps the trim and so its cells.</p>
 </dd>
     <dt id="Egami_Fonts_Layout_TextSpacingTrim_TrimAll"><code>TrimAll = 32</code></dt>
   

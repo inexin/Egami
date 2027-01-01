@@ -145,7 +145,8 @@ bool isP3 = profile.IsEquivalentTo(ColorProfile.DisplayP3);
 </code></pre><h2 id="converting">Converting</h2>
 <p>Nothing converts unless asked. <code>RasterMetadata.GetColorProfile</code> says what a raster's pixels mean, from its ICC profile, its sRGB
 or linear tag or its gamma, and sRGB when the file said nothing. <code>RasterOps.ConvertColor</code> converts in place to another encoding of
-the same model and records the result: no profile for sRGB, the target's ICC profile otherwise.</p>
+the same model and records the result: no profile for sRGB, the target's ICC profile otherwise. A gray raster takes the gray
+form of an RGB target (its curve and white); RGB pixels made or saved from it take the RGB profile again.</p>
 <pre><code class="lang-csharp">// What the pixels mean, from the file's ICC profile, tags and gamma; sRGB when it said nothing.
 ColorProfile stored = raster.Metadata.GetColorProfile();
 

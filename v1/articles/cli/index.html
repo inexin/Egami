@@ -155,8 +155,10 @@ only when complete.</p>
 written, such as <code>@2x.png</code>, has a wildcard or names an output (the value of <code>-o</code>) is taken as it stands. A call to the <code>mcp</code> server reads no such files.</p>
 <h2 id="formats-and-writer-settings">Formats and writer settings</h2>
 <p>The output format comes from the extension or <code>--format</code>. The common settings have flags: <code>--quality</code>, <code>--lossless</code>, <code>--effort</code>,
-<code>--bit-depth</code> and <code>--strip</code>, which leaves out EXIF, XMP, IPTC, text, resolution, map position and other TIFF tags but keeps
-the color profile, so colors stay right (ImageMagick's <code>-strip</code> drops the profile too). A flag the format does not have is skipped with a warning. Every other writer
+<code>--bit-depth</code> and <code>--strip</code>, which leaves out EXIF, XMP, IPTC, text, resolution, map position, other TIFF tags, other PNG and
+WebP chunks, GIF extensions, the TGA image ID, Radiance's software line, JPEG's Photoshop resources and ANI's title and artist,
+but keeps the color profile, so colors stay right (ImageMagick's <code>-strip</code> drops the profile too). The header text of DPX and
+Cineon, FITS header cards and the SGI image name stay. A flag the format does not have is skipped with a warning. Every other writer
 setting is <code>--set fmt.key=value</code>, where the keys are the format's <code>WriterOptions</code> properties in kebab case:</p>
 <pre><code class="lang-sh">egami formats png        # lists png.compression-level, png.filter, png.palette.max-colors, ...
 egami convert in.tif -o out.png --set png.compression-level=9 --set png.filter=paeth

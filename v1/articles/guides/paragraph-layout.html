@@ -136,8 +136,10 @@ as placeholders use) breaks before and after.</p>
 <code>WordDictionaries.BuiltIn</code>: a <code>WordDictionary</code> per <code>Script</code>, each loaded the first time a lookup asks for it. A dictionary
 answers <code>Contains</code> for a word, spelled exactly; <code>WordDictionary.FromWords</code> makes one from your own words, <code>WithWords</code> adds
 names and terms to a copy, and <code>Load</code> reads a UTF-8 list with one word per line (lines starting with <code>#</code> are comments) or the
-compiled <code>.edict</code> form <code>Save</code> writes. <code>new WordDictionaries(WordDictionaries.BuiltIn)</code> copies the set to add a script Egami
-ships no list for, such as Tai Tham, or to replace one; <code>WordDictionaries.None</code> is the empty set.</p>
+compiled <code>.edict</code> form <code>Save</code> writes. That form holds a word graph of at most 16 MiB: <code>Save</code> throws
+<code>InvalidOperationException</code> for a larger dictionary, which still works in memory.
+<code>new WordDictionaries(WordDictionaries.BuiltIn)</code> copies the set to add a script Egami ships no list for, such as Tai Tham, or
+to replace one; <code>WordDictionaries.None</code> is the empty set.</p>
 <p>Line breaking uses the built-in set unless <code>LineBreakOptions.Dictionaries</code> names another, and <code>WordDictionaries.None</code> turns
 dictionary breaks off. Inside each run of one script's complex-context (line breaking class SA) letters the segmenter matches
 words as ICU's dictionary break engines do: it prefers the word that two more words follow, lets letters no word fits run on

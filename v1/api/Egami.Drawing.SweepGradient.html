@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class SweepGradient | Egami ">
       
-      <meta name="description" content="A gradient around a center, as Skia&#39;s sweep gradient and CSS&#39;s conic-gradient: t goes from 0 at  to 1 at , in degrees clockwise (on a y-down screen) from the positive x axis. The range may reach past 0 or 360, such as -90 to 270 for once around starting at the top; an angle outside it counts as it lies from 0 up to 360.">
+      <meta name="description" content="A gradient around a center, as Skia&#39;s sweep gradient and CSS&#39;s conic-gradient: t goes from 0 at  to 1 at , in degrees clockwise (on a y-down screen) from the positive x axis. The range may reach past 0 or 360, such as -90 to 270 for once around starting at the top. An angle counts as it lies from 0 up to 360; one outside the range counts as the angle in the same direction the fewest whole turns away that is inside it.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Drawing_SweepGradient" data-uid="Egami.Drawing.SweepGradient" class="text-break">
-Class SweepGradient  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Gradients.cs/#L520"><i class="bi bi-code-slash"></i></a>
+Class SweepGradient  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Gradients.cs/#L521"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -99,7 +99,8 @@ Class SweepGradient  <a class="header-action link-secondary" title="View source"
 
   <div class="markdown summary"><p>A gradient around a center, as Skia's sweep gradient and CSS's conic-gradient: t goes from 0 at <a class="xref" href="Egami.Drawing.SweepGradient.html#Egami_Drawing_SweepGradient_StartAngle">StartAngle</a> to 1
 at <a class="xref" href="Egami.Drawing.SweepGradient.html#Egami_Drawing_SweepGradient_EndAngle">EndAngle</a>, in degrees clockwise (on a y-down screen) from the positive x axis. The range may reach past 0 or
-360, such as -90 to 270 for once around starting at the top; an angle outside it counts as it lies from 0 up to 360.</p>
+360, such as -90 to 270 for once around starting at the top. An angle counts as it lies from 0 up to 360; one outside the range
+counts as the angle in the same direction the fewest whole turns away that is inside it.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -242,7 +243,7 @@ at <a class="xref" href="Egami.Drawing.SweepGradient.html#Egami_Drawing_SweepGra
 
   <h3 id="Egami_Drawing_SweepGradient__ctor_System_Numerics_Vector2_System_ReadOnlySpan_Egami_Drawing_GradientStop__" data-uid="Egami.Drawing.SweepGradient.#ctor(System.Numerics.Vector2,System.ReadOnlySpan{Egami.Drawing.GradientStop})">
   SweepGradient(Vector2, params ReadOnlySpan&lt;GradientStop&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Gradients.cs/#L530"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Gradients.cs/#L531"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Egami.Drawing.SweepGradient.html">SweepGradient</a> class going once around.</p>
@@ -284,7 +285,7 @@ at <a class="xref" href="Egami.Drawing.SweepGradient.html#Egami_Drawing_SweepGra
 
   <h3 id="Egami_Drawing_SweepGradient__ctor_System_Numerics_Vector2_System_Single_System_Single_System_ReadOnlySpan_Egami_Drawing_GradientStop__" data-uid="Egami.Drawing.SweepGradient.#ctor(System.Numerics.Vector2,System.Single,System.Single,System.ReadOnlySpan{Egami.Drawing.GradientStop})">
   SweepGradient(Vector2, float, float, params ReadOnlySpan&lt;GradientStop&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Gradients.cs/#L543"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Gradients.cs/#L544"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Egami.Drawing.SweepGradient.html">SweepGradient</a> class between two angles.</p>
@@ -339,7 +340,7 @@ at <a class="xref" href="Egami.Drawing.SweepGradient.html#Egami_Drawing_SweepGra
 
   <h3 id="Egami_Drawing_SweepGradient_Center" data-uid="Egami.Drawing.SweepGradient.Center">
   Center
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Gradients.cs/#L558"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Gradients.cs/#L559"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the center, in paint coordinates.</p>
@@ -377,7 +378,7 @@ at <a class="xref" href="Egami.Drawing.SweepGradient.html#Egami_Drawing_SweepGra
 
   <h3 id="Egami_Drawing_SweepGradient_EndAngle" data-uid="Egami.Drawing.SweepGradient.EndAngle">
   EndAngle
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Gradients.cs/#L568"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Gradients.cs/#L569"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the angle where t is 1, in degrees. Defaults to 360.</p>
@@ -409,7 +410,7 @@ at <a class="xref" href="Egami.Drawing.SweepGradient.html#Egami_Drawing_SweepGra
 
   <h3 id="Egami_Drawing_SweepGradient_StartAngle" data-uid="Egami.Drawing.SweepGradient.StartAngle">
   StartAngle
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Gradients.cs/#L565"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Gradients.cs/#L566"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the angle where t is 0, in degrees. Defaults to 0.</p>
@@ -441,7 +442,7 @@ at <a class="xref" href="Egami.Drawing.SweepGradient.html#Egami_Drawing_SweepGra
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Gradients.cs/#L520" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Gradients.cs/#L521" class="edit-link">Edit this page</a>
         </div>
 
 
