@@ -95,6 +95,20 @@ public class EmfBackdropTests(ITestOutputHelper output)
         Assert.NotEmpty(whole);
     }
 
+    [Fact]
+    public void ACompressedSnapshotComesBackWhateverTheLimitsOnFilesRead()
+    {
+        // An image made in code may be larger than the context lets a file be.
+        EgamiContext context = new() { Limits = SafetyLimits.Default with { MaxWidth = 8, MaxPixels = 64 } };
+        using Raster<Rgba8> image = Raster.Create<Rgba8>(16, 16, context);
+        image.Row(3).Fill(new Rgba8(10, 200, 40, 255));
+        using MemoryStream stream = new();
+        using EmfCanvas c = new(stream, W, H);
+        c.MaxSnapshotBytes = 0;
+        c.DrawImage(image, new RectF(4, 4, 32, 32));
+        c.FillRect(new RectF(0, 0, 60, 60), Blend(200, 180, 90));
+    }
+
     [Theory]
     [InlineData(2, false)]
     [InlineData(20, false)]

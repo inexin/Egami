@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -292,12 +293,14 @@ public sealed partial class EmfCanvas
     }
 
     /// <summary>
-    /// A snapshot that only the calls remembered for a later blend draw from: its pixels, or past the budget, a PNG of them.
+    /// A snapshot that only the calls remembered for a later blend draw from: its pixels, or past the budget, its pixels
+    /// deflated. They come back as they were, not through a codec, so no limit on files read applies to the canvas's own.
     /// </summary>
     private sealed class KeptImage(Raster<Rgba8> pixels)
     {
-        private byte[]? _png;
+        private byte[]? _packed;
         private readonly EgamiContext _context = pixels.Context;
+        private readonly int _width = pixels.Width, _height = pixels.Height;
         private LinkedListNode<KeptImage>? _node;
 
         public Raster<Rgba8>? Pixels { get; private set; } = pixels;
@@ -307,11 +310,18 @@ public sealed partial class EmfCanvas
 
         public void Compress()
         {
-            if (_png is null)
+            if (_packed is null)
             {
                 using MemoryStream stream = new();
-                Pixels!.Save(stream, PngFormat.Info, new PngWriterOptions { FirstFrameOnly = true });
-                _png = stream.ToArray();
+                using (ZLibStream deflate = new(stream, CompressionLevel.Optimal, leaveOpen: true))
+                {
+                    for (int y = 0; y < _height; y++)
+                    {
+                        deflate.Write(MemoryMarshal.AsBytes(Pixels!.Row(y)));
+                    }
+                }
+
+                _packed = stream.ToArray();
             }
 
             Pixels!.Dispose();
@@ -329,8 +339,14 @@ public sealed partial class EmfCanvas
                 return;
             }
 
-            using Raster<Rgba8> decoded = Raster.Load<Rgba8>(_png!, _context);
-            draw(decoded);
+            using Raster<Rgba8> unpacked = Raster.Create<Rgba8>(_width, _height, _context);
+            using ZLibStream inflate = new(new MemoryStream(_packed!), CompressionMode.Decompress);
+            for (int y = 0; y < _height; y++)
+            {
+                inflate.ReadExactly(MemoryMarshal.AsBytes(unpacked.Row(y)));
+            }
+
+            draw(unpacked);
         }
     }
 
