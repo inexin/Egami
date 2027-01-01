@@ -215,6 +215,10 @@ internal sealed partial class LineBuilder
         // whole word's points.
         int first = FirstBreakAfter(start);
         int previous = first > 0 ? breaks[first - 1].Index : 0;
+        // Under a limit of hyphenated lines in a row a plan does not end at an automatic hyphenation point, which may not be
+        // taken: after a piece too wide for any line it runs on to the next break opportunity.
+        bool limited = auto is { MaxConsecutiveLines: > 0 };
+        bool tooWide = false;
         for (int k = first; k < breaks.Length; k++)
         {
             LineBreak b = breaks[k];
@@ -227,7 +231,8 @@ internal sealed partial class LineBuilder
                     if (point > start)
                     {
                         candidates.Add(new Candidate(point, options.HyphenPenalty, true, true, false, point, HyphenWidth(point)));
-                        if (TooWide(start, candidates, widest, options))
+                        tooWide = tooWide || TooWide(start, candidates, widest, options);
+                        if (tooWide && !limited)
                         {
                             return;
                         }
@@ -255,7 +260,7 @@ internal sealed partial class LineBuilder
                 candidates.Add(new Candidate(b.Index, 0, false, false, false, contentEnd));
             }
 
-            if (TooWide(start, candidates, widest, options))
+            if (tooWide || TooWide(start, candidates, widest, options))
             {
                 return;
             }
@@ -286,6 +291,8 @@ internal sealed partial class LineBuilder
         double[] best = new double[classes];
         int[] bestFrom = new int[classes];
         double[] least = new double[maxHyphens + 1];
+        // The lines that end with a hyphen before this one, from the plan or the greedy line that ended at its start.
+        byte before = (byte)(maxHyphens > 0 && _lazy?.HyphenatedLines is { } lines && lines.TryGetValue(start, out int ran) ? Math.Min(ran, maxHyphens) : 0);
         ReadOnlySpan<double> tolerances = [options.Tolerance, options.SecondTolerance, double.PositiveInfinity];
         for (int pass = 0; pass < tolerances.Length; pass++)
         {
@@ -293,7 +300,7 @@ internal sealed partial class LineBuilder
             bool final = pass == tolerances.Length - 1;
             nodes.Clear();
             active.Clear();
-            nodes.Add(new Node { Position = start, Candidate = -1, Fitness = Fitness.Decent, Previous = -1 });
+            nodes.Add(new Node { Position = start, Candidate = -1, Fitness = Fitness.Decent, Hyphens = before, Flagged = before > 0, Previous = -1 });
             active.Add(0);
             int last = -1;
             for (int c = 0; c < candidates.Count && active.Count > 0; c++)
@@ -374,14 +381,17 @@ internal sealed partial class LineBuilder
                 // The tolerance passes trade a little cost for speed, as in TeX: a pass may settle for breaks that cost more
                 // than greedy filling's, which may have a line past the tolerance. Then the greedy breaks win.
                 List<int> greedy = [];
-                double cost = Greedy(start, candidates, first, following, options, maxHyphens, greedy, out bool overfull, out bool unstretchable);
+                double cost = Greedy(start, before, candidates, first, following, options, maxHyphens, greedy, out bool overfull, out bool unstretchable);
                 // Lines that cannot stretch all cost the same, so of equal totals the greedy one has the fuller lines first. An
                 // overfull line costs the greedy breaks nothing, so they never beat a result without one.
                 if ((cost < nodes[last].Total || (unstretchable && cost == nodes[last].Total))
                     && (!overfull || HasOverfullLine(candidates, nodes, last, first, following, options)))
                 {
+                    int hyphens = before;
                     foreach (int c in greedy)
                     {
+                        hyphens = candidates[c].Flagged ? Math.Min(hyphens + 1, maxHyphens) : 0;
+                        KeepHyphenRun(candidates[c].Index, hyphens);
                         ends.Add(new OptimalBreak(candidates[c].Index, candidates[c].Auto));
                     }
 
@@ -392,6 +402,7 @@ internal sealed partial class LineBuilder
                 for (int n = last; nodes[n].Candidate >= 0; n = nodes[n].Previous)
                 {
                     Candidate c = candidates[nodes[n].Candidate];
+                    KeepHyphenRun(c.Index, nodes[n].Hyphens);
                     ends.Insert(at, new OptimalBreak(c.Index, c.Auto));
                 }
 
@@ -403,15 +414,28 @@ internal sealed partial class LineBuilder
         ends.Add(new OptimalBreak(candidates[^1].Index, false));
     }
 
+    // Notes how many lines in a row end with a hyphen where a planned line ends, for a plan that starts there.
+    private void KeepHyphenRun(int end, int hyphens)
+    {
+        if (hyphens > 0)
+        {
+            ((_lazy ??= new()).HyphenatedLines ??= [])[end] = hyphens;
+        }
+        else
+        {
+            _lazy?.HyphenatedLines?.Remove(end);
+        }
+    }
+
     /// <summary>
     /// The breaks greedy filling would choose in the run (each line to the furthest candidate that fits, or the first when none
     /// does), added to <paramref name="picks"/>, and their total demerits, an overfull line costing nothing.
     /// </summary>
-    private double Greedy(int start, List<Candidate> candidates, float first, float following, OptimalLineOptions options, int maxHyphens, List<int> picks, out bool overfull, out bool unstretchable)
+    private double Greedy(int start, byte before, List<Candidate> candidates, float first, float following, OptimalLineOptions options, int maxHyphens, List<int> picks, out bool overfull, out bool unstretchable)
     {
         overfull = false;
         unstretchable = false;
-        Node from = new() { Position = start, Candidate = -1, Fitness = Fitness.Decent };
+        Node from = new() { Position = start, Candidate = -1, Fitness = Fitness.Decent, Hyphens = before, Flagged = before > 0 };
         double total = 0;
         int c = 0;
         while (c < candidates.Count)
