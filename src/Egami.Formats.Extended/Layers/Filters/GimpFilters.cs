@@ -14,6 +14,9 @@ internal static class GimpFilters
     private static readonly string[] Channels = ["value", "red", "green", "blue", "alpha"];
     private static readonly string[] Ranges = ["all", "red", "yellow", "green", "cyan", "blue", "magenta"];
 
+    // The disc rows Grow takes a pixel through in about the time of one pixel's color map.
+    private const int GrowRowsPerPixel = 2;
+
     /// <summary>Returns the filter, or <see langword="null"/> when Egami has none for it or for its settings.</summary>
     /// <param name="filter">The filter as the file has it.</param>
     /// <param name="linear">Whether the image stores linear light.</param>
@@ -133,7 +136,7 @@ internal static class GimpFilters
     {
         int width = pixels.Width, height = pixels.Height;
         float[] data = pixels.Data;
-        FilterPixels shadow = new(new float[pixels.Length], width, height);
+        FilterPixels shadow = new(new float[pixels.Length], width, height) { Work = pixels.Work };
 
         // The alpha moved by (dx, dy), between pixels by both neighbours.
         int x0 = (int)MathF.Floor(dx), y0 = (int)MathF.Floor(dy);
@@ -184,6 +187,9 @@ internal static class GimpFilters
         {
             int span = (int)MathF.Floor(MathF.Sqrt(Math.Max(((radius + 0.5f) * (radius + 0.5f)) - (dy * dy), 0)));
             int window = (2 * span) + 1;
+
+            // Every disc row goes over most of the pixels again.
+            pixels.Work?.Add((((long)Math.Max(0, height - Math.Abs(dy)) * width) + 1) / GrowRowsPerPixel);
             for (int y = Math.Max(0, -dy); y < Math.Min(height, height - dy); y++)
             {
                 ReadOnlySpan<float> row = source.AsSpan((y + dy) * width, width);

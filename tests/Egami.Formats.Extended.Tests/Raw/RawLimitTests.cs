@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 
 using Egami.Formats.Extended.Raw;
 using Egami.Formats.Jxl;
@@ -189,6 +190,55 @@ public class RawLimitTests
         using RawPixels pixels = new(input, 64, 64, 1, false);
         MakerDecoders.Decode(sensor, tiff, pixels, input, new ParallelOptions { MaxDegreeOfParallelism = 1 }, (_, message) => damaged.Add(message));
         Assert.Contains(expected, Assert.Single(damaged), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void APanasonicStripFarPastTheFileIsReported()
+    {
+        // The strip starts more than 2 GB after the file's end.
+        static byte[] U16s(params int[] v) => [.. v.SelectMany(x => new[] { (byte)x, (byte)(x >> 8) })];
+        static byte[] Build(uint at)
+        {
+            TiffBuilder.Ifd ifd = new();
+            ifd.Tags.AddRange([TiffTag.Undefined(0x0040, U16s(1, 1, 0)), TiffTag.Short(0x0042, 1), TiffTag.Short(0x0043, 1),
+                TiffTag.Undefined(0x0044, U16s(1, (int)at, (int)(at >> 16))), TiffTag.Undefined(0x0045, U16s(1, 0, 0)), TiffTag.Undefined(0x0046, U16s(1, 64, 0)),
+                TiffTag.Undefined(0x0047, U16s(1, 64)), TiffTag.Undefined(0x0048, U16s(1, 64))]);
+            return TiffBuilder.Write(ifd);
+        }
+
+        byte[] data = Build((uint)Build(0).Length + 0x8000_0001u);
+        RawTiff tiff = Tiff(data);
+        RawSensor sensor = Sensor(64, 64, data, RawCodec.PanasonicV8, 1, new PanasonicTags(tiff.ReadIfd(8)!, true));
+        using EgamiInput input = Input(Context, TestContext.Current.CancellationToken);
+        List<string> damaged = [];
+        using RawPixels pixels = new(input, 64, 64, 1, false);
+        MakerDecoders.Decode(sensor, tiff, pixels, input, new ParallelOptions { MaxDegreeOfParallelism = 1 }, (_, message) => damaged.Add(message));
+        Assert.Contains("past the end", Assert.Single(damaged), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Category", "Timing")]
+    public void APanasonicStripIsReadNoFurtherThanItsPixelsReach()
+    {
+        // 20,000 strips of no pixels, each claiming the whole 1 MB file.
+        const int Strips = 20_000, Length = 1 << 20;
+        static byte[] Vector16(int value) => [.. BitConverter.GetBytes((ushort)Strips), .. Enumerable.Range(0, Strips).SelectMany(_ => BitConverter.GetBytes((ushort)value))];
+        static byte[] Vector32(uint value) => [.. BitConverter.GetBytes((ushort)Strips), .. Enumerable.Range(0, Strips).SelectMany(_ => BitConverter.GetBytes(value))];
+        TiffBuilder.Ifd ifd = new();
+        ifd.Tags.AddRange([TiffTag.Undefined(0x0040, [1, 0, 1, 0, 0, 0]), TiffTag.Short(0x0042, Strips), TiffTag.Short(0x0043, 1),
+            TiffTag.Undefined(0x0044, Vector32(1)), TiffTag.Undefined(0x0045, Vector32(0)), TiffTag.Undefined(0x0046, Vector32((Length - 1) * 8)),
+            TiffTag.Undefined(0x0047, Vector16(0)), TiffTag.Undefined(0x0048, Vector16(1))]);
+        byte[] data = new byte[Length];
+        TiffBuilder.Write(ifd).CopyTo(data, 0);
+        RawTiff tiff = Tiff(data);
+        RawSensor sensor = Sensor(64, 64, data, RawCodec.PanasonicV8, 1, new PanasonicTags(tiff.ReadIfd(8)!, true));
+        using EgamiInput input = Input(Context, TestContext.Current.CancellationToken);
+        List<string> damaged = [];
+        using RawPixels pixels = new(input, 64, 64, 1, false);
+        Stopwatch watch = Stopwatch.StartNew();
+        MakerDecoders.Decode(sensor, tiff, pixels, input, new ParallelOptions { MaxDegreeOfParallelism = 1 }, (_, message) => damaged.Add(message));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"Took {watch.Elapsed}.");
+        Assert.Empty(damaged);
     }
 
     [Fact]

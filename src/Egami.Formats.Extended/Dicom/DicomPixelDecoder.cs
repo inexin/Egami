@@ -481,13 +481,26 @@ internal sealed class DicomPixelDecoder
     /// <summary>A codec's decoded frame.</summary>
     private readonly record struct CodecFrame(int Width, int Height, int Components, bool IsSigned, ReadOnlyMemory<int> Samples);
 
-    /// <summary>Returns the bits one native frame takes.</summary>
+    /// <summary>
+    /// Returns the bits one native frame takes, or <see cref="long.MaxValue"/> when they are more than that: Rows and Columns are
+    /// read before any size limit applies.
+    /// </summary>
     private long FrameBits()
     {
-        long values = _info.IsHorizontal422
-            ? (long)_info.Rows * ((_info.Columns + 1) / 2) * 4
-            : (long)_info.Rows * _info.Columns * _info.SamplesPerPixel;
-        return values * _info.BitsAllocated;
+        Int128 values = _info.IsHorizontal422
+            ? (Int128)_info.Rows * (((long)_info.Columns + 1) / 2) * 4
+            : (Int128)_info.Rows * _info.Columns * _info.SamplesPerPixel;
+        return (long)Int128.Min(values * _info.BitsAllocated, long.MaxValue);
+    }
+
+    // The whole bytes that hold the bits; FrameBits may be long.MaxValue, which adding 7 would pass.
+    private static long Bytes(long bits) => (bits / 8) + (bits % 8 == 0 ? 0 : 1);
+
+    /// <summary>Returns the bytes all frames take native, or <see cref="long.MaxValue"/> when they are more than that.</summary>
+    public long NativeFrameBytes()
+    {
+        Int128 bits = (Int128)_info.Rows * _info.Columns * _info.SamplesPerPixel * _info.BitsAllocated;
+        return (long)Int128.Min((Int128.Min(bits, long.MaxValue) * _info.Frames + 7) / 8, long.MaxValue);
     }
 
     private int[] Allocate(int components)
@@ -527,7 +540,7 @@ internal sealed class DicomPixelDecoder
         {
             string problem = available <= 0
                 ? $"The pixel data holds no frame at bit {bitOffset}: it is {data.Length} bytes long."
-                : $"The pixel data ends {(needed - available + 7) / 8} bytes into the frame's {(needed + 7) / 8}; the rest is left 0.";
+                : $"The pixel data ends {Bytes(needed - available)} bytes into the frame's {Bytes(needed)}; the rest is left 0.";
             if (_strict)
             {
                 throw _input.Corrupt(offset, problem);
@@ -716,7 +729,7 @@ internal sealed class DicomPixelDecoder
     /// <summary>Inflates a deflated frame (Deflated Image Frame Compression, PS3.5 section 8.2.15) to its native bytes.</summary>
     private byte[] Inflate(ReadOnlyMemory<byte> data)
     {
-        long size = (FrameBits() + 7) / 8;
+        long size = Bytes(FrameBits());
         _input.CheckMemory(size);
         byte[] frame = new byte[size];
         int length = 0;

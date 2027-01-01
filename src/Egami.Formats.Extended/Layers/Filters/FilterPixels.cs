@@ -8,10 +8,17 @@ namespace Egami.Formats.Extended.Layers.Filters;
 /// The pixels a filter works on: premultiplied RGBA floats of the file's stored values, <see cref="Width"/> by
 /// <see cref="Height"/>.
 /// </summary>
+/// <remarks>
+/// A load counts a filter's work as the pixels it covers, about what a map of their colors takes. A filter that does much
+/// more for a pixel, as a blur's taps or the rows of a grown shape, counts the rest in <see cref="Work"/> as it goes.
+/// </remarks>
 internal readonly struct FilterPixels(float[] data, int width, int height)
 {
     /// <summary>Above this σ a Gaussian is run as three box blurs, so its cost stops growing.</summary>
     private const float ExactSigma = 32;
+
+    // A Gaussian's taps, and the steps of a box blur's running sum, that take about as long as one pixel's color map.
+    private const int TapsPerPixel = 16, BoxStepsPerPixel = 4;
 
     public float[] Data { get; } = data;
 
@@ -20,6 +27,9 @@ internal readonly struct FilterPixels(float[] data, int width, int height)
     public int Height { get; } = height;
 
     public int Length => Width * Height * 4;
+
+    /// <summary>Gets where the filters' work beyond a pixel each is counted, or null.</summary>
+    public LayerWork? Work { get; init; }
 
     public static float Decode(float v) => v <= 0.04045f ? v / 12.92f : MathF.Pow((v + 0.055f) / 1.055f, 2.4f);
 
@@ -124,8 +134,10 @@ internal readonly struct FilterPixels(float[] data, int width, int height)
         float[] weights = ConvolutionOperation.GaussianWeights(sigma);
         int reach = weights.Length / 2;
         Vector4[] source = new Vector4[count + (2 * reach)];
+        long taps = (source.Length + ((long)count * weights.Length)) / TapsPerPixel;
         for (int line = 0; line < lines; line++)
         {
+            Work?.Add(taps);
             int start = line * lineStep;
             for (int i = 0; i < source.Length; i++)
             {
@@ -151,6 +163,8 @@ internal readonly struct FilterPixels(float[] data, int width, int height)
         float[] data = Data;
         Vector4[] source = new Vector4[count];
         float scale = 1f / ((2 * radius) + 1);
+        // Counted for all the lines at once: a box's cost is the same for each, whatever the radius.
+        Work?.Add(((2L * count) + (2 * radius) + 1) / BoxStepsPerPixel * lines);
         for (int line = 0; line < lines; line++)
         {
             int start = line * lineStep;

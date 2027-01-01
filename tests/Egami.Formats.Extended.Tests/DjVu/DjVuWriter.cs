@@ -318,7 +318,7 @@ internal static class DjVuWriter
         }
     }
 
-    /// <summary>A JB2 stream of a page (or, with no size, a dictionary) built record by record; shapes are all black.</summary>
+    /// <summary>A JB2 stream of a page (or, with no size, a dictionary) built record by record; shapes are all black unless said.</summary>
     internal sealed class Jb2
     {
         private const int Max = 262142;
@@ -330,6 +330,7 @@ internal static class DjVuWriter
         private int _previousRight;
         private bool _placed;
 
+        private readonly int _pageWidth;
         private readonly int _pageHeight;
 
         /// <summary>
@@ -338,6 +339,7 @@ internal static class DjVuWriter
         /// </summary>
         public Jb2(int width, int height, params int[] shared)
         {
+            _pageWidth = width;
             _pageHeight = height;
             if (shared.Length > 0)
             {
@@ -358,6 +360,36 @@ internal static class DjVuWriter
         {
             Shape(1, width, height);
             Place(width, height);
+            _libraryWidths.Add(width);
+            return this;
+        }
+
+        /// <summary>Record 3: a new shape, black where <paramref name="black"/> says, drawn like <see cref="NewShape"/> and not kept.</summary>
+        public Jb2 DrawnShape(int width, int height, Func<int, int, bool> black)
+        {
+            Shape(3, width, height, black);
+            Place(width, height);
+            return this;
+        }
+
+        /// <summary>Record 8: a new shape, black where <paramref name="black"/> says, drawn at the page's top left and not kept.</summary>
+        public Jb2 ImageShape(int width, int height, Func<int, int, bool> black)
+        {
+            Shape(8, width, height, black);
+            Number(Jb2Context.ColumnNumber, 1, Math.Max(_pageWidth, 1), 1);
+            Number(Jb2Context.RowNumber, 1, Math.Max(_pageHeight, 1), _pageHeight);
+            return this;
+        }
+
+        /// <summary><see cref="NewShape(int, int)"/> or <see cref="KeptShape(int, int)"/> with pixels of its own.</summary>
+        public Jb2 LibraryShape(int width, int height, Func<int, int, bool> black, bool drawn)
+        {
+            Shape(drawn ? 1 : 2, width, height, black);
+            if (drawn)
+            {
+                Place(width, height);
+            }
+
             _libraryWidths.Add(width);
             return this;
         }
@@ -405,7 +437,7 @@ internal static class DjVuWriter
             _previousRight = width;
         }
 
-        private void Shape(int type, int width, int height)
+        private void Shape(int type, int width, int height, Func<int, int, bool>? black = null)
         {
             Number(Jb2Context.RecordType, 0, 11, type);
             Number(Jb2Context.SymbolWidth, 0, Max, width);
@@ -427,11 +459,12 @@ internal static class DjVuWriter
                 int row0 = (p[at - 2] << 1) | p[at - 1];
                 for (int x = 0; x < width; x++)
                 {
-                    _zp.Encode(ref _direct[(row2 << 7) | (row1 << 2) | row0], 1);
-                    p[at + x] = 1;
+                    int bit = black is null || black(x, y) ? 1 : 0;
+                    _zp.Encode(ref _direct[(row2 << 7) | (row1 << 2) | row0], bit);
+                    p[at + x] = (byte)bit;
                     row2 = ((row2 << 1) & 7) | p[up2 + x + 2];
                     row1 = ((row1 << 1) & 31) | p[up1 + x + 3];
-                    row0 = ((row0 << 1) & 3) | 1;
+                    row0 = ((row0 << 1) & 3) | bit;
                 }
             }
         }

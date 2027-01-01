@@ -161,7 +161,7 @@ internal static class DicomFileWriter
         if (DicomPixelDecoder.CodecFor(target.Uid) == DicomPixelDecoder.DicomCodec.Native)
         {
             // Native pixel data is built whole in memory.
-            input.CheckMemory((((long)info.Rows * info.Columns * info.SamplesPerPixel * info.Frames * info.BitsAllocated) + 7) / 8);
+            input.CheckMemory(decoder.NativeFrameBytes());
         }
 
         DicomSamples first = decoder.Decode(0);

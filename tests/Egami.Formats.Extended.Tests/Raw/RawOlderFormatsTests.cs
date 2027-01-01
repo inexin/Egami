@@ -140,6 +140,13 @@ public class RawOlderFormatsTests
     [InlineData("HASSELBLAD", false, "Stellar")]
     [InlineData("Hasselblad", true, "HV")]
     [InlineData("Hasselblad", false, "Lusso")]
+    [InlineData("NIKON CORPORATION", false)]
+    [InlineData("Nikon", true)]
+    [InlineData("SONY", true)]
+    [InlineData("SAMSUNG", false)]
+    [InlineData("SAMSUNG TECHWIN", true)]
+    [InlineData("PENTAX Corporation", false)]
+    [InlineData("RICOH IMAGING COMPANY, LTD.", true)]
     public void AnOrdinaryTiffFromTheseMakersStaysATiff(string make, bool namesItsSubfileType, string? model = null)
     {
         TiffBuilder.Ifd picture = new();
@@ -161,6 +168,21 @@ public class RawOlderFormatsTests
         using Raster<Rgb8> raster = Raster.Load<Rgb8>(file, Context);
         Assert.Equal((4, 2), (raster.Width, raster.Height));
         Assert.Equal(new Rgb8(30, 40, 50), raster.Row(0)[1]);
+    }
+
+    [Theory]
+    [InlineData("NIKON", 0x828E, 0)]
+    [InlineData("NIKON", 259, 34713)]
+    [InlineData("SONY", 259, 32767)]
+    [InlineData("SAMSUNG", 259, 32770)]
+    [InlineData("PENTAX", 259, 65535)]
+    public void ARawImageInTheFirstDirectoryIsStillTheMakersRaw(string make, int tag, int value)
+    {
+        TiffBuilder.Ifd picture = new();
+        picture.Tags.AddRange([TiffTag.Long(256, 4), TiffTag.Long(257, 2), TiffTag.Short(258, 12), TiffTag.Ascii(271, make)]);
+        picture.Tags.Add(TiffTag.Short((ushort)tag, (ushort)value));
+
+        Assert.NotNull(MakerParser.Detect(TiffBuilder.Write(picture)));
     }
 
     [Theory]

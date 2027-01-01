@@ -110,6 +110,12 @@ internal static class FitsHeaderReader
     {
         string text = Encoding.Latin1.GetString(card);
         string keyword = text[..8].TrimEnd();
+        if (keyword.Length == 0 && text.AsSpan(8).Trim().IsEmpty)
+        {
+            // A blank card says nothing, and a long string goes on past it: ending the string here would copy it whole.
+            return;
+        }
+
         if (keyword == "CONTINUE" && cards.Count > 0 && continued.Continues(cards[^1]))
         {
             (object? more, string? comment) = ParseValue(text[8..]);
@@ -141,11 +147,6 @@ internal static class FitsHeaderReader
 
         // Commentary cards (COMMENT, HISTORY, a blank keyword) and any other card without a value indicator.
         string rest = text[8..].Trim();
-        if (keyword.Length == 0 && rest.Length == 0)
-        {
-            return;
-        }
-
         cards.Add(new FitsCard(keyword, null, rest.Length == 0 ? null : rest));
     }
 

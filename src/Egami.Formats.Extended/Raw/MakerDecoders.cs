@@ -1315,8 +1315,8 @@ internal static class MakerDecoders
 
             long at = offsets[s];
             long wanted = (sizes[s] + 7) / 8;
-            int bytes = (int)Math.Min(wanted, tiff.Length - at);
-            if (at <= 0 || bytes < wanted)
+            long there = at > 0 ? Math.Max(0, tiff.Length - at) : 0;
+            if (at <= 0 || there < wanted)
             {
                 lock (reports)
                 {
@@ -1324,7 +1324,9 @@ internal static class MakerDecoders
                 }
             }
 
-            if (at <= 0 || bytes <= 0)
+            // A pixel takes at most 32 bits, a code of 16 and a difference of 16, so no more than this is read of a strip.
+            int bytes = (int)Math.Min(Math.Min(wanted, there), (widths[s] * heights[s] * 4) + 16);
+            if (bytes <= 0)
             {
                 return;
             }

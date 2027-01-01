@@ -110,6 +110,22 @@ public class LayeredLimitTests
         Load(Document(255, false), tight);
     }
 
+    [Theory]
+    [InlineData("gegl:dropshadow", "grow-radius", 100f, 1, 300_000)]
+    [InlineData("gegl:gaussian-blur", "std-dev-x", 32f, 4, 50_000)]
+    public void AFilterCountsWhatItCostsNotOnlyItsPixels(string operation, string property, float value, int filters, int maxPixels)
+    {
+        XcfEntry layer = XcfLayer(200);
+        XcfEffect effect = new("f", operation, true, (property, 3, XcfFile.Be(value)), ("std-dev-y", 3, XcfFile.Be(value))) { Opacity = 1 };
+        layer.Effects.AddRange(Enumerable.Repeat(effect, filters));
+        byte[] data = Xcf(200, layer);
+
+        // Every buffer is within MaxPixels, and the buffers together are within 64 times MaxPixels.
+        LimitExceededException e = Assert.Throws<LimitExceededException>(() => Load(data, new SafetyLimits { MaxPixels = maxPixels }));
+        Assert.Equal(nameof(SafetyLimits.MaxPixels), e.LimitName);
+        Load(data, new SafetyLimits());
+    }
+
     private static XcfEntry XcfLayer(int side) => new() { Width = side, Height = side, Pixels = new byte[side * side * 4] };
 
     private static byte[] Xcf(int side, XcfEntry layer)

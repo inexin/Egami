@@ -640,7 +640,7 @@ internal sealed class KritaReader : IFormatReader
                         Fill(raster, space, blank);
                     }
 
-                    tiles.Read((int)(shiftX - x0), (int)(shiftY - y0), width, height, (y, x, stored) => KritaPixels.Write(raster, space, y, x, stored));
+                    tiles.Read((int)(shiftX - x0), (int)(shiftY - y0), width, height, package.Decompressed, (y, x, stored) => KritaPixels.Write(raster, space, y, x, stored));
                 }
                 catch
                 {
@@ -723,7 +723,7 @@ internal sealed class KritaReader : IFormatReader
                     MemoryMarshal.AsBytes(own.Row(y)).Fill(blank);
                 }
 
-                tiles.Read(mask.X, mask.Y, own.Width, own.Height, (y, x, stored) => stored.CopyTo(MemoryMarshal.AsBytes(own.Row(y))[x..]));
+                tiles.Read(mask.X, mask.Y, own.Width, own.Height, package.Decompressed, (y, x, stored) => stored.CopyTo(MemoryMarshal.AsBytes(own.Row(y))[x..]));
                 for (int y = 0; y < coverage.Height; y++)
                 {
                     Span<byte> into = MemoryMarshal.AsBytes(coverage.Row(y));

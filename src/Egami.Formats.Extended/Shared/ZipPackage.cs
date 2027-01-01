@@ -5,11 +5,18 @@ namespace Egami.Formats.Extended.Shared;
 
 /// <summary>
 /// A layered file's ZIP entries (OpenRaster, Krita), read by name into memory and never written to disk, each size checked against the
-/// context's limits before its bytes are allocated.
+/// context's limits before its bytes are allocated. One package serves one load, and counts all it decompresses: an entry read
+/// again counts again.
 /// </summary>
 internal sealed class ZipPackage : IDisposable
 {
     private const int MaxEntries = 20_000;
+
+    // One load may decompress this many times the memory limit: a layered file's layers are decoded one after another, and
+    // an app's files name each of them once or twice.
+    private const int WorkPerByte = 32;
+
+    private long _decompressed;
     private readonly ZipArchive _archive;
     private readonly EgamiContext _context;
     private readonly string _format;
@@ -44,6 +51,18 @@ internal sealed class ZipPackage : IDisposable
         return new ZipPackage(archive, context, format);
     }
 
+    /// <summary>Counts <paramref name="bytes"/> decompressed, or about to be: an entry's, or those of a tile within one.</summary>
+    /// <exception cref="LimitExceededException">The load has decompressed far more than its memory limit.</exception>
+    public void Decompressed(long bytes)
+    {
+        long most = _context.Limits.MaxTotalBytes > long.MaxValue / WorkPerByte ? long.MaxValue : _context.Limits.MaxTotalBytes * WorkPerByte;
+        _decompressed = (long)Math.Min((ulong)_decompressed + (ulong)bytes, long.MaxValue);
+        if (_decompressed > most)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), most, _decompressed);
+        }
+    }
+
     /// <summary>Gets the names of the entries.</summary>
     public IEnumerable<string> Names => _archive.Entries.Select(e => e.FullName);
 
@@ -55,7 +74,7 @@ internal sealed class ZipPackage : IDisposable
     {
         try
         {
-            return _archive.GetEntry(name)?.Open() is Stream stream ? new EntryStream(stream, name, _format) : null;
+            return _archive.GetEntry(name)?.Open() is Stream stream ? new EntryStream(this, stream, name) : null;
         }
         catch (InvalidDataException e)
         {
@@ -94,6 +113,7 @@ internal sealed class ZipPackage : IDisposable
         }
 
         int length = (int)entry.Length;
+        Decompressed(length);
         byte[] data = pooled ? ArrayPool<byte>.Shared.Rent(length) : new byte[length];
         bool read = false;
         try
@@ -121,7 +141,7 @@ internal sealed class ZipPackage : IDisposable
     private static CorruptDataException Damaged(string format, string name, Exception e) => new(format, -1, $"{name} cannot be decompressed. {e.Message}");
 
     /// <summary>An entry's stream, whose damage surfaces only as it is read: reported as <see cref="CorruptDataException"/>.</summary>
-    private sealed class EntryStream(Stream inner, string name, string format) : Stream
+    private sealed class EntryStream(ZipPackage package, Stream inner, string name) : Stream
     {
         public override bool CanRead => true;
 
@@ -139,11 +159,13 @@ internal sealed class ZipPackage : IDisposable
         {
             try
             {
-                return inner.Read(buffer);
+                int read = inner.Read(buffer);
+                package.Decompressed(read);
+                return read;
             }
             catch (InvalidDataException e)
             {
-                throw Damaged(format, name, e);
+                throw Damaged(package._format, name, e);
             }
         }
 

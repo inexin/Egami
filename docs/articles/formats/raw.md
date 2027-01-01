@@ -104,8 +104,10 @@ not a four-channel Bayer image throws `NotSupportedException`; a damaged one lea
 
 These four are TIFF files found by the Make in IFD0, as the other maker formats are (some big-endian FFF files put IFD0 after
 their thumbnail, far from the file's start, and are found by the maker's name in the first 2 KB instead).
-These makers' names are also in ordinary TIFFs, such as scans. A file whose IFD0 is a full-size picture with no SubIFD under it
-reads as a TIFF. The Lunar, Stellar, HV and Lusso, which Hasselblad sold on Sony's cameras, write Sony's ARW and are read as it.
+The names of these makers, and of Nikon, Sony, Pentax, Ricoh Imaging and Samsung, are also in ordinary TIFFs, such as scans
+and edited pictures. A file whose IFD0 is a full-size picture, with no SubIFD under it and no mosaic, colour filter pattern or
+maker's raw compression of its own, reads as a TIFF. The Lunar, Stellar, HV and Lusso, which Hasselblad sold on Sony's cameras,
+write Sony's ARW and are read as it.
 
 - **ERF** (Epson R-D1, R-D1s and R-D1x): the raw IFD holds 12-bit samples in 16-byte blocks, ten samples in 15 bytes and a pad
   byte. The maker note gives the four black levels and the picture's size; the picture starts at column 20, row 12 of the

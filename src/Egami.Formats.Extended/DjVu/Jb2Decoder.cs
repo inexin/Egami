@@ -256,6 +256,7 @@ internal class Jb2Decoder
                 case 1:
                     {
                         Jb2Shape shape = Direct();
+                        Record(shape);
                         Place(shape);
                         AddToLibrary(shape);
                         break;
@@ -270,6 +271,7 @@ internal class Jb2Decoder
                 case 4:
                     {
                         Jb2Shape shape = Refined();
+                        Record(shape);
                         Place(shape);
                         AddToLibrary(shape);
                         break;
@@ -287,9 +289,11 @@ internal class Jb2Decoder
                 case 8:
                     {
                         Jb2Shape shape = Direct();
+                        Record(shape);
                         int left = Number(Jb2Context.ColumnNumber, 1, Math.Max(Width, 1));
                         int top = Number(Jb2Context.RowNumber, 1, Math.Max(Height, 1));
                         Blit(shape, left, top - shape.Height + 1);
+                        Forget();
                         _budget.Release(shape.Pixels.Length);
                         break;
                     }
@@ -338,21 +342,64 @@ internal class Jb2Decoder
         }
 
         // The library keeps the cropped copy, which counts until the page is done; the decoded shape is dropped. The copy is
-        // checked at the shape's own size before it is made, then counted at its own.
-        _budget.Take(shape.Pixels.Length);
-        Jb2Shape cropped = shape.Cropped(out int cropLeft, out int cropTop);
-        (this as Jb2Recorder)?.Crops.Add(shape, (cropped, cropLeft, cropTop));
-        _budget.Release((2L * shape.Pixels.Length) - cropped.Pixels.Length);
+        // checked at the shape's own size before it is made, then counted at its own. A recording decode has made the copy of
+        // a shape it drew, and counted it.
+        Jb2Shape cropped;
+        if (this is Jb2Recorder recorder && recorder.Source == shape)
+        {
+            cropped = recorder.Kept.Cropped;
+        }
+        else
+        {
+            _budget.Take(shape.Pixels.Length);
+            cropped = shape.Cropped();
+            _budget.Release(shape.Pixels.Length - cropped.Pixels.Length);
+        }
+
+        Forget();
+        _budget.Release(shape.Pixels.Length);
         // A kept shape's objects and its places in the library's lists, whatever its pixels.
-        _budget.Take(this is Jb2Recorder ? 192 : 96);
+        _budget.Take(96);
         Library.Add(cropped);
     }
 
     /// <summary>Places a shape the library does not keep, and stops counting it.</summary>
     private void Placed(Jb2Shape shape)
     {
+        Record(shape);
         Place(shape);
+        Forget();
         _budget.Release(shape.Pixels.Length);
+    }
+
+    /// <summary>
+    /// For a recording decode, before a newly decoded shape is drawn: makes the cropped copy it records, and counts it. The
+    /// shape itself is never recorded, so what the decode stops counting it no longer holds.
+    /// </summary>
+    private void Record(Jb2Shape shape)
+    {
+        if (this is not Jb2Recorder recorder)
+        {
+            return;
+        }
+
+        // Checked at the shape's own size before the copy is made, then counted at its own.
+        _budget.Take(shape.Pixels.Length);
+        Jb2Shape cropped = shape.Cropped(out int left, out int top);
+        _budget.Release(shape.Pixels.Length - cropped.Pixels.Length);
+
+        // The copy's objects, whatever its pixels.
+        _budget.Take(cropped.Width > 0 ? 96 : 0);
+        (recorder.Source, recorder.Kept) = (shape, (cropped, left, top));
+    }
+
+    /// <summary>Lets go of the shape <see cref="Record"/> was given.</summary>
+    private void Forget()
+    {
+        if (this is Jb2Recorder recorder)
+        {
+            (recorder.Source, recorder.Kept) = (null, default);
+        }
     }
 
     private int Match()
@@ -529,9 +576,14 @@ internal class Jb2Decoder
         int top = bottom + shape.Height - 1;
         if (this is Jb2Recorder recorder)
         {
-            // Each place in the list, which doubles as it grows.
-            _budget.Take(64);
-            recorder.Blits.Add((shape, x0, Height - top, ink - 1));
+            // A shape just decoded is recorded as its cropped copy; any other is the library's, cropped already.
+            (Jb2Shape kept, int cropLeft, int cropTop) = recorder.Source == shape ? recorder.Kept : (shape, 0, 0);
+            if (kept.Width > 0)
+            {
+                // Each place in the list, which doubles as it grows.
+                _budget.Take(64);
+                recorder.Blits.Add((kept, x0 + cropLeft, Height - top + cropTop, ink - 1));
+            }
         }
 
         int sx0 = Math.Max(0, -x0);
@@ -758,11 +810,14 @@ internal sealed class Jb2Number
 internal sealed class Jb2Recorder(byte[] data, int offset, int length, DjVuBudget budget) : Jb2Decoder(data, offset, length, budget)
 {
     /// <summary>
-    /// Gets every shape drawn in the order drawn: the shape, its top left corner on the page (column and row from the top left)
-    /// and its FGbz colour, or -1 for none.
+    /// Gets every shape drawn in the order drawn: the shape cropped to its black pixels, its top left corner on the page (column
+    /// and row from the top left) and its FGbz colour, or -1 for none. A shape with no black pixel is not listed.
     /// </summary>
     public List<(Jb2Shape Shape, int X, int Y, int Color)> Blits { get; } = [];
 
-    /// <summary>Gets each shape the library keeps a cropped copy of: the copy and where its top left lies in the shape as decoded.</summary>
-    public Dictionary<Jb2Shape, (Jb2Shape Cropped, int Left, int Top)> Crops { get; } = new(ReferenceEqualityComparer.Instance);
+    /// <summary>Gets or sets the newly decoded shape being drawn or added to the library, or null.</summary>
+    public Jb2Shape? Source { get; set; }
+
+    /// <summary>Gets or sets <see cref="Source"/>'s cropped copy and where its top left lies in the shape as decoded.</summary>
+    public (Jb2Shape Cropped, int Left, int Top) Kept { get; set; }
 }

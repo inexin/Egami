@@ -87,9 +87,10 @@ internal sealed class KritaTiles
 
     /// <summary>
     /// Decompresses the tiles that reach the <paramref name="width"/>×<paramref name="height"/> area and hands <paramref name="row"/> each of their rows within
-    /// it: the row and first column there, and the stored pixels, channels in the file's order.
+    /// it: the row and first column there, and the stored pixels, channels in the file's order. <paramref name="decompressed"/>
+    /// is told each tile's size before it is decompressed.
     /// </summary>
-    public void Read(int offsetX, int offsetY, int width, int height, Action<int, int, ReadOnlySpan<byte>> row)
+    public void Read(int offsetX, int offsetY, int width, int height, Action<long> decompressed, Action<int, int, ReadOnlySpan<byte>> row)
     {
         int bytes = TileWidth * TileHeight * PixelSize;
         byte[] planar = ArrayPool<byte>.Shared.Rent(bytes);
@@ -106,6 +107,7 @@ internal sealed class KritaTiles
                     continue;
                 }
 
+                decompressed(bytes);
                 ReadOnlySpan<byte> tile = Tile(_data.AsSpan(offset, size), lzf, planar.AsSpan(0, bytes), pixels.AsSpan(0, bytes));
                 for (int ty = y0; ty < y1; ty++)
                 {

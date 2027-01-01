@@ -27,6 +27,12 @@ internal static class FitsTiles
     /// <summary>The coded bytes all tiles may read together, at least; a larger file may read four times its table and heap.</summary>
     private const long MinCodedBytes = 64 << 20;
 
+    // The elements all tiles of one decode may work through. A tile holds its elements of every plane it spans, so decoding a
+    // few planes of deep tiles works through far more than it gives: at least MinElements, ElementsPerByte for each byte of the
+    // memory limit, and ElementsPerValue for each value asked for. Beside its elements a tile counts PerTile and one for each axis.
+    private const long MinElements = 1 << 24;
+    private const int ElementsPerByte = 4, ElementsPerValue = 128, PerTile = 64;
+
     /// <summary>The supported compressions.</summary>
     internal static bool Supports(string? compression) => compression is "RICE_1" or "RICE_ONE" or "GZIP_1" or "GZIP_2" or "PLIO_1" or "NOCOMPRESS";
 
@@ -39,23 +45,34 @@ internal static class FitsTiles
     /// </summary>
     internal static long DecodingBytes(FitsHdu hdu)
     {
-        long elements = TileElements(Tiles(hdu));
+        long elements = TileElements(Layout(hdu).Tile);
         long width = sizeof(long) + (Math.Abs(hdu.Bitpix) / 8);
         long tile = elements > long.MaxValue / 2 / width ? long.MaxValue / 2 : elements * width;
         return Add(Add(hdu.DataLength, hdu.DataLength), tile);
     }
 
-    /// <summary>Returns the size of a tile along each axis.</summary>
-    private static long[] Tiles(FitsHdu hdu)
+    /// <summary>
+    /// Returns the image's axes and the size of a tile along each, without the axes of length 1 after the second: they change
+    /// neither the tiles nor the order of the values, and a header may hold 999 of them. Of the axes kept, those after the
+    /// second are at least 2 long, so there are few, for the image's values can be counted.
+    /// </summary>
+    private static (long[] Axes, long[] Tile) Layout(FitsHdu hdu)
     {
-        long[] tile = new long[hdu.Axes.Count];
-        for (int i = 0; i < tile.Length; i++)
+        List<long> axes = [], tile = [];
+        for (int i = 0; i < hdu.Axes.Count; i++)
         {
-            long size = hdu.Header.GetInteger("ZTILE" + (i + 1).ToString(CultureInfo.InvariantCulture)) ?? (i == 0 ? hdu.Axes[0] : 1);
-            tile[i] = Math.Clamp(size, 1, Math.Max(1, hdu.Axes[i]));
+            long length = hdu.Axes[i];
+            if (i >= 2 && length == 1)
+            {
+                continue;
+            }
+
+            long size = hdu.Header.GetInteger("ZTILE" + (i + 1).ToString(CultureInfo.InvariantCulture)) ?? (i == 0 ? length : 1);
+            axes.Add(length);
+            tile.Add(Math.Clamp(size, 1, Math.Max(1, length)));
         }
 
-        return tile;
+        return ([.. axes], [.. tile]);
     }
 
     private static long TileElements(long[] tile)
@@ -74,7 +91,8 @@ internal static class FitsTiles
     /// <paramref name="image"/>, the first axis fastest, reading only the tiles that hold them, from its table and heap,
     /// <paramref name="memory"/>. Returns the number of those tiles that were damaged and left NaN.
     /// </summary>
-    public static int Decode<T>(ReadOnlyMemory<byte> memory, FitsHdu hdu, Span<T> image, long firstPlane, long planeCount, CancellationToken cancellationToken)
+    /// <exception cref="LimitExceededException">Those tiles hold far more elements than <paramref name="limits"/> allow to work through.</exception>
+    public static int Decode<T>(ReadOnlyMemory<byte> memory, FitsHdu hdu, Span<T> image, long firstPlane, long planeCount, SafetyLimits limits, CancellationToken cancellationToken)
         where T : unmanaged, IFloatingPointIeee754<T>
     {
         ReadOnlySpan<byte> data = memory.Span;
@@ -83,9 +101,8 @@ internal static class FitsTiles
         long coded = Math.Max(MinCodedBytes, 4L * data.Length);
         FitsTable table = hdu.Table!;
         FitsHeader header = hdu.Header;
-        int naxis = hdu.Axes.Count;
-        long[] axes = [.. hdu.Axes];
-        long[] tile = Tiles(hdu);
+        (long[] axes, long[] tile) = Layout(hdu);
+        int naxis = axes.Length;
         long[] tiles = new long[naxis];
         long count = 1;
         for (int i = 0; i < naxis; i++)
@@ -132,14 +149,20 @@ internal static class FitsTiles
         long[] values = new long[(int)tileMax];
         byte[] scratch = [];
         int damaged = 0;
-        long[] at = new long[naxis];
-        long[] size = new long[naxis];
+        TileBox box = new(axes);
+        long[] at = box.At;
+        long[] size = box.Size;
         long wanted = slabs is null ? count : slabs.Length * slab;
+        long most = Math.Max(MinElements, Math.Max(
+            limits.MaxTotalBytes > long.MaxValue / ElementsPerByte ? long.MaxValue : limits.MaxTotalBytes * ElementsPerByte,
+            (long)image.Length * ElementsPerValue));
+        long worked = 0, checkedAt = 0;
         for (long w = 0; w < wanted; w++)
         {
-            if ((w & 255) == 0)
+            if ((w & 255) == 0 || worked - checkedAt >= 1 << 22)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                checkedAt = worked;
             }
 
             long k = slabs is null ? w : (slabs[w / slab] * slab) + (w % slab);
@@ -154,6 +177,13 @@ internal static class FitsTiles
                 at[i] = t * tile[i];
                 size[i] = Math.Min(tile[i], axes[i] - at[i]);
                 n *= (int)size[i];
+            }
+
+            // Counted before the tile is worked through, whether it decodes or is left NaN.
+            worked = Add(worked, (long)n + PerTile + naxis);
+            if (worked > most)
+            {
+                throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), most, worked);
             }
 
             Span<long> v = values.AsSpan(0, n);
@@ -207,7 +237,7 @@ internal static class FitsTiles
                 ok = Raw(bytes.Span, element, n, v, out bool real);
                 if (ok)
                 {
-                    Place(image, axes, at, size, skipped, v, real, real ? 1 : hdu.Scale, real ? 0 : hdu.Zero, real ? null : blank);
+                    Place(image, box, skipped, v, real, real ? 1 : hdu.Scale, real ? 0 : hdu.Zero, real ? null : blank);
                 }
             }
             else if (ok)
@@ -232,11 +262,11 @@ internal static class FitsTiles
 
                 if (ok && real)
                 {
-                    Place(image, axes, at, size, skipped, v, true, 1, 0, null);
+                    Place(image, box, skipped, v, true, 1, 0, null);
                 }
                 else if (ok && quantized)
                 {
-                    Dequantize(image, axes, at, size, skipped, v, scale, zero, blank ?? NullValue, dither, (k + dither0 - 1) % 10000);
+                    Dequantize(image, box, skipped, v, scale, zero, blank ?? NullValue, dither, (k + dither0 - 1) % 10000);
                 }
                 else if (ok && isFloat && compression is "GZIP_1" or "GZIP_2" or "NOCOMPRESS")
                 {
@@ -249,11 +279,11 @@ internal static class FitsTiles
                         }
                     }
 
-                    Place(image, axes, at, size, skipped, v, true, 1, 0, null);
+                    Place(image, box, skipped, v, true, 1, 0, null);
                 }
                 else if (ok)
                 {
-                    Place(image, axes, at, size, skipped, v, false, hdu.Scale, hdu.Zero, blank);
+                    Place(image, box, skipped, v, false, hdu.Scale, hdu.Zero, blank);
                 }
             }
 
@@ -261,7 +291,7 @@ internal static class FitsTiles
             {
                 damaged++;
                 v.Clear();
-                Fill(image, axes, at, size, skipped, T.NaN);
+                Fill(image, box, skipped, T.NaN);
             }
         }
 
@@ -675,42 +705,46 @@ internal static class FitsTiles
     private static int Word(ReadOnlySpan<byte> src, int i) => BinaryPrimitives.ReadInt16BigEndian(src[(i * 2)..]);
 
     /// <summary>Writes a tile's integers (or float bits) into the image as physical values.</summary>
-    private static void Place<T>(Span<T> image, long[] axes, long[] at, long[] size, long skipped, ReadOnlySpan<long> v, bool real, double scale, double zero, long? blank)
+    private static void Place<T>(Span<T> image, TileBox box, long skipped, ReadOnlySpan<long> v, bool real, double scale, double zero, long? blank)
         where T : unmanaged, IFloatingPointIeee754<T>
     {
-        int i = 0;
-        foreach (long start in Rows(axes, at, size))
+        int i = 0, width = (int)box.Size[0];
+        foreach (long start in box.Rows())
         {
             // A row of a plane that was not asked for has no place.
             long place = start - skipped;
-            if ((ulong)place >= (ulong)image.Length)
+            if ((ulong)place < (ulong)image.Length)
             {
-                i += (int)size[0];
-                continue;
+                PlaceRow(image.Slice((int)place, width), v.Slice(i, width), real, scale, zero, blank);
             }
 
-            Span<T> row = image.Slice((int)place, (int)size[0]);
-            for (int x = 0; x < row.Length; x++, i++)
-            {
-                long s = v[i];
-                row[x] = real ? T.CreateTruncating(BitConverter.Int64BitsToDouble(s)) : s == blank ? T.NaN : T.CreateTruncating((s * scale) + zero);
-            }
+            i += width;
+        }
+    }
+
+    private static void PlaceRow<T>(Span<T> row, ReadOnlySpan<long> v, bool real, double scale, double zero, long? blank)
+        where T : unmanaged, IFloatingPointIeee754<T>
+    {
+        for (int x = 0; x < row.Length; x++)
+        {
+            long s = v[x];
+            row[x] = real ? T.CreateTruncating(BitConverter.Int64BitsToDouble(s)) : s == blank ? T.NaN : T.CreateTruncating((s * scale) + zero);
         }
     }
 
     /// <summary>Undoes a float tile's quantization, with the convention's subtractive dither when asked.</summary>
-    private static void Dequantize<T>(Span<T> image, long[] axes, long[] at, long[] size, long skipped, ReadOnlySpan<long> v, double scale, double zero, long blank, int dither, long seed)
+    private static void Dequantize<T>(Span<T> image, TileBox box, long skipped, ReadOnlySpan<long> v, double scale, double zero, long blank, int dither, long seed)
         where T : unmanaged, IFloatingPointIeee754<T>
     {
         int iseed = (int)Math.Max(seed, 0);
         int next = (int)(Random[iseed] * 500);
-        int i = 0;
-        foreach (long start in Rows(axes, at, size))
+        int i = 0, width = (int)box.Size[0];
+        foreach (long start in box.Rows())
         {
             // The dither runs on through rows of planes that were not asked for.
             long place = start - skipped;
-            Span<T> row = (ulong)place < (ulong)image.Length ? image.Slice((int)place, (int)size[0]) : default;
-            for (int x = 0; x < (int)size[0]; x++, i++)
+            Span<T> row = (ulong)place < (ulong)image.Length ? image.Slice((int)place, width) : default;
+            for (int x = 0; x < width; x++, i++)
             {
                 long s = v[i];
                 if (row.IsEmpty)
@@ -742,44 +776,87 @@ internal static class FitsTiles
         }
     }
 
-    private static void Fill<T>(Span<T> image, long[] axes, long[] at, long[] size, long skipped, T value)
+    private static void Fill<T>(Span<T> image, TileBox box, long skipped, T value)
         where T : unmanaged
     {
-        foreach (long start in Rows(axes, at, size))
+        int width = (int)box.Size[0];
+        foreach (long start in box.Rows())
         {
             long place = start - skipped;
             if ((ulong)place < (ulong)image.Length)
             {
-                image.Slice((int)place, (int)size[0]).Fill(value);
+                image.Slice((int)place, width).Fill(value);
             }
         }
     }
 
-    /// <summary>Returns where each row of a tile starts in the image, in the tile's order.</summary>
-    private static IEnumerable<long> Rows(long[] axes, long[] at, long[] size)
+    /// <summary>Where a tile lies in the image: one object for a decode, moved from tile to tile.</summary>
+    private sealed class TileBox
     {
-        int naxis = axes.Length;
-        long[] pos = new long[naxis];
-        long rows = 1;
-        for (int i = 1; i < naxis; i++)
-        {
-            rows *= size[i];
-        }
+        /// <summary>The distance in values from one step along each axis to the next.</summary>
+        private readonly long[] _strides;
 
-        for (long r = 0; r < rows; r++)
+        /// <summary>The axes after the first along which the tile has more than one value, and how far the walk is along each.</summary>
+        private readonly int[] _wide;
+        private readonly long[] _done;
+
+        public TileBox(long[] axes)
         {
-            long rest = r;
-            long offset = at[0];
-            long stride = axes[0];
-            for (int i = 1; i < naxis; i++)
+            At = new long[axes.Length];
+            Size = new long[axes.Length];
+            _wide = new int[axes.Length];
+            _done = new long[axes.Length];
+            _strides = new long[axes.Length];
+            long stride = 1;
+            for (int i = 0; i < axes.Length; i++)
             {
-                pos[i] = at[i] + (rest % size[i]);
-                rest /= size[i];
-                offset += pos[i] * stride;
+                _strides[i] = stride;
                 stride *= axes[i];
             }
+        }
 
-            yield return offset;
+        /// <summary>Gets the tile's first value along each axis.</summary>
+        public long[] At { get; }
+
+        /// <summary>Gets the tile's length along each axis.</summary>
+        public long[] Size { get; }
+
+        /// <summary>
+        /// Returns where each row of the tile starts in the image, in the tile's order. A row costs the same however many axes
+        /// there are: a step moves the first wide axis, and one that has run out goes back to its start and moves the next.
+        /// </summary>
+        public IEnumerable<long> Rows()
+        {
+            long offset = At[0], rows = 1;
+            int wide = 0;
+            for (int i = 1; i < At.Length; i++)
+            {
+                offset += At[i] * _strides[i];
+                if (Size[i] > 1)
+                {
+                    rows *= Size[i];
+                    _wide[wide] = i;
+                    _done[wide] = 0;
+                    wide++;
+                }
+            }
+
+            for (long r = 0; r < rows; r++)
+            {
+                yield return offset;
+                for (int j = 0; j < wide; j++)
+                {
+                    int i = _wide[j];
+                    offset += _strides[i];
+                    if (++_done[j] < Size[i])
+                    {
+                        break;
+                    }
+
+                    offset -= Size[i] * _strides[i];
+                    _done[j] = 0;
+                }
+            }
         }
     }
 

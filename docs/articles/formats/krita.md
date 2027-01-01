@@ -77,5 +77,7 @@ Loads are lenient unless `RecoveryMode.Strict` is set, and say what they left ou
 
 Entries are read by name into memory and never written to disk. The image, each entry's size, tile headers, decompressed
 tiles, layers and the flattening canvases are checked against `SafetyLimits` before they are allocated. Layers nest at most
-64 deep. The buffers filters work in count against `MaxTotalBytes` with the canvases. `maindoc.xml`'s DTD is ignored and nothing outside the file is fetched. The whole file is held in memory while it is
+64 deep. The buffers filters work in count against `MaxTotalBytes` with the canvases. The pixels layers' filters work through are limited to 64 times `MaxPixels`, a filter that does more for a pixel (a
+blur's taps, the rows of a grown shadow) counting for more; past it the load throws `LimitExceededException`. What one load decompresses, an entry counted again each time it is read, is limited to 32
+times `MaxTotalBytes`. `maindoc.xml`'s DTD is ignored and nothing outside the file is fetched. The whole file is held in memory while it is
 read.
