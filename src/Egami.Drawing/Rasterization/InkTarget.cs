@@ -147,6 +147,27 @@ internal sealed class InkTarget : RasterTarget
 
     internal override void ReadAlpha(int y, int x, Span<float> alpha) => ReadPlane(Inks, y, x, alpha);
 
+    // The plates of a coverage stay as they are: empty in the new layer it is written to.
+    internal override void WriteAlpha(int y, int x, ReadOnlySpan<float> alpha)
+    {
+        if (Wide)
+        {
+            Span<ushort> d = Row16(Inks, y, x, alpha.Length);
+            for (int i = 0; i < d.Length; i++)
+            {
+                d[i] = To16(alpha[i]);
+            }
+        }
+        else
+        {
+            Span<byte> d = Row8(Inks, y, x, alpha.Length);
+            for (int i = 0; i < d.Length; i++)
+            {
+                d[i] = To8(alpha[i]);
+            }
+        }
+    }
+
     /// <summary>
     /// Turns a non-isolated layer into the group result PDF composites, per plane in complement space:
     /// C = Cn + (Cn − C0)·(α0 / αg − α0), with the group alpha αg.

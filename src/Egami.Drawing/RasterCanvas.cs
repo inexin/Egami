@@ -687,23 +687,45 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     /// </summary>
     /// <remarks>
     /// A <paramref name="spread"/> layer (filtered, and holding only what was drawn in it) has soft edges in its pixels where its
-    /// filter made them so. A mode that keeps the destination where the layer is transparent merges through the clip and adds what
-    /// was there by what the shape leaves, so that no edge is weighted twice; the others are mixed in by the shape, as any element is.
+    /// filter made them so: what the mode makes of it is not weighted by the shape again, and what was there keeps what the shape
+    /// leaves. Any other element is mixed in by its shape.
     /// </remarks>
     private void MergeKnockout(RasterTarget pixels, RasterTarget backdrop, float[] shape, Rect merge, LayerOptions options, bool spread)
     {
         using RasterTarget before = _target.CreateLayer(merge, _context);
         before.CopyFrom(_target, merge);
         _target.CopyFrom(backdrop, merge);
-        bool uncovers = spread && KeepsDestination(options.BlendMode);
-        _target.Merge(pixels, merge, uncovers ? _clip.Mask : null, options.BlendMode, options.Opacity, Options.ColorSpace);
-        if (uncovers)
+        bool replaces = spread && !KeepsDestination(options.BlendMode);
+        _target.Merge(pixels, merge, replaces ? null : _clip.Mask, options.BlendMode, options.Opacity, Options.ColorSpace);
+        if (!spread)
+        {
+            _target.Mix(before, merge, ShapeWeights(pixels, shape, merge));
+        }
+        else if (!replaces)
         {
             _target.Uncover(before, backdrop, merge, ShapeWeights(pixels, shape, merge));
         }
         else
         {
-            _target.Mix(before, merge, ShapeWeights(pixels, shape, merge));
+            // What the mode made has the filter's edges in it already: it comes in through the clip alone, and what was there
+            // keeps what the shape leaves.
+            if (_clip.Mask is ClipMask mask)
+            {
+                float[] clip = new float[merge.Width];
+                for (int y = merge.Y; y < merge.Bottom; y++)
+                {
+                    ReadOnlySpan<byte> coverage = mask.Row(y).Slice(merge.X - mask.Bounds.X, merge.Width);
+                    for (int i = 0; i < clip.Length; i++)
+                    {
+                        clip[i] = coverage[i] / 255f;
+                    }
+
+                    _target.Multiply(y, merge.X, clip);
+                }
+            }
+
+            using RasterTarget nothing = _target.CreateLayer(merge, _context);
+            _target.Uncover(before, nothing, merge, ShapeWeights(pixels, shape, merge));
         }
     }
 
@@ -717,16 +739,9 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     {
         Rect area = pixels.Area;
         using RasterTarget coverage = pixels.CreateLayer(area, _context);
-        PremulRgbaF32[] row = new PremulRgbaF32[area.Width];
         for (int y = area.Y; y < area.Bottom; y++)
         {
-            int at = (y - area.Y) * area.Width;
-            for (int i = 0; i < row.Length; i++)
-            {
-                row[i] = new PremulRgbaF32(0, 0, 0, Math.Clamp(shape[at + i], 0, 1));
-            }
-
-            coverage.WriteRow<PremulRgbaF32>(y, area.X, row);
+            coverage.WriteAlpha(y, area.X, shape.AsSpan((y - area.Y) * area.Width, area.Width));
         }
 
         coverage.Filter(filter);

@@ -186,6 +186,18 @@ internal abstract class RasterTarget(Rect area) : IDisposable
     /// <summary>Copies the pixels of <paramref name="area"/> (device coordinates, inside both) from <paramref name="source"/>.</summary>
     internal abstract void CopyFrom(RasterTarget source, Rect area);
 
+    /// <summary>Makes the pixels from device (<paramref name="x"/>, <paramref name="y"/>) a coverage: no color, these alphas.</summary>
+    internal virtual void WriteAlpha(int y, int x, ReadOnlySpan<float> alpha)
+    {
+        PremulRgbaF32[] row = new PremulRgbaF32[alpha.Length];
+        for (int i = 0; i < row.Length; i++)
+        {
+            row[i] = new PremulRgbaF32(0, 0, 0, Math.Clamp(alpha[i], 0, 1));
+        }
+
+        WriteRow<PremulRgbaF32>(y, x, row);
+    }
+
     /// <summary>Reads a run of device pixels converted to <typeparamref name="T"/>.</summary>
     internal abstract void ReadRow<T>(int y, int x, Span<T> destination)
         where T : unmanaged, IPixelType<T>;
