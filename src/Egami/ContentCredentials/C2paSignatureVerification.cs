@@ -45,9 +45,10 @@ public sealed class C2paSignatureVerification
 
     /// <summary>
     /// Gets whether no check failed. Together with <see cref="IsSignerTrusted"/> this says who signed the claim; it does not
-    /// say that the file is the one the claim describes.
+    /// say that the file is the one the claim describes. It is <see langword="false"/> for a manifest with no claim that can be
+    /// read, as there is nothing signed to check; <see cref="C2paManifest.Status"/> says what is wrong with it.
     /// </summary>
-    public bool HasNoFailure => Status.All(s => s.Kind != C2paStatusKind.Failure);
+    public bool HasNoFailure => Manifest.Claim is not null && Status.All(s => s.Kind != C2paStatusKind.Failure);
 
     /// <summary>Gets the signature algorithm, such as <c>ES256</c>, or <see langword="null"/> when it could not be read.</summary>
     public string? Algorithm { get; internal init; }

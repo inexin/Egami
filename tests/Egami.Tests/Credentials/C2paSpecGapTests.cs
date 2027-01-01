@@ -117,6 +117,27 @@ public class C2paSpecGapTests
         }
     }
 
+    // A box whose length is 0 runs to the end of its store; where it is kept, it has to end before what follows it.
+    [Fact]
+    public void AKeptBoxThatRanToTheEndOfItsStoreIsGivenItsLength()
+    {
+        byte[] extra = C2paBuilder.Box("jumb", C2paBuilder.Box("jumd", C2paBuilder.Uuid("zzzz"), [3], "com.example.keep"u8.ToArray(), [0]), C2paBuilder.Box("free", [1, 2, 3]));
+        byte[] open = [0, 0, 0, 0, .. extra[4..]];
+        byte[] source = PngWith(length => [Manifest(Label, [Created(), DataHash(Header.Length, length, SHA256.HashData([.. Header, .. C2paSigned.Image]))]), open]);
+
+        (byte[] signed, C2paSigningResult result) = Sign(source);
+        C2paVerification verification = Verify(signed);
+
+        Assert.Empty(Failures(verification));
+        Assert.Equal(result.ManifestLabel, verification.Store.ActiveManifest!.Label);
+        Assert.Equal(extra, Assert.Single(verification.Store.KeptBoxes).ToArray());
+
+        byte[] update = C2paBuilder.Store(Manifest("urn:c2pa:later", [Created()]));
+        byte[] original = C2paBuilder.Store(Manifest(Label, [Created()]), extra);
+        C2paManifestStore both = ContentCredentialsParser.Read(new ContentCredentialsLocator.Found(original, update), SafetyLimits.Default);
+        Assert.Equal(extra, Assert.Single(both.KeptBoxes).ToArray());
+    }
+
     // ---- 16.5.13.1: manifests that differ by redaction ----
 
     private static (string Label, byte[] Box)[] Assertions() =>

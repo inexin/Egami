@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -57,7 +58,10 @@ internal sealed class ContentCredentialsParser
             return update;
         }
 
-        C2paManifestStore both = new(update.Data, [.. store.Manifests, .. update.Manifests], [], location);
+        C2paManifestStore both = new(update.Data, [.. store.Manifests, .. update.Manifests], [], location)
+        {
+            KeptBoxes = [.. store.KeptBoxes, .. update.KeptBoxes],
+        };
         Link(both);
         return both;
     }
@@ -108,7 +112,10 @@ internal sealed class ContentCredentialsParser
                 // 11.5.3.4: a box that is Requestable and has a label is kept in a store that is updated.
                 if ((manifest.Toggles & 0x03) == 0x03)
                 {
-                    kept.Add(data[box.Start..box.End]);
+                    // A length of 0 runs to the end of the store, which would take in whatever is written after the box.
+                    kept.Add(BinaryPrimitives.ReadUInt32BigEndian(data.Span[box.Start..]) == 0
+                        ? JumbfWriter.Box(Jumbf.Superbox, data[box.PayloadStart..box.End])
+                        : data[box.Start..box.End]);
                 }
 
                 continue;

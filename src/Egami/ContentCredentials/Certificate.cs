@@ -437,6 +437,12 @@ internal sealed class NameConstraints
             names.Add(new GeneralName(GeneralName.Directory, certificate.SubjectData));
         }
 
+        // 4.2.1.10: without a subjectAltName, a mail constraint applies to the subject's emailAddress attributes.
+        if (certificate.AlternativeNames.Count == 0)
+        {
+            AddSubjectMail(certificate.SubjectData, names);
+        }
+
         foreach (GeneralName name in names)
         {
             bool constrained = false;
@@ -454,6 +460,23 @@ internal sealed class NameConstraints
         }
 
         return true;
+    }
+
+    private static void AddSubjectMail(ReadOnlyMemory<byte> subjectData, List<GeneralName> names)
+    {
+        AsnReader sequence = new AsnReader(subjectData, AsnEncodingRules.DER).ReadSequence();
+        while (sequence.HasData)
+        {
+            AsnReader set = sequence.ReadSetOf(skipSortOrderValidation: true);
+            while (set.HasData)
+            {
+                AsnReader attribute = set.ReadSequence();
+                if (attribute.ReadObjectIdentifier() == "1.2.840.113549.1.9.1")
+                {
+                    names.Add(new GeneralName(GeneralName.Email, GeneralName.Read(attribute).Value));
+                }
+            }
+        }
     }
 
     // Null when this form of name is not compared, which counts as outside the permitted and inside the excluded.
@@ -489,7 +512,13 @@ internal sealed class NameConstraints
                 string limit = Encoding.ASCII.GetString(subtree.Value.Span);
                 if (name.Type == GeneralName.Uri)
                 {
-                    value = System.Uri.TryCreate(value, UriKind.Absolute, out System.Uri? uri) ? uri.Host : "";
+                    // A URI that gives no host cannot be shown to lie outside an excluded subtree.
+                    if (!System.Uri.TryCreate(value, UriKind.Absolute, out System.Uri? uri) || uri.Host.Length == 0)
+                    {
+                        return null;
+                    }
+
+                    value = uri.Host;
                 }
 
                 if (name.Type == GeneralName.Email && !limit.Contains('@', StringComparison.Ordinal))

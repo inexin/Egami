@@ -343,6 +343,60 @@ public class SignatureValidationTests
     }
 
     [Fact]
+    public void AManifestWithNoClaimIsNotWithoutFailure()
+    {
+        byte[] store = C2paBuilder.Store(C2paBuilder.Super(
+            "c2ma",
+            Label,
+            C2paBuilder.Assertions([C2paBuilder.Assertion("c2pa.actions.v2", C2paBuilder.Actions("c2pa.created"))]),
+            C2paBuilder.Signature()));
+
+        Assert.False(Verify(store).HasNoFailure);
+    }
+
+    // RFC 5280, 4.2.1.10: a mail constraint takes in the subject's emailAddress where there is no alternative name, and a URI
+    // that gives no host lies inside what is excluded.
+    [Theory]
+    [InlineData(1, "bad.com", "Mail, OID.1.2.840.113549.1.9.1=a@bad.com", null, false)]
+    [InlineData(1, "bad.com", "Mail, OID.1.2.840.113549.1.9.1=a@good.com", null, true)]
+    [InlineData(6, "bad.com", "Web", "http://bad.com:99999/", false)]
+    [InlineData(6, "bad.com", "Web", "urn:example:name", false)]
+    [InlineData(6, "bad.com", "Web", "http://good.com/", true)]
+    public void AnExcludedNameIsKeptOutInEveryForm(int form, string excluded, string subject, string? uri, bool trusted)
+    {
+        System.Formats.Asn1.AsnWriter writer = new(System.Formats.Asn1.AsnEncodingRules.DER);
+        using (writer.PushSequence())
+        using (writer.PushSequence(new System.Formats.Asn1.Asn1Tag(System.Formats.Asn1.TagClass.ContextSpecific, 1, true)))
+        using (writer.PushSequence())
+        {
+            writer.WriteCharacterString(
+                System.Formats.Asn1.UniversalTagNumber.IA5String, excluded,
+                new System.Formats.Asn1.Asn1Tag(System.Formats.Asn1.TagClass.ContextSpecific, form));
+        }
+
+        X509Extension? names = null;
+        if (uri is not null)
+        {
+            System.Formats.Asn1.AsnWriter alternative = new(System.Formats.Asn1.AsnEncodingRules.DER);
+            using (alternative.PushSequence())
+            {
+                alternative.WriteCharacterString(
+                    System.Formats.Asn1.UniversalTagNumber.IA5String, uri,
+                    new System.Formats.Asn1.Asn1Tag(System.Formats.Asn1.TagClass.ContextSpecific, 6));
+            }
+
+            names = new X509Extension("2.5.29.17", alternative.Encode(), false);
+        }
+
+        TestCertificate authority = Pki.Issue(
+            "Constrained", Root, CertificateShape.Ca with { Extra = new X509Extension("2.5.29.30", writer.Encode(), true) });
+        TestCertificate leaf = Pki.Issue(subject, authority, new CertificateShape { Extra = names });
+
+        Assert.Contains(
+            trusted ? "signingCredential.trusted" : "signingCredential.untrusted", Verified(ByLeaf(leaf, chain: [leaf, authority])));
+    }
+
+    [Fact]
     public void WithoutATimeStampTheCertificateMustBeValidNow()
     {
         TestCertificate old = Pki.Issue("Old", Authority, new CertificateShape { NotAfter = Pki.Now.AddDays(-10) });
