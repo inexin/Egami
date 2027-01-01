@@ -94,39 +94,56 @@ internal sealed class ImageShader : Shader
     /// The pixels the fill writes, when known: an image that shares no memory with them and is mapped without turning is read row
     /// by row as the shading needs it, instead of converted whole first.
     /// </param>
-    internal static ImageShader Create(ImagePaint paint, Matrix3x2 inverse, RasterTarget? target = null)
+    /// <param name="keeper">The picture whose rendered tile the image is, which keeps the tile's texels from fill to fill.</param>
+    internal static ImageShader Create(ImagePaint paint, Matrix3x2 inverse, RasterTarget? target = null, Picture? keeper = null)
     {
         Raster image = paint.Image;
         int level = Level(paint, inverse);
+        bool linear = paint.Sampling.ColorSpace == ColorSpace.Linear;
+        if (keeper is not null && image is Raster<RgbaF32> tile && keeper.TileTexels(tile, level, paint.Sampling.ColorSpace) is TileTexels kept)
+        {
+            return OfLevel(paint, inverse, kept);
+        }
+
         if (level == 0 && target is not null && inverse.M12 == 0 && inverse.M21 == 0
-            && TexelRows.Create(image, target, paint.Sampling.ColorSpace == ColorSpace.Linear) is TexelRows rows)
+            && TexelRows.Create(image, target, linear) is TexelRows rows)
         {
             ImageShader shader = new([], rows, image.Width, image.Height, inverse, paint, 0);
             rows.Slots = shader.RowsAtOnce();
             return shader;
         }
 
+        return OfLevel(paint, inverse, LevelTexels(image, level, paint.Sampling.ColorSpace));
+    }
+
+    /// <summary>The converted texels of an image's mip level, or of its smallest one when it has fewer levels.</summary>
+    internal static TileTexels LevelTexels(Raster image, int level, ColorSpace colorSpace)
+    {
         Raster source = image;
         MipChain? chain = null;
         try
         {
             if (level > 0)
             {
-                chain = MipChain.Build(image, paint.Sampling.ColorSpace);
+                chain = MipChain.Build(image, colorSpace);
                 level = Math.Min(level, chain.Levels.Count - 1);
                 source = chain.Levels[level];
             }
 
-            // Image coordinates of the level: scaled by its size over the image's.
-            float sx = source.Width / (float)image.Width, sy = source.Height / (float)image.Height;
-            Matrix3x2 toLevel = inverse * Matrix3x2.CreateScale(sx, sy);
-            PremulRgbaF32[] texels = Texels(source, paint.Sampling.ColorSpace == ColorSpace.Linear);
-            return new ImageShader(texels, null, source.Width, source.Height, toLevel, paint, level);
+            return new TileTexels(Texels(source, colorSpace == ColorSpace.Linear), source.Width, source.Height, level);
         }
         finally
         {
             chain?.Dispose();
         }
+    }
+
+    private static ImageShader OfLevel(ImagePaint paint, Matrix3x2 inverse, TileTexels level)
+    {
+        // Image coordinates of the level: scaled by its size over the image's.
+        float sx = level.Width / (float)paint.Image.Width, sy = level.Height / (float)paint.Image.Height;
+        Matrix3x2 toLevel = inverse * Matrix3x2.CreateScale(sx, sy);
+        return new ImageShader(level.Texels, null, level.Width, level.Height, toLevel, paint, level.Level);
     }
 
     /// <summary>
@@ -253,6 +270,7 @@ internal sealed class ImageShader : Shader
             Raster<Bgr8> r => Convert(r, texels),
             Raster<Rgb8> r => Convert(r, texels),
             Raster<PremulRgbaF32> r => Convert(r, texels),
+            Raster<RgbaF32> r => Convert(r, texels),
             _ => false,
         };
         if (!direct)
@@ -778,13 +796,18 @@ internal sealed class ImageShader : Shader
 }
 
 /// <summary>
-/// An <see cref="ImagePaint"/> under a whole-pixel shift: rows of the image, already in the target's pixel type, copied with the
-/// tile modes applied, so a pattern fill costs a copy.
+/// An <see cref="ImagePaint"/> under a whole-pixel shift: rows of the image in the target's pixel type, copied with the tile
+/// modes applied, so a pattern fill costs a copy. A large image that shares no memory with the pixels the fill writes is read
+/// (and converted) run by run; any other is converted whole first.
 /// </summary>
 internal sealed class ImageCopyShader<TPixel> : PixelShader<TPixel>
     where TPixel : unmanaged, IPixelType<TPixel>
 {
-    private readonly TPixel[] _pixels;
+    // A tiled image of another pixel type, up to this many pixels, is converted once rather than again for every repeat.
+    private const long MinPixelsTiled = 1 << 20;
+
+    private readonly TPixel[] _pixels = [];
+    private readonly CopyRows<TPixel>? _rows;
     private readonly int _width;
     private readonly int _height;
     private readonly int _dx;
@@ -792,7 +815,7 @@ internal sealed class ImageCopyShader<TPixel> : PixelShader<TPixel>
     private readonly TileMode _tileX;
     private readonly TileMode _tileY;
 
-    internal ImageCopyShader(ImagePaint paint, Matrix3x2 inverse)
+    internal ImageCopyShader(ImagePaint paint, Matrix3x2 inverse, RasterTarget? target = null)
     {
         Raster image = paint.Image;
         _width = image.Width;
@@ -801,6 +824,19 @@ internal sealed class ImageCopyShader<TPixel> : PixelShader<TPixel>
         _dy = (int)inverse.M32;
         _tileX = paint.TileX;
         _tileY = paint.TileY;
+        IsOpaque = !TPixel.Layout.HasAlpha || (!image.Layout.HasAlpha && _tileX != TileMode.Decal && _tileY != TileMode.Decal);
+
+        long count = (long)_width * _height;
+        bool tiled = _tileX is TileMode.Repeat or TileMode.Mirror || _tileY is TileMode.Repeat or TileMode.Mirror;
+        if (target is not null && count >= TexelRows.MinPixels && (image is Raster<TPixel> || !tiled || count >= MinPixelsTiled))
+        {
+            _rows = CopyRows<TPixel>.Create(image, target);
+            if (_rows is not null)
+            {
+                return;
+            }
+        }
+
         // Every pixel is written, so the array needs no clearing; an image already in the target's type is copied without a converted
         // raster in between.
         _pixels = GC.AllocateUninitializedArray<TPixel>(_width * _height);
@@ -821,8 +857,6 @@ internal sealed class ImageCopyShader<TPixel> : PixelShader<TPixel>
                 converted.Dispose();
             }
         }
-
-        IsOpaque = !TPixel.Layout.HasAlpha || (!image.Layout.HasAlpha && _tileX != TileMode.Decal && _tileY != TileMode.Decal);
     }
 
     public override bool IsOpaque { get; }
@@ -836,7 +870,6 @@ internal sealed class ImageCopyShader<TPixel> : PixelShader<TPixel>
             return;
         }
 
-        ReadOnlySpan<TPixel> line = _pixels.AsSpan(ty * _width, _width);
         int i = 0;
         while (i < row.Length)
         {
@@ -852,12 +885,11 @@ internal sealed class ImageCopyShader<TPixel> : PixelShader<TPixel>
             int run = Math.Min(row.Length - i, _width - tx);
             if (_tileX == TileMode.Mirror && Mirrored(ix))
             {
-                for (int k = 0; k < Math.Min(row.Length - i, tx + 1); k++)
-                {
-                    row[i + k] = line[tx - k];
-                }
-
-                i += Math.Min(row.Length - i, tx + 1);
+                int back = Math.Min(row.Length - i, tx + 1);
+                Span<TPixel> part = row.Slice(i, back);
+                Take(ty, tx - back + 1, part);
+                part.Reverse();
+                i += back;
                 continue;
             }
 
@@ -865,13 +897,27 @@ internal sealed class ImageCopyShader<TPixel> : PixelShader<TPixel>
             {
                 // Past an edge a clamped row repeats the edge pixel until the image starts or the row ends.
                 int until = ix < 0 ? Math.Min(row.Length - i, -ix) : row.Length - i;
-                row.Slice(i, until).Fill(line[tx]);
+                Take(ty, tx, row.Slice(i, 1));
+                row.Slice(i + 1, until - 1).Fill(row[i]);
                 i += until;
                 continue;
             }
 
-            line.Slice(tx, run).CopyTo(row.Slice(i, run));
+            Take(ty, tx, row.Slice(i, run));
             i += run;
+        }
+    }
+
+    // The image's pixels from (x, y) along its row.
+    private void Take(int y, int x, Span<TPixel> to)
+    {
+        if (_rows is null)
+        {
+            _pixels.AsSpan((y * _width) + x, to.Length).CopyTo(to);
+        }
+        else
+        {
+            _rows.Read(y, x, to);
         }
     }
 
@@ -883,6 +929,53 @@ internal sealed class ImageCopyShader<TPixel> : PixelShader<TPixel>
     }
 }
 
+/// <summary>Runs of an image's pixels in the target's type, converted as they are read.</summary>
+internal abstract class CopyRows<TPixel>
+    where TPixel : unmanaged, IPixelType<TPixel>
+{
+    /// <summary>Returns the rows of an image in a common pixel type that shares no memory with the target, or <see langword="null"/>.</summary>
+    internal static CopyRows<TPixel>? Create(Raster image, RasterTarget target) => image switch
+    {
+        Raster<TPixel> r => Of(r, target),
+        Raster<Bgra8> r => Of(r, target),
+        Raster<Rgba8> r => Of(r, target),
+        Raster<PremulBgra8> r => Of(r, target),
+        Raster<PremulRgba8> r => Of(r, target),
+        Raster<Bgr8> r => Of(r, target),
+        Raster<Rgb8> r => Of(r, target),
+        Raster<PremulRgbaF32> r => Of(r, target),
+        Raster<RgbaF32> r => Of(r, target),
+        _ => null,
+    };
+
+    /// <summary>Writes the pixels from (<paramref name="x"/>, <paramref name="y"/>) along the row into <paramref name="to"/>.</summary>
+    internal abstract void Read(int y, int x, Span<TPixel> to);
+
+    private static Rows<TSource>? Of<TSource>(Raster<TSource> raster, RasterTarget target)
+        where TSource : unmanaged, IPixelType<TSource>
+        => target.Disjoint(raster.Frames[0].Plane) ? new Rows<TSource>(raster) : null;
+
+    private sealed class Rows<TSource>(Raster<TSource> raster) : CopyRows<TPixel>
+        where TSource : unmanaged, IPixelType<TSource>
+    {
+        internal override void Read(int y, int x, Span<TPixel> to)
+        {
+            ReadOnlySpan<TSource> from = raster.Row(y).Slice(x, to.Length);
+            if (typeof(TSource) == typeof(TPixel))
+            {
+                MemoryMarshal.Cast<TSource, TPixel>(from).CopyTo(to);
+            }
+            else
+            {
+                PixelConvert.Convert<TSource, TPixel>(from, to);
+            }
+        }
+    }
+}
+
+/// <summary>The converted texels of one mip level of an image.</summary>
+internal sealed record TileTexels(PremulRgbaF32[] Texels, int Width, int Height, int Level);
+
 /// <summary>
 /// An image's rows as premultiplied texels, converted when a shader first reads them instead of all up front. Used only when the
 /// image shares no memory with the pixels the fill writes, so the rows read are the ones the draw started with. Each shading
@@ -891,7 +984,7 @@ internal sealed class ImageCopyShader<TPixel> : PixelShader<TPixel>
 internal abstract class TexelRows
 {
     /// <summary>The fewest pixels an image needs for row reading; smaller images convert whole, which costs less than the checks.</summary>
-    private const long MinPixels = 128 * 128;
+    internal const long MinPixels = 128 * 128;
 
     /// <summary>The largest ring a thread keeps between draws (1 MB); larger ones belong to their draw.</summary>
     private const long RetainedTexels = 1 << 16;
@@ -937,6 +1030,7 @@ internal abstract class TexelRows
             Raster<Bgr8> r => Of(r, target, linear),
             Raster<Rgb8> r => Of(r, target, linear),
             Raster<PremulRgbaF32> r => Of(r, target, linear),
+            Raster<RgbaF32> r => Of(r, target, linear),
             _ => null,
         };
 

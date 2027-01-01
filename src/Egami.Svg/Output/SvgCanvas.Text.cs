@@ -108,7 +108,7 @@ public sealed partial class SvgCanvas
         (SvgNumbers numbers, SvgPathFormat format) = At(Matrix);
         SvgPathFormat outlineFormat = bold ? format : _out.PathFormat;
         _body.Open("g", new SvgAttrs()
-            .Add("transform", Num.Transform(transformed ? Matrix : Matrix3x2.CreateScale(s) * Matrix))
+            .Add("transform", Placed.Transform(transformed ? Matrix : Matrix3x2.CreateScale(s) * Matrix))
             .Add("fill", SvgNumbers.Color(solid.Color.R, solid.Color.G, solid.Color.B))
             .Add("fill-opacity", opacity < 1 ? SvgNumbers.Unit(opacity) : null)
             .Add("shape-rendering", font.Edging == FontEdging.Alias || !paint.Antialias ? "crispEdges" : null)
@@ -232,7 +232,7 @@ public sealed partial class SvgCanvas
 
         SvgAttrs a = new SvgAttrs()
             .Add("xml:space", "preserve")
-            .Add("transform", Num.Transform(transform))
+            .Add("transform", Placed.Transform(transform))
             .Add("font-family", family)
             .Add("font-size", numbers.F(font.Size))
             .Add("font-weight", style.Weight != 400 ? style.Weight.ToString(CultureInfo.InvariantCulture) : null)

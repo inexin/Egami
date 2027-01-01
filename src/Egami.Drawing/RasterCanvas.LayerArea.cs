@@ -26,7 +26,17 @@ public sealed partial class RasterCanvas<TPixel>
             options.Bounds is RectF b ? DeviceRect(b) : null,
             _clip.Plain is not null,
             below?.Held ?? 0);
-        return _plan.Shadow ? _plan.Covered : ShadowCull;
+        if (_plan.Shadow)
+        {
+            return _plan.Covered;
+        }
+
+        // A filter may bring in what lies off the clip, or off what a shadow layer around culls outside of: a layer that holds
+        // more than that culls nothing of what it holds.
+        Rect held = _plan.Area;
+        RectF now = CullBounds;
+        bool within = held.X >= MathF.Floor(now.Left) && held.Y >= MathF.Floor(now.Top) && held.Right <= MathF.Ceiling(now.Right) && held.Bottom <= MathF.Ceiling(now.Bottom);
+        return options.Filter is null || held.IsEmpty || within ? ShadowCull : held;
     }
 
     /// <summary>

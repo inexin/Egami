@@ -1,10 +1,14 @@
 using System.Numerics;
 using System.Text;
 
+using Egami.Drawing;
 using Egami.Fonts;
+using Egami.GdiPlus;
 using Egami.Pixels;
 
 using static Egami.Metafiles.Tests.MetafileBytes;
+
+using Path = Egami.Drawing.Path;
 
 namespace Egami.Metafiles.Tests;
 
@@ -185,6 +189,98 @@ public class PlaybackCostTests
             Plus(0x4013, Inline | 1, Red));
         raster.Dispose();
         Assert.Contains(warnings, w => w.Contains("region", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("reset")]
+    [InlineData("restore")]
+    [InlineData("offset")]
+    public void AClipKeptBesideTheOthersIsResetRestoredAndMovedWithThem(string then)
+    {
+        // A clip of the whole picture, then one too costly to combine with it, in its top-left quarter.
+        byte[] path = Squares(300);
+        byte[][] after = then switch
+        {
+            "reset" => [Plus(0x4031, 0)],
+            "restore" => [Plus(0x4026, 0, 7)],
+            _ => [Plus(0x4035, 0, 100f, 100f)],
+        };
+        (Raster<Rgba8> raster, List<string> warnings) = Draw(
+        [
+            Plus(0x4032, 0, 0f, 0f, 200f, 200f),
+            Plus(0x4025, 0, 7),
+            Plus(0x402E, 0, 0.25f, 0.25f),
+            Object(3, 1, path[4..]),
+            Plus(0x4033, (1 << 8) | 1),
+            Plus(0x402B, 0),
+            .. after,
+            Plus(0x400A, 0x8000, Red, 1, 0f, 0f, 200f, 200f),
+        ]);
+        using Raster<Rgba8> drawn = raster;
+        Assert.Contains(warnings, w => w.Contains("cross too often", StringComparison.Ordinal));
+        int Painted(int from) => Enumerable.Range(from, 50).Sum(y => drawn.Row(y)[from..(from + 50)].ToArray().Count(p => p.G < 128));
+        if (then == "offset")
+        {
+            Assert.Equal(0, Painted(0));
+            Assert.InRange(Painted(100), 100, 2500);
+        }
+        else
+        {
+            Assert.Equal(2500, Painted(100));
+        }
+    }
+
+    [Fact]
+    public void TheClipsOfOnePlaybackShareABudgetThatKeepsSimpleOnes()
+    {
+        PathBuilder circles = new(), other = new();
+        for (int i = 0; i < 15; i++)
+        {
+            circles.AddOval(new RectF(i * 2, 0, 100, 100));
+        }
+
+        Path costly = circles.ToPath(), rect = Path.Rect(new RectF(0, 0, 50, 50));
+        GdiPlusWorkBudget budget = new() { Left = 1000 };
+        Assert.True(PathOverlaps.Affords(budget, rect, costly)); // what is left when it starts is enough to run it
+        Assert.True(budget.Left <= 0);
+        Assert.False(PathOverlaps.Affords(budget, rect, costly));
+        Assert.True(PathOverlaps.Affords(budget, rect, rect));
+    }
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void ClipsPastThePlaybacksBudgetAreNotCombined()
+    {
+        // Each combination is within what one may take; all of them together are not.
+        PathBuilder circles = new();
+        for (int i = 0; i < 15; i++)
+        {
+            circles.AddOval(new RectF(i * 2, 0, 100, 100));
+        }
+
+        (Vector2[] points, byte[] types) = GdiPlusData.ToPointsAndTypes(circles.ToPath());
+        byte[] path = PathData([.. points.Select(p => ((int)MathF.Round(p.X), (int)MathF.Round(p.Y)))], i => types[i]);
+        byte[][] pair = [Plus(0x4031, 0), Plus(0x4033, (4 << 8) | 1)];
+        (Raster<Rgba8> raster, List<string> warnings) = Draw([Object(3, 1, path[4..]), .. Enumerable.Repeat(pair, 600).SelectMany(p => p)]);
+        raster.Dispose();
+        Assert.Contains(warnings, w => w.Contains("cross too often", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ResolvingAnOutlineForAFrameIsChargedToTheClipsBudget()
+    {
+        PathBuilder circles = new();
+        for (int i = 0; i < 15; i++)
+        {
+            circles.AddOval(new RectF(i * 2, 0, 100, 100));
+        }
+
+        Path costly = circles.ToPath();
+        GdiPlusWorkBudget budget = new() { Left = 1000 };
+        Assert.NotNull(PathOverlaps.Resolve(costly, 0.01f, out _, budget));
+        Assert.True(budget.Left <= 0);
+        Assert.Null(PathOverlaps.Resolve(costly, 0.01f, out _, budget));
+        Assert.NotNull(PathOverlaps.Resolve(Path.Rect(new RectF(0, 0, 50, 50)), 0.01f, out _, budget));
     }
 
     /// <summary>A pen of two strips, 12 wide: the middle third of its width stays empty.</summary>

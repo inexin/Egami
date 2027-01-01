@@ -52,6 +52,9 @@ internal sealed class Loop
     /// <summary>Gets whether the loop adds to the keyframes' values, as offset and continue do, rather than only repeating them.</summary>
     public bool Adds => _type is LoopType.Offset or LoopType.Continue;
 
+    /// <summary>Gets whether the loop goes on by a rate of change rather than repeating keyframes.</summary>
+    public bool Continues => _type == LoopType.Continue;
+
     /// <summary>Gets whether the loop goes on by the rate of change after the last keyframe.</summary>
     public bool ContinuesAfter => _type == LoopType.Continue && _after;
 
@@ -166,8 +169,8 @@ internal sealed class Loop
             LoopType.Offset => new LoopSample(forward, start, end, _after ? whole : -(whole + 1)),
 
             // Every other stretch runs backwards.
-            LoopType.PingPong => new LoopSample(whole % 2 == 0 ? start + rest : end - rest) { Backwards = (whole % 2 != 0) == _after },
-            _ => new LoopSample(forward) { Lap = _after ? whole + 1 : -(whole + 1) },
+            LoopType.PingPong => new LoopSample(whole % 2 == 0 ? start + rest : end - rest, start, end) { Backwards = (whole % 2 != 0) == _after },
+            _ => new LoopSample(forward, start, end) { Lap = _after ? whole + 1 : -(whole + 1) },
         };
     }
 }

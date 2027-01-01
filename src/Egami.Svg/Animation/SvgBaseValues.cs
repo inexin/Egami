@@ -24,6 +24,16 @@ internal sealed class SvgBaseValues(SvgDocument document)
             return Computed(frame, element).GetValueText(name);
         }
 
+        // Geometry is an attribute unless CSS sets it; an animation then starts from the CSS value.
+        if (SvgStyler.IsGeometryOverride(element, name))
+        {
+            CssComputedStyle computed = Computed(frame, element);
+            if (_styler!.SetsByCss(element, name))
+            {
+                return computed.GetValueText(name);
+            }
+        }
+
         return name == "href"
             ? element.Attributes["href"] ?? element.Attributes.Get("href", SvgNamespaces.XLink)
             : element.Attributes[name];

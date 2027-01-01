@@ -54,7 +54,7 @@ public sealed partial class SvgCanvas
         }
 
         (SvgNumbers local_, SvgPathFormat format) = At(Matrix);
-        SvgAttrs a = new SvgAttrs().Add("d", path.ToSvg(format)).Add("transform", Num.Transform(Matrix));
+        SvgAttrs a = new SvgAttrs().Add("d", path.ToSvg(format)).Add("transform", Placed.Transform(Matrix));
         if (stroke is null)
         {
             a.Add("fill", value).Add("fill-opacity", opacity < 1 ? SvgNumbers.Unit(opacity) : null)
@@ -369,19 +369,22 @@ public sealed partial class SvgCanvas
         }
 
         string content = define();
+
+        // The tile and its copies are in the paint's units, so they take the decimals that stay fine once scaled onto the page.
+        SvgNumbers units = At(paint.LocalMatrix * Matrix).Numbers;
         StringBuilder inner = new();
         for (int ix = 0; ix < (mirrorX ? 2 : 1); ix++)
         {
             for (int iy = 0; iy < (mirrorY ? 2 : 1); iy++)
             {
                 Matrix3x2 copy = new(ix == 1 ? -1 : 1, 0, 0, iy == 1 ? -1 : 1, (ix == 1 ? 2 * w : 0) - x0, (iy == 1 ? 2 * h : 0) - y0);
-                inner.Append(Child(SvgOutput.DefDepth + 1, "use", new SvgAttrs().Add("xlink:href", "#" + content).Add("transform", Num.Transform(copy))));
+                inner.Append(Child(SvgOutput.DefDepth + 1, "use", new SvgAttrs().Add("xlink:href", "#" + content).Add("transform", units.Transform(copy))));
             }
         }
 
         SvgAttrs a = new SvgAttrs()
             .Add("patternUnits", "userSpaceOnUse")
-            .Add("width", Num.F(tw)).Add("height", Num.F(th))
+            .Add("width", units.F(tw)).Add("height", units.F(th))
             .Add("patternTransform", At(Matrix).Numbers.Transform(Matrix3x2.CreateTranslation(x0, y0) * paint.LocalMatrix))
             .Add("image-rendering", nearest ? "optimizeSpeed" : null)
             .Add("style", nearest ? "image-rendering:pixelated" : null);

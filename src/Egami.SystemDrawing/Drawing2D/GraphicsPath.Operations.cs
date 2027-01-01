@@ -325,6 +325,7 @@ public sealed partial class GraphicsPath
         // A pen space stretched on the way back is flattened that much finer.
         float scale = shaped ? GdiPlusPens.FlatteningScale(nib) : 1;
         float tolerance = 0.05f / scale;
+        geometry = pen.Geometry(scale);
         GdiPlusPenOutline outline = PenOutlines.Outline(path, geometry, Math.Max(geometry.Width, GdiPlusPens.MinLength / scale), scale);
         Path body = outline.Clip is Path clip ? outline.Outline.WithFillRule(FillRule.NonZero).Intersect(clip, tolerance) : outline.Outline.WithFillRule(FillRule.NonZero);
         Path result = outline.Caps.Count == 0 ? body : Path.Combine([body, .. outline.Caps], PathOp.Union, tolerance);

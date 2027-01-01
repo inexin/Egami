@@ -364,6 +364,42 @@ public class EmfImageTextTests(ITestOutputHelper output)
         Assert.True(mean < 1, $"{fontFile}: mean {mean:F3}, max {max}, over {over}");
     }
 
+    [Fact]
+    public void ColorGlyphLayersInAPlainLayerDoNotBlendWithWhatIsBeneathIt()
+    {
+        // The test font has glyphs that compose their parts in each blend mode.
+        Typeface face = Typeface.FromFile(System.IO.Path.Combine(FontsRoot, "test_glyphs-glyf_colr_1.ttf"));
+        ushort[] glyphs = [.. Enumerable.Range(1, face.GlyphCount - 1).Select(g => (ushort)g).Where(face.HasColorGlyph)];
+        GlyphRun run = GlyphRun.Create(new Font(face, 7), glyphs, [.. glyphs.Select((_, i) => new Vector2(8 * (i % 15), 8 * (i / 15)))]);
+        Raster<Rgba8> Played(bool layered)
+        {
+            (byte[] file, _) = Write(
+                c =>
+                {
+                    c.FillRect(new RectF(0, 0, W, H), new Rgba8(200, 30, 30, 255));
+                    if (layered)
+                    {
+                        c.SaveLayer();
+                    }
+
+                    c.DrawGlyphRun(run, new Vector2(2, 10), new SolidPaint(new Rgba8(0, 0, 0, 255)));
+
+                    if (layered)
+                    {
+                        c.Restore();
+                    }
+                },
+                new EmfWriteOptions { Text = EmfText.Glyphs });
+            return EmfCanvasTests.Play(file);
+        }
+
+        // A plain layer over an opaque page changes nothing.
+        using Raster<Rgba8> plain = Played(layered: false), layered = Played(layered: true);
+        (double mean, int max, int over) = EmfCanvasTests.Difference(plain, layered);
+        output.WriteLine($"{glyphs.Length} glyphs: mean {mean:F3}, max {max}, over {over}");
+        Assert.True(mean < 0.1, $"mean {mean:F3}, max {max}, over {over}");
+    }
+
     // ---- Pictures ----
 
     [Theory]
@@ -399,7 +435,7 @@ public class EmfImageTextTests(ITestOutputHelper output)
 
     private static readonly byte[] PngSignature = [0x89, (byte)'P', (byte)'N', (byte)'G'];
 
-    private static Raster<Rgba8> Play(byte[] file, MetafilePlayback playback, int w, int h)
+    internal static Raster<Rgba8> Play(byte[] file, MetafilePlayback playback, int w, int h)
     {
         FontCollection fonts = new();
         fonts.Add(Noto);

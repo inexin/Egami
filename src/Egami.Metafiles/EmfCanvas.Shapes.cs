@@ -429,13 +429,7 @@ public sealed partial class EmfCanvas
             extent = MathF.Max(extent, MathF.Max(MathF.Abs(p.X), MathF.Abs(p.Y)));
         }
 
-        // Coarser parts where the finer ones would not fit 32 bits.
-        float factor = FixedFor(m);
-        while (factor > Fixed && !(extent * factor < 2e9f))
-        {
-            factor /= 2;
-        }
-
+        float factor = FixedFor(m, extent);
         float max = extent * factor;
         if (!(max < 2e9f))
         {

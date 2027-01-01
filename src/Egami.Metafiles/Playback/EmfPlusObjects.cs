@@ -127,7 +127,7 @@ internal sealed class PlusImageAttributes : PlusObject
 internal static class PlusObjectReader
 {
     /// <summary>Reads an object of the given type (the EmfPlusObject record's flags bits 8 to 14).</summary>
-    public static PlusObject? Read(int type, ReadOnlySpan<byte> d, Func<byte[], Metafile?> loadMetafile, Func<byte[], Raster<Rgba8>?> loadImage, Func<int, int, bool> room)
+    public static PlusObject? Read(int type, ReadOnlySpan<byte> d, Func<byte[], Metafile?> loadMetafile, Func<byte[], Raster<Rgba8>?> loadImage, Func<int, int, bool> room, Func<Path, Path, bool> fits)
     {
         int at = 0;
         return type switch
@@ -135,7 +135,7 @@ internal static class PlusObjectReader
             1 => Brush(d, ref at, loadMetafile, loadImage, room),
             2 => Pen(d, ref at, loadMetafile, loadImage, room),
             3 => new PlusPath { Path = GdiPlusData.PathData(d, ref at) },
-            4 => new PlusRegion { Path = GdiPlusData.Region(d, ref at, PathOverlaps.Fits) },
+            4 => new PlusRegion { Path = GdiPlusData.Region(d, ref at, fits) },
             5 => Image(d, ref at, loadMetafile, loadImage, room),
             6 => Font(d, ref at),
             7 => StringFormat(d, ref at),

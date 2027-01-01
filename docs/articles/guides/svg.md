@@ -135,6 +135,10 @@ Animations that wait for a click, a key or a wall-clock time never begin, as in 
 change attributes and properties, `animateTransform` transforms, `animateMotion` moves an element along a path after its own
 transform, and `discard` removes an element for good once it begins.
 
+As in browsers, an animated property such as `fill` or `opacity`, or a geometry property such as `x` or `r`, wins over style
+sheets and the `style` attribute; only `!important` rules and CSS animations win over it. Transforms, `transform-origin` and
+the path data `d` are the exception: where CSS sets them, CSS wins.
+
 [!code-csharp[](../../../tests/Egami.DocSamples/Svg.cs#animation)]
 
 CSS animations run too: an `@keyframes` rule and the `animation` properties (or the `animation` shorthand) on an element, with
@@ -176,8 +180,8 @@ with all its frames, as `RasterizeAnimation` draws them, ready for the animation
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Svg.cs#load-animation)]
 
-`SvgDocument.Freeze` bakes one moment into a static copy: the animated values are written into the attributes and
-`style`, `animateMotion` into the transform, discarded elements are left out, and the animation elements and CSS
+`SvgDocument.Freeze` bakes one moment into a static copy: the animated values are written into the attributes (and into
+`style` where CSS would win over the attribute), `animateMotion` into the transform, discarded elements are left out, and the animation elements and CSS
 animations are taken away, so any viewer shows that moment.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Svg.cs#freeze)]

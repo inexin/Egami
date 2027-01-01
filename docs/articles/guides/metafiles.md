@@ -225,7 +225,9 @@ reader, and text. Drawn aliased, the synthetic test files match Windows GDI with
 Egami draws with the nearest blend: AND as multiply, OR as lighten, XOR as difference, and the common transparent-bitmap
 idioms as one masked image; others draw as a copy with a `Metafile.RasterOperation` warning.
 
-EMF+ records play as GDI+ plays them: the world and page transforms, containers, clips with all six combine modes,
+EMF+ records play as GDI+ plays them: the world and page transforms, containers, clips with all six combine modes (a clip
+whose outlines cross too often to combine, or that comes after one playback has spent what it may on combining clips and
+regions, is applied on its own when it intersects and left out otherwise, with a warning),
 smoothing, pixel offset and compositing; solid, hatch, texture, linear and path gradient brushes (path gradients as a
 Gouraud mesh of at most 262,144 vertices, past which boundary points and blend positions are thinned evenly); pens with dashes, compound lines (dashed too; a pen of more than 64 strips, or too many for its path, or on a path that crosses itself too often or whose strips come to more than half a million line segments, or past what one playback spends on compound pens, draws as one line), inset alignment
 and anchor and arrow caps at the ends of each open figure (custom path caps are not drawn); cardinal curves; images, with

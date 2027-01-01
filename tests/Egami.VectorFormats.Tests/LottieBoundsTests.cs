@@ -328,6 +328,32 @@ public class LottieBoundsTests
     }
 
     [Fact]
+    public void AnAxisThatHasArrivedDoesNotTurnAPositionSplitByAxis()
+    {
+        // Across until frame 10, down from frame 5 to frame 50, slowing to a stop: at its end it still faces down.
+        string x = """{"a":1,"k":[{"t":0,"s":[20]},{"t":10,"s":[100]}]}""";
+        string y = """{"a":1,"k":[{"t":5,"s":[20],"o":{"x":0,"y":0},"i":{"x":0,"y":1}},{"t":50,"s":[150]}]}""";
+        string solid = $$$$"""{"ty":1,"ip":0,"op":100,"st":0,"sw":30,"sh":4,"sc":"#ff0000","ao":1,"ks":{"a":{{{{Value("[15,2]")}}}},"p":{"s":true,"x":{{{{x}}}},"y":{{{{y}}}}}}}""";
+        using Raster<Rgba8> raster = Draw(Anim(solid, width: 200, height: 200), 60);
+
+        Assert.Equal(255, raster.GetPixel(100, 162).A);
+        Assert.Equal(0, raster.GetPixel(112, 150).A);
+    }
+
+    [Fact]
+    public void AnAxisThatJumpsAtItsLastKeyframeDoesNotTurnAPositionThatEases()
+    {
+        // Across, slowing to a stop at frame 10, where the other axis jumps from where it held.
+        string x = """{"a":1,"k":[{"t":0,"s":[20],"o":{"x":0,"y":0},"i":{"x":0,"y":1}},{"t":10,"s":[100]}]}""";
+        string y = """{"a":1,"k":[{"t":0,"s":[50],"h":1},{"t":10,"s":[150]}]}""";
+        string solid = $$$$"""{"ty":1,"ip":0,"op":100,"st":0,"sw":30,"sh":4,"sc":"#ff0000","ao":1,"ks":{"a":{{{{Value("[15,2]")}}}},"p":{"s":true,"x":{{{{x}}}},"y":{{{{y}}}}}}}""";
+        using Raster<Rgba8> raster = Draw(Anim(solid, width: 200, height: 200), 10);
+
+        Assert.Equal(255, raster.GetPixel(112, 150).A);
+        Assert.Equal(0, raster.GetPixel(100, 162).A);
+    }
+
+    [Fact]
     public void AOneWayBlurTurnsWithItsLayer()
     {
         // Across the layer, which is turned a quarter: up and down on the picture.
@@ -372,8 +398,73 @@ public class LottieBoundsTests
     private static string Nested(string id, int width, int height, int x = 0, int y = 0, string effects = "", int opacity = 100) =>
         $$$$"""{"ty":0,"refId":"{{{{id}}}}","w":{{{{width}}}},"h":{{{{height}}}},"ip":0,"op":100,"st":0,"ks":{"p":{{{{Value($"[{x},{y}]")}}}},"o":{{{{Value($"{opacity}")}}}}},"ef":[{{{{effects}}}}]}""";
 
+    [Fact]
+    public void TheMasksOfARecordingStayWithinWhatOneFrameMay()
+    {
+        // Each matte shape has 10,000 copies; 600 of them together pass a frame's drawing work.
+        string copies = """{"ty":"rp","c":{"a":0,"k":10000},"tr":{}}""";
+        string source = $$$$"""{"ty":4,"ip":0,"op":100,"st":0,"ks":{},"td":1,"shapes":[{{{{Box}}}},{"ty":"fl","c":{{{{Value("[0,0,0,1]")}}}},"o":{{{{Value("100")}}}}},{{{{copies}}}}]}""";
+        string pair = source + "," + Solid("", width: 10, height: 10, more: ",\"tt\":1");
+        LottieAnimation animation = Load(Anim(string.Join(",", Enumerable.Repeat(pair, 600))));
+
+        Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero));
+        using PictureRecorder recorder = new(new RectF(0, 0, 100, 100));
+        Assert.Throws<LimitExceededException>(() => animation.Draw(recorder, new RectF(0, 0, 100, 100)));
+    }
+
+    [Fact]
+    public void ARecordingCountsAMaskWithinTheClipAsADirectDrawDoes()
+    {
+        // A small composition with a matte, in a large frame: its masks' layers are as small as the clip.
+        string source = $$$$"""{"ty":4,"ip":0,"op":100,"st":0,"ks":{"o":{{{{Value("50")}}}}},"td":1,"shapes":[{{{{Box}}}},{"ty":"fl","c":{{{{Value("[0,0,0,1]")}}}},"o":{{{{Value("100")}}}}}]}""";
+        string pair = source + "," + Solid("", width: 64, height: 64, more: ",\"tt\":1");
+        string precomposed = """{"ty":0,"ip":0,"op":100,"st":0,"ks":{},"refId":"a","w":64,"h":64}""";
+        LottieLoadOptions options = new() { Context = new EgamiContext { Limits = SafetyLimits.Default with { MaxTotalBytes = 24 << 20 } } };
+        LottieAnimation animation = LottieAnimation.Load(Encoding.UTF8.GetBytes(Anim(precomposed, Compositions(("a", pair)), 1920, 1080)), options);
+
+        using Raster<Rgba8> raster = animation.Rasterize<Rgba8>(TimeSpan.Zero);
+        using PictureRecorder recorder = new(new RectF(0, 0, 1920, 1080));
+        animation.Draw(recorder, new RectF(0, 0, 1920, 1080));
+    }
+
+    [Fact]
+    public void AFrameThatFailsLeavesTheCanvasAsItWas()
+    {
+        string copies = """{"ty":"rp","c":{"a":0,"k":100},"tr":{}}""";
+        string shapes = $$$$"""{{{{Box}}}},{"ty":"fl","c":{{{{Value("[0,0,0,1]")}}}},"o":{{{{Value("100")}}}}},{{{{copies}}}},{{{{copies}}}},{{{{copies}}}},{{{{copies}}}}""";
+        string mask = $$$$"""{"mode":"a","o":{{{{Value("50")}}}},"pt":{"a":0,"k":{"c":true,"v":[[0,0],[50,0],[50,50]],"i":[[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0]]}}}""";
+        string layer = $$$$"""{"ty":4,"ip":0,"op":100,"st":0,"ks":{},"masksProperties":[{{{{mask}}}}],"shapes":[{{{{shapes}}}}]}""";
+        LottieAnimation animation = Load(Anim(layer));
+
+        using Raster<Rgba8> raster = Raster.Create<Rgba8>(100, 100);
+        using RasterCanvas<Rgba8> canvas = raster.CreateCanvas();
+        int saved = canvas.SaveCount;
+        Assert.Throws<LimitExceededException>(() => animation.Draw(canvas, new RectF(0, 0, 100, 100)));
+        Assert.Equal(saved, canvas.SaveCount);
+    }
+
     private static string Compositions(params (string Id, string Layers)[] all) =>
         ",\"assets\":[" + string.Join(",", all.Select(c => $$$$"""{"id":"{{{{c.Id}}}}","layers":[{{{{c.Layers}}}}]}""")) + "]";
+
+    [Fact]
+    public async Task ARecordedMatteCountsEachPlaybackByItself()
+    {
+        // A matte shape with 1,000 copies: 150 playbacks together would pass a frame's drawing work.
+        string copies = """{"ty":"rp","c":{"a":0,"k":1000},"tr":{}}""";
+        string source = $$$$"""{"ty":4,"ip":0,"op":100,"st":0,"ks":{},"td":1,"shapes":[{{{{Box}}}},{"ty":"fl","c":{{{{Value("[0,0,0,1]")}}}},"o":{{{{Value("100")}}}}},{{{{copies}}}}]}""";
+        LottieAnimation animation = Load(Anim(source + "," + Solid("", width: 100, height: 100, more: ",\"tt\":1")));
+        using PictureRecorder recorder = new(new RectF(0, 0, 100, 100));
+        animation.Draw(recorder, new RectF(0, 0, 100, 100));
+        Picture picture = recorder.Finish();
+        using Raster<Rgba8> first = picture.ToRaster<Rgba8>();
+
+        await Parallel.ForAsync(0, 150, TestContext.Current.CancellationToken, (_, _) =>
+        {
+            using Raster<Rgba8> again = picture.ToRaster<Rgba8>();
+            Assert.Equal(first.GetPixel(50, 50), again.GetPixel(50, 50));
+            return ValueTask.CompletedTask;
+        });
+    }
 
     [Fact]
     public void AMatteInsideAShadowedPrecompositionDrawsFarFromTheOrigin()

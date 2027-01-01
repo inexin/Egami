@@ -214,7 +214,7 @@ internal sealed partial class OdgReader
         ReadShapes(page, OdgStyles.ContentScope, result.Items);
         if (_hasFields)
         {
-            OdgPageFields fields = new((_report.Page ?? 0) + 1, pages, result.Name ?? "");
+            OdgPageFields fields = new((_report.Page ?? 0) + 1, pages, result.Name ?? "", layoutProperties?.Attr(StyleNs, "num-format"));
             if (!_masterFields.TryGetValue(result.MasterItems, out FieldText? masterText))
             {
                 _masterFields.Add(result.MasterItems, masterText = FieldTextOf(result.MasterItems));

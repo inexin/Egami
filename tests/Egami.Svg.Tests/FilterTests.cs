@@ -1,3 +1,4 @@
+using Egami.Drawing;
 using Egami.Operations;
 using Egami.Pixels;
 using Egami.Svg.Filters;
@@ -28,6 +29,83 @@ public class FilterTests
         // Colors are straight again: the spot's color holds wherever it reached.
         RgbaF32 near = pixels[(31 * size) + 31];
         Assert.Equal(0.5f, near.G / near.R, 3);
+    }
+
+    [Theory]
+    [InlineData("<filter id='f'><feGaussianBlur stdDeviation='2'/></filter><rect x='10' y='10' width='20' height='20' filter='url(#f)'/>")]
+    [InlineData("<rect x='10' y='10' width='20' height='20' style='filter: blur(2px)'/>")]
+    public void AFilteredElementDrawnIntoARecordingPlaysBack(string content)
+    {
+        SvgDocument document = SvgDocument.Parse($"<svg {Ns} width='40' height='40'>{content}</svg>");
+        using Raster<Rgba8> direct = document.Rasterize<Rgba8>();
+
+        PictureRecorder recorder = new(new RectF(0, 0, 40, 40));
+        document.Draw(recorder);
+        Picture picture = recorder.Finish();
+        using Raster<Rgba8> played = picture.ToRaster<Rgba8>();
+        Assert.Equal(RenderTreeTests.Pixel(direct, 10, 20), RenderTreeTests.Pixel(played, 10, 20));
+
+        // A canvas that writes a file keeps what a layer holds until the layer closes.
+        using MemoryStream file = new();
+        using (SvgCanvas canvas = new(file, 40, 40))
+        {
+            canvas.SaveLayer();
+            document.Draw(canvas);
+            canvas.Restore();
+        }
+
+        Assert.NotEqual(0, file.Length);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FilteredImagesACanvasKeepsStayWithinTheLimit(bool layeredFile)
+    {
+        SvgDocument document = SvgDocument.Parse($"<svg {Ns} width='40' height='40'><filter id='f'><feGaussianBlur stdDeviation='2'/></filter><rect width='30' height='30' filter='url(#f)'/></svg>");
+        List<string> reported = [];
+        SvgRenderOptions options = new()
+        {
+            Context = new EgamiContext { Limits = SafetyLimits.Default with { MaxTotalBytes = 1 << 20 }, Diagnostics = d => reported.Add(d.Id) },
+        };
+        using MemoryStream stream = new();
+        using Canvas canvas = layeredFile ? new SvgCanvas(stream, 40, 40) : new PictureRecorder(new RectF(0, 0, 40, 40));
+        if (layeredFile)
+        {
+            canvas.SaveLayer(new LayerOptions { Filter = o => o.Blur(1) });
+        }
+
+        int saved = canvas.SaveCount;
+        for (int i = 0; i < 100; i++)
+        {
+            document.Draw(canvas, new RectF(0, 0, 40, 40), options);
+        }
+
+        Assert.Equal(saved, canvas.SaveCount);
+        Assert.Equal(["Svg.FilterLimit"], reported);
+    }
+
+    [Fact]
+    public void AFileCanvasWritesEveryFilteredImageInFull()
+    {
+        SvgDocument document = SvgDocument.Parse($"<svg {Ns} width='40' height='40'><filter id='f'><feGaussianBlur stdDeviation='2'/></filter><rect width='30' height='30' filter='url(#f)'/></svg>");
+        List<string> reported = [];
+        SvgRenderOptions options = new()
+        {
+            Context = new EgamiContext { Limits = SafetyLimits.Default with { MaxTotalBytes = 1 << 20 }, Diagnostics = d => reported.Add(d.Id) },
+        };
+        using MemoryStream stream = new();
+        using (SvgCanvas canvas = new(stream, 40, 40))
+        {
+            for (int i = 0; i < 100; i++)
+            {
+                document.Draw(canvas, new RectF(0, 0, 40, 40), options);
+            }
+        }
+
+        string written = System.Text.Encoding.UTF8.GetString(stream.ToArray());
+        Assert.Equal(100, written.Split("<image ").Length - 1);
+        Assert.Empty(reported);
     }
 
     [Fact]

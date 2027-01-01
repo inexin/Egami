@@ -66,87 +66,114 @@ internal sealed class Transform
         return Matrix3x2.CreateRotation(axis) * new Matrix3x2(1, 0, slant, 1, 0, 0) * Matrix3x2.CreateRotation(-axis);
     }
 
-    // The direction of travel, taken over a hundredth of a frame inside the keyframes' range, or over more where the move in
-    // that time is too small to tell from the position's own rounding, as where it eases in or out.
+    // The direction of travel, taken over a hundredth of a frame, or over more where the move in that time is too small to tell
+    // from the position's own rounding, as where it eases in or out. An axis that loops is read where its loop takes it.
     private float Heading(double frame)
     {
-        IReadOnlyList<Keyframe> x = (Position ?? PositionX)?.Keys ?? [];
-        IReadOnlyList<Keyframe> y = (Position ?? PositionY)?.Keys ?? [];
-        if (x.Count < 2 && y.Count < 2)
+        Animatable? x = Position ?? PositionX, y = Position ?? PositionY;
+        IReadOnlyList<Keyframe> across = x?.Keys ?? [], down = y?.Keys ?? [];
+        if (across.Count < 2 && down.Count < 2)
         {
             return 0;
         }
 
-        double first = Math.Min(x.Count > 0 ? x[0].Time : float.MaxValue, y.Count > 0 ? y[0].Time : float.MaxValue);
-        double last = Math.Max(x.Count > 0 ? x[^1].Time : float.MinValue, y.Count > 0 ? y[^1].Time : float.MinValue);
-        // Past its keyframes a looped position goes on moving, and faces the way the loop takes it.
-        bool backwards = false;
-        if ((frame < first || frame > last - 0.01) && LoopedAt(frame) is LoopSample looped)
+        double first = Math.Min(across.Count > 0 ? across[0].Time : float.MaxValue, down.Count > 0 ? down[0].Time : float.MaxValue);
+        double last = Math.Max(across.Count > 0 ? across[^1].Time : float.MinValue, down.Count > 0 ? down[^1].Time : float.MinValue);
+        // Past its keyframes a position that does not loop keeps the way it arrived; a looped one goes on moving.
+        bool looping = Sample(x, frame).At != frame || Sample(y, frame).At != frame;
+        double at = looping ? frame : Math.Max(first, Math.Min(frame, last - 0.01));
+        // A cycle that starts again within the next hundredth of a frame would be seen going back to its start: look behind.
+        if (looping && (Sample(x, at).Lap != Sample(x, at + 0.01).Lap || Sample(y, at).Lap != Sample(y, at + 0.01).Lap))
         {
-            // A cycle that starts again within the next hundredth of a frame would be seen going back to its start: look behind.
-            double seen = LoopedAt(frame)?.Lap != (LoopedAt(frame + 0.01)?.Lap ?? 0) ? frame - 0.01 : frame;
-            Vector2 here = PositionAt(seen), ahead = PositionAt(seen + 0.01) - here;
-            float enough = 3e-5f * MathF.Max(1, MathF.Max(MathF.Abs(here.X), MathF.Abs(here.Y)));
-            if (ahead.LengthSquared() >= enough * enough && float.IsFinite(ahead.LengthSquared()))
-            {
-                return MathF.Atan2(ahead.Y, ahead.X);
-            }
-
-            // Where it barely moves, as where it eases, the keyframes it repeats there say the way.
-            (frame, backwards) = (looped.At, looped.Backwards);
+            at -= 0.01;
         }
 
-        double at = Math.Max(first, Math.Min(frame, last - 0.01));
-        Vector2 from = PositionAt(at), step = PositionAt(at + 0.01) - from;
+        // An axis that is past its last keyframes or holds says nothing of where the move goes, unless neither moves: also
+        // not with a jump a step reaches.
+        bool movesX = Moves(x, at), movesY = Moves(y, at);
+        Vector2 moving = movesX == movesY ? Vector2.One : movesX ? Vector2.UnitX : Vector2.UnitY;
+        Vector2 from = PositionAt(at), step = (PositionAt(at + 0.01) - from) * moving;
         float least = 3e-5f * MathF.Max(1, MathF.Max(MathF.Abs(from.X), MathF.Abs(from.Y)));
         if (step.LengthSquared() < least * least)
         {
             // Within the keyframes around the frame only, so that a hold or a pause keeps no direction.
-            double start = first, end = last;
-            Narrow(x, at, ref start, ref end);
-            Narrow(y, at, ref start, ref end);
+            double reach = last - first + 1;
+            double start = looping ? Math.Min(first, at - reach) : first, end = looping ? Math.Max(last, at + reach) : last;
+            if (movesX || !movesY)
+            {
+                Narrow(x, at, ref start, ref end);
+            }
+
+            if (movesY || !movesX)
+            {
+                Narrow(y, at, ref start, ref end);
+            }
+
             for (double span = 0.02; span / 2 < end - start && step.LengthSquared() < least * least; span *= 2)
             {
                 double low = Math.Max(start, Math.Min(at, end - span));
-                step = PositionAt(Math.Min(end, low + span)) - PositionAt(low);
+                step = (PositionAt(Math.Min(end, low + span)) - PositionAt(low)) * moving;
             }
         }
 
-        if (backwards)
-        {
-            step = -step;
-        }
-
-        return step == Vector2.Zero ? 0 : MathF.Atan2(step.Y, step.X);
+        return step == Vector2.Zero || !float.IsFinite(step.LengthSquared()) ? 0 : MathF.Atan2(step.Y, step.X);
     }
 
-    // Where a looped position reads its keyframes at a frame outside them, or null where nothing loops there.
-    private LoopSample? LoopedAt(double frame)
-    {
-        foreach (Animatable? position in (ReadOnlySpan<Animatable?>)[Position, PositionX, PositionY])
-        {
-            if (position?.Loop is Loop loop && position.Keys is { Count: > 1 } keys)
-            {
-                LoopSample sample = loop.At(frame, keys.Count, keys, static (all, i) => all[i].Time);
-                if (sample.At != frame)
-                {
-                    return sample;
-                }
-            }
-        }
+    // Where an axis reads its keyframes at a frame: the frame itself where no loop takes it elsewhere.
+    private static LoopSample Sample(Animatable? axis, double frame)
+        => axis?.Loop is Loop loop && axis.Keys is { Count: > 1 } keys
+            ? loop.At(frame, keys.Count, keys, static (all, i) => all[i].Time)
+            : new LoopSample(frame);
 
-        return null;
-    }
-
-    // Narrows a time range to the two keyframes around a frame. A hold moves nowhere between them, so it empties the range.
-    private static void Narrow(IReadOnlyList<Keyframe> keys, double frame, ref double start, ref double end)
+    // Whether an axis is moving at a frame: a pair of keyframes that does not hold reaches from at or before where it reads to past it.
+    private static bool Moves(Animatable? axis, double frame)
     {
+        LoopSample sample = Sample(axis, frame);
+        // One that goes on by a rate of change moves as the pair it takes the rate from does.
+        double read = sample.At != frame && axis!.Loop!.Continues ? sample.From : sample.At;
+        IReadOnlyList<Keyframe> keys = axis?.Keys ?? [];
         for (int i = keys.Count - 2; i >= 0; i--)
         {
-            if (keys[i].Time <= frame)
+            if (keys[i].Time <= read)
             {
-                start = Math.Max(start, keys[i].Time);
-                end = keys[i].Hold ? start : Math.Min(end, keys[i + 1].Time);
+                return !keys[i].Hold && read < keys[i + 1].Time;
+            }
+        }
+
+        return false;
+    }
+
+    // Narrows a time range to where an axis goes on as it does at a frame: between the two keyframes it reads there. A hold
+    // moves nowhere between them, so it empties the range.
+    private static void Narrow(Animatable? axis, double frame, ref double start, ref double end)
+    {
+        IReadOnlyList<Keyframe> keys = axis?.Keys ?? [];
+        LoopSample sample = Sample(axis, frame);
+        bool looped = sample.At != frame;
+        if (looped && axis!.Loop!.Continues)
+        {
+            end = Moves(axis, frame) ? end : start;
+            return;
+        }
+
+        for (int i = keys.Count - 2; i >= 0; i--)
+        {
+            if (keys[i].Time <= sample.At)
+            {
+                double low = keys[i].Time, high = keys[i].Hold ? low : keys[i + 1].Time;
+                if (looped && !keys[i].Hold)
+                {
+                    // Within the stretch that repeats, and in the frames it is read at now.
+                    (low, high) = (Math.Max(low, sample.From), Math.Min(high, sample.To));
+                    (low, high) = sample.Backwards
+                        ? (frame - (high - sample.At), frame + (sample.At - low))
+                        : (frame - (sample.At - low), frame + (high - sample.At));
+                    // Just inside its ends: a cycle is back at its start on the frame it ends.
+                    (low, high) = (Math.Min(low + 1e-6, frame), Math.Max(high - 1e-6, frame));
+                }
+
+                start = Math.Max(start, low);
+                end = keys[i].Hold ? start : Math.Min(end, high);
                 return;
             }
         }

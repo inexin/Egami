@@ -93,8 +93,8 @@ internal sealed class SvgStyleSheets
     }
 
     /// <summary>
-    /// Gets the cascades of the elements no animation touches at the frame being styled (no SMIL value of theirs and no
-    /// animated class anywhere), which are the same in every frame: those of the static document.
+    /// Gets the cascades below SMIL's values that are the same in every frame, those of the static document: of elements whose
+    /// transform-origin SMIL does not animate, at frames that animate no class.
     /// </summary>
     public ConcurrentDictionary<SvgElement, CssCascadedStyle> Cascades =>
         _cascades ?? Interlocked.CompareExchange(ref _cascades, new(IdentityComparer.Instance), null) ?? _cascades;

@@ -21,7 +21,9 @@ internal static class Surface
     /// <param name="cache">The canvas kept between calls for formats drawn in place, renewed when the frame or the settings change.</param>
     /// <param name="copies">Whether 32-bit ARGB must round as GDI+ does, through a premultiplied copy: for SourceCopy, and for
     /// <see cref="ArgbDrawing.Exact"/>.</param>
-    public static void Draw(Frame frame, RectF? bounds, CanvasOptions options, Action<Canvas> draw, ref InPlaceCanvas? cache, bool copies = false)
+    /// <param name="replaces">Whether the call copies its colors over what is there, SourceCopy: every pixel it covers is then
+    /// written, one it leaves with the same premultiplied color too.</param>
+    public static void Draw(Frame frame, RectF? bounds, CanvasOptions options, Action<Canvas> draw, ref InPlaceCanvas? cache, bool copies = false, bool replaces = false)
     {
         // Premultiplied ARGB draws in place, and so does 32-bit ARGB, through Egami's blending of straight alpha: far faster than a
         // premultiplied copy, and within a level of GDI+'s rounding where colors blend. Copies keep GDI+'s exact rounding.
@@ -102,6 +104,11 @@ internal static class Surface
         else
         {
             WriteChanges(frame, shadow, before, x0, y0, alpha);
+            if (replaces)
+            {
+                WriteCopiesOver(frame, shadow, before, x0, y0, alpha, options, draw);
+            }
+
             ArrayPool<uint>.Shared.Return(before);
         }
     }
@@ -134,6 +141,77 @@ internal static class Surface
                 {
                     GdiPixels.Write(frame.Format, row, x0 + x, alpha ? Unpremultiply(v) : v | 0xFF000000);
                 }
+            }
+        }
+    }
+
+    // A pixel can hold more than its premultiplied color keeps, such as a color under no alpha. Where a call that copies left
+    // that color as it was, the pixel's value does not say whether the call covered it: the call is drawn again over another
+    // color there, and the pixels it covers are written.
+    private static void WriteCopiesOver(Frame frame, Raster<PremulBgra8> shadow, uint[] before, int x0, int y0, bool alpha, CanvasOptions options, Action<Canvas> draw)
+    {
+        System.Collections.BitArray? unsure = null;
+        for (int y = 0; y < shadow.Height; y++)
+        {
+            ReadOnlySpan<byte> row = frame.Row(y0 + y);
+            ReadOnlySpan<uint> source = MemoryMarshal.Cast<PremulBgra8, uint>(shadow.Row(y));
+            ReadOnlySpan<uint> old = before.AsSpan(y * shadow.Width, source.Length);
+            for (int x = 0; x < source.Length; x++)
+            {
+                uint v = source[x];
+                if (v >= 0xFF000000)
+                {
+                    // An opaque pixel is never in doubt, and a run of them is passed over many at a time.
+                    int run = source[x..].IndexOfAnyExceptInRange(0xFF000000u, uint.MaxValue);
+                    x += (run < 0 ? source.Length - x : run) - 1;
+                    continue;
+                }
+
+                if (v == old[x] && GdiPixels.Read(frame.Format, row, x0 + x, frame.Palette) != (alpha ? Unpremultiply(v) : v | 0xFF000000))
+                {
+                    (unsure ??= new(shadow.Width * shadow.Height))[(y * shadow.Width) + x] = true;
+                }
+            }
+        }
+
+        if (unsure is null)
+        {
+            return;
+        }
+
+        using Raster<PremulBgra8> probe = Raster.Create<PremulBgra8>(shadow.Width, shadow.Height);
+        for (int y = 0; y < probe.Height; y++)
+        {
+            before.AsSpan(y * probe.Width, probe.Width).CopyTo(MemoryMarshal.Cast<PremulBgra8, uint>(probe.Row(y)));
+        }
+
+        static uint Other(uint v) => v == 0xFF000000 ? 0 : 0xFF000000;
+        for (int i = 0; i < unsure.Length; i++)
+        {
+            if (unsure[i])
+            {
+                MemoryMarshal.Cast<PremulBgra8, uint>(probe.Row(i / probe.Width))[i % probe.Width] = Other(before[i]);
+            }
+        }
+
+        using (RasterCanvas<PremulBgra8> canvas = new(probe, options))
+        {
+            canvas.Translate(-x0, -y0);
+            draw(canvas);
+        }
+
+        for (int i = 0; i < unsure.Length; i++)
+        {
+            if (!unsure[i])
+            {
+                continue;
+            }
+
+            (int x, int y) = (i % probe.Width, i / probe.Width);
+            uint v = before[i];
+            if (MemoryMarshal.Cast<PremulBgra8, uint>(probe.Row(y))[x] != Other(v))
+            {
+                GdiPixels.Write(frame.Format, frame.Row(y0 + y), x0 + x, alpha ? Unpremultiply(v) : v | 0xFF000000);
             }
         }
     }

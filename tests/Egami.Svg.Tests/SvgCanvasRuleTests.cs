@@ -46,6 +46,41 @@ public class SvgCanvasRuleTests
         Assert.Equal(["0", "0.4", "1"], Elements(doc, "stop").Select(s => s.Attributes["offset"]!));
     }
 
+    [Fact]
+    public void APictureTileScaledUpKeepsItsSize()
+    {
+        PictureRecorder recorder = new(new RectF(0, 0, 1, 1));
+        recorder.FillRect(new RectF(0, 0, 0.2f, 0.2f), s_black);
+        Picture picture = recorder.Finish();
+        PicturePaint paint = new(picture)
+        {
+            Tile = new RectF(0, 0, 1f / 3, 1f / 3),
+            TileX = TileMode.Repeat,
+            TileY = TileMode.Repeat,
+            LocalMatrix = Matrix3x2.CreateScale(300),
+        };
+        (_, SvgDocument doc) = Write(c => c.FillRect(new RectF(0, 0, 1000, 50), paint));
+
+        double width = double.Parse(Assert.Single(Elements(doc, "pattern")).Attributes["width"]!, CultureInfo.InvariantCulture);
+        Assert.Equal(100, width * 300, 0.01);
+    }
+
+    [Fact]
+    public void PlacementsInsideAPictureDrawnLargerKeepTheirDecimals()
+    {
+        PictureRecorder recorder = new(new RectF(0, 0, 1, 1));
+        recorder.Translate(0.0004f, 0);
+        recorder.FillRect(new RectF(0, 0, 0.1f, 0.1f), s_black);
+        Picture picture = recorder.Finish();
+        (string text, _) = Write(c =>
+        {
+            c.Scale(1000);
+            c.DrawPicture(picture);
+        });
+
+        Assert.Contains("translate(0.0004 0)", text, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(0, 0.005859375f)]
     [InlineData(3, 1e-7f)]

@@ -215,6 +215,14 @@ public sealed partial class Graphics
 
         Matrix3x2 full = ShapeTransform;
         GdiPlusPen geometry = pen.Geometry();
+        Matrix3x2 shape = geometry.Transform with { M31 = 0, M32 = 0 };
+        if (geometry.CustomStartCap?.Shape is not null || geometry.CustomEndCap?.Shape is not null)
+        {
+            // Again, now that the size the cap is drawn at is known.
+            Matrix3x2 drawn = Matrix3x2.Invert(shape, out _) ? shape * full : full;
+            float size = GdiPlusPens.DeviceWidth(geometry.Width, MathF.Sqrt(MathF.Abs(drawn.GetDeterminant()))) / geometry.Width;
+            geometry = pen.Geometry(size * GdiPlusPens.FlatteningScale(drawn));
+        }
 
         // The pen's own transform shapes its nib: the line is stroked in pen space and the outline mapped back, so a pen scaled
         // 3 by 1 draws three times as wide across vertical lines as across horizontal ones.

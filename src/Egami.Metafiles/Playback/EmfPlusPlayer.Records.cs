@@ -195,7 +195,7 @@ internal sealed partial class EmfPlusPlayer
             case 0x4029: // EndContainer
                 if (_saved.Remove(I32(d, 0), out State? restored))
                 {
-                    bool clip = !ReferenceEquals(restored.Clip, _state.Clip);
+                    bool clip = !ReferenceEquals(restored.Clip, _state.Clip) || restored.Stacked != _state.Stacked;
                     _state = restored;
                     if (clip)
                     {
@@ -254,7 +254,7 @@ internal sealed partial class EmfPlusPlayer
                 }
 
             case 0x4031: // ResetClip
-                _state = _state with { Clip = null };
+                _state = _state with { Clip = null, Stacked = [] };
                 ApplyClip();
                 break;
             case 0x4032: // SetClipRect
@@ -275,10 +275,10 @@ internal sealed partial class EmfPlusPlayer
 
                 break;
             case 0x4035: // OffsetClip
-                if (_state.Clip is Path current)
+                if (_state.Clip is not null || _state.Stacked.Length > 0)
                 {
-                    Vector2 v = Vector2.TransformNormal(new Vector2(F32(d, 0), F32(d, 4)), Full);
-                    _state = _state with { Clip = current.Transform(Matrix3x2.CreateTranslation(v)) };
+                    Matrix3x2 move = Matrix3x2.CreateTranslation(Vector2.TransformNormal(new Vector2(F32(d, 0), F32(d, 4)), Full));
+                    _state = _state with { Clip = _state.Clip?.Transform(move), Stacked = [.. _state.Stacked.Select(p => p.Transform(move))] };
                     ApplyClip();
                 }
 
@@ -310,7 +310,7 @@ internal sealed partial class EmfPlusPlayer
 
         try
         {
-            _objects[index] = PlusObjectReader.Read(type, d, LoadMetafile, LoadImage, Room);
+            _objects[index] = PlusObjectReader.Read(type, d, LoadMetafile, LoadImage, Room, (a, b) => PathOverlaps.Affords(_report.Clips, a, b));
         }
         catch (Exception e) when (e is ArgumentException or IndexOutOfRangeException or OverflowException)
         {

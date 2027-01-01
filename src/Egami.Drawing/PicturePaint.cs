@@ -1,7 +1,9 @@
 using System.Numerics;
 
+using Egami.Drawing.Rasterization;
 using Egami.Drawing.Shading;
 using Egami.Operations;
+using Egami.Pixels;
 
 namespace Egami.Drawing;
 
@@ -81,7 +83,18 @@ public sealed record class PicturePaint : Paint
     }
 
     /// <inheritdoc/>
-    internal override Shader? CreateShader(Matrix3x2 toDevice, ColorSpace colorSpace) => TileImage(toDevice)?.CreateShader(toDevice, colorSpace);
+    internal override Shader? CreateShader(Matrix3x2 toDevice, ColorSpace colorSpace) => TileImage(toDevice)?.CreateTileShader(toDevice, _picture, null);
+
+    /// <summary>
+    /// Returns the shader for a fill into <paramref name="target"/>: a tile whose texels the picture cannot keep is read row by
+    /// row where the mapping allows it.
+    /// </summary>
+    internal PixelShader<TPixel>? CreatePixelShader<TPixel>(Matrix3x2 toDevice, RasterTarget target)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        Shader? shader = TileImage(toDevice)?.CreateTileShader(toDevice, _picture, target);
+        return shader is null ? null : new ConvertingShader<TPixel>(shader, Dither);
+    }
 
     /// <summary>The tile rendered at the device scale, as an image paint that places it where the pattern's tile lies.</summary>
     internal ImagePaint? TileImage(Matrix3x2 toDevice)

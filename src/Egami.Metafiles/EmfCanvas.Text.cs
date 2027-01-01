@@ -26,6 +26,9 @@ public sealed partial class EmfCanvas
             // Recorded as it is, so that it is still text when the layer is played back.
             _recorder!.DrawGlyphRun(run, origin, Owned(paint));
             Note(Blends(paint));
+
+            // Color glyphs are drawn with layers of their own, whose blend modes must not reach what is beneath this layer.
+            _blendsInside |= run.Font.ColorGlyphs && run.Font.EffectiveTypeface.ColorFormats != 0;
             return;
         }
 
@@ -154,8 +157,21 @@ public sealed partial class EmfCanvas
     /// </summary>
     private void WriteGdiText(Font font, string family, int weight, bool italic, bool aliased, ReadOnlySpan<ushort> glyphs, Vector2[] positions, Rgba8 color, Matrix3x2 m)
     {
+        // How far the em, the positions and the steps between them reach: every number written must fit 32 bits.
+        Vector2 low = positions[0], high = positions[0];
+        float widest = font.Size;
+        for (int i = 0; i < positions.Length; i++)
+        {
+            low = Vector2.Min(low, positions[i]);
+            high = Vector2.Max(high, positions[i]);
+            widest = MathF.Max(widest, MathF.Abs(font.GetAdvance(glyphs[i])));
+        }
+
+        Vector2 far = Vector2.Max(Vector2.Max(Vector2.Abs(low), Vector2.Abs(high)), high - low);
+        float factor = FixedFor(m, MathF.Max(MathF.Max(far.X, far.Y) + widest, font.Size));
+
         RecordBuffer lf = new(92);
-        lf.I32(-Math.Max(1, (int)MathF.Round(font.Size * FixedFor(m)))).I32(0).I32(0).I32(0).I32(Math.Clamp(weight, 1, 1000)); // height (the em), width, escapement, orientation, weight
+        lf.I32(-Math.Max(1, (int)MathF.Round(font.Size * factor))).I32(0).I32(0).I32(0).I32(Math.Clamp(weight, 1, 1000)); // height (the em), width, escapement, orientation, weight
         lf.Bytes([(byte)(italic ? 1 : 0), 0, 0, 1, 0, 0, (byte)(aliased ? 3 : 4), 0]); // italic, underline, strikeout, DEFAULT_CHARSET, precisions, quality, pitch
         byte[] name = new byte[64];
         Encoding.Unicode.GetBytes(family, name);
@@ -180,7 +196,7 @@ public sealed partial class EmfCanvas
             _file.TextAlign = 24;
         }
 
-        SetGdiWorld(m);
+        SetGdiWorld(m, factor);
         for (int start = 0; start < glyphs.Length;)
         {
             int y = Fix(positions[start].Y), end = start + 1;

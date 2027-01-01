@@ -322,6 +322,20 @@ public class TextRuleTests
     }
 
     [Fact]
+    public void ARightToLeftLigatureCutByAFontChangeKeepsEachPieceInOrder()
+    {
+        FontCollection collection = new();
+        collection.AddFile(Path.Combine(TestSvg.Root, "tests", "fonts", "shaping", "NotoSansArabic-Regular.ttf"));
+        SvgFontOptions fonts = new() { Collection = collection, UseSystemFonts = false, DefaultFamily = "Noto Sans Arabic" };
+        const string Rest = "&#x644;&#x644;&#x651;&#x670;&#x647;";
+
+        List<(ushort Glyph, float X, float Y, float Size)> split = Glyphs(Load($"<text x='200' y='50' font-family='Noto Sans Arabic'>&#x627;<tspan font-size='30'>{Rest}</tspan></text>", fonts));
+        List<(ushort Glyph, float X, float Y, float Size)> alone = Glyphs(Load($"<text x='200' y='50' font-family='Noto Sans Arabic' font-size='30'>{Rest}</text>", fonts));
+
+        Assert.Equal(alone.Select(g => g.Glyph), split.Where(g => g.Size == 30).Select(g => g.Glyph));
+    }
+
+    [Fact]
     public void AnUnquotedLocalNameMayHaveSeveralWords()
     {
         // The name of a face in the collection, under a family of the document's own.

@@ -167,6 +167,24 @@ public sealed class PrintingTests : IDisposable
     }
 
     [Fact]
+    public void AssignedPageSettingsPrintWithTheNewPrintersMargins()
+    {
+        SystemDrawingOptions.Printers.Add("Margins", _writer.Open, new PrinterCapabilities { HardMarginX = 10, HardMarginY = 30 });
+        using PrintDocument document = new();
+        PageSettings page = new(new PrinterSettings { PrinterName = PrinterRegistry.PdfPrinterName }) { Landscape = true };
+        document.DefaultPageSettings = page;
+        document.PrinterSettings = new PrinterSettings { PrinterName = "Margins" };
+        (float X, float Y, bool Landscape, string Printer)? seen = null;
+        document.PrintPage += (_, e) => seen = (e.PageSettings.HardMarginX, e.PageSettings.HardMarginY, e.PageSettings.Landscape, e.PageSettings.PrinterSettings.PrinterName);
+
+        document.Print();
+
+        Assert.Equal((10f, 30f, true, "Margins"), seen);
+        Assert.Equal("Margins", _writer.Job!.PageSettings.PrinterSettings.PrinterName);
+        Assert.Equal(PrinterRegistry.PdfPrinterName, page.PrinterSettings.PrinterName); // the application's object is as it was
+    }
+
+    [Fact]
     public void TheNamedPrinterKeepsAFileOfItsOwnType()
     {
         using CountingWriter other = new();

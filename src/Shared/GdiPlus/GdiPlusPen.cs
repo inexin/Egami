@@ -136,10 +136,10 @@ internal sealed class GdiPlusCustomCap
 internal readonly record struct GdiPlusPenOutline(Path Outline, Path? Clip, IReadOnlyList<Path> Caps, bool Whole = false);
 
 /// <summary>
-/// What the compound pens of one playback may still cost, in the segments of their strips' outlines and the units of
-/// <see cref="GdiPlusPathCost"/> (a few seconds in all): past it they are drawn as one line.
+/// What one playback may still spend on path work of one kind, in the units of <see cref="GdiPlusPathCost"/> and, for compound
+/// pens, the segments of their strips' outlines.
 /// </summary>
-internal sealed class GdiPlusPenBudget
+internal sealed class GdiPlusWorkBudget
 {
     public long Left { get; set; } = 1 << 25;
 
@@ -242,7 +242,7 @@ internal static class GdiPlusPens
     /// figure as twice the width clipped to the figure, else the plain stroke; and the anchor and custom caps at the open ends.
     /// Curves are cut for a drawing <paramref name="scale"/> times as large (<see cref="FlatteningScale"/>).
     /// </summary>
-    public static GdiPlusPenOutline Outline(Path world, GdiPlusPen pen, float width, float scale = 1, GdiPlusPenBudget? budget = null)
+    public static GdiPlusPenOutline Outline(Path world, GdiPlusPen pen, float width, float scale = 1, GdiPlusWorkBudget? budget = null)
     {
         Stroke stroke = ToStroke(pen, width, scale);
         bool closed = world.Verbs.Contains(PathVerb.Close);
@@ -278,6 +278,9 @@ internal static class GdiPlusPens
     // The most strips of a compound pen, and the most strips times path points: each strip is a stroke of the whole path.
     private const int MaxStrips = 64, MaxStripPoints = 1 << 20;
 
+    // The most segments the path caps of one outline may have together.
+    private const int MaxCapSegments = 1 << 20;
+
     // The most segments the outlines of one stroke's strips may have together, once their curves are cut into lines.
     private const int MaxStripSegments = 1 << 19;
 
@@ -289,7 +292,7 @@ internal static class GdiPlusPens
     /// operation on them is past the path solver's budget (<see cref="GdiPlusPathCost"/>), as for a path that crosses itself
     /// over and over.
     /// </summary>
-    private static Path? Compound(Path world, Stroke stroke, float[] positions, float scale, GdiPlusPenBudget? budget)
+    private static Path? Compound(Path world, Stroke stroke, float[] positions, float scale, GdiPlusWorkBudget? budget)
     {
         // Counted as the outlines are made, and no more are made once they pass what one stroke may have.
         long segments = 0;
@@ -450,6 +453,7 @@ internal static class GdiPlusPens
     private static List<Path> Caps(Path world, GdiPlusPen pen, float width)
     {
         List<Path> caps = [];
+        long segments = 0;
         // Most pens have neither: their paths are not walked.
         if (pen.StartCap <= GdiPlusPen.CapTriangle && pen.EndCap <= GdiPlusPen.CapTriangle)
         {
@@ -458,18 +462,27 @@ internal static class GdiPlusPens
 
         foreach ((Vector2 first, Vector2 next, Vector2 last, Vector2 previous) in OpenEnds(world))
         {
-            if (Cap(pen.StartCap, pen.CustomStartCap, first, next, width) is Path start)
-            {
-                caps.Add(start);
-            }
-
-            if (Cap(pen.EndCap, pen.CustomEndCap, last, previous, width) is Path end)
-            {
-                caps.Add(end);
-            }
+            Add(pen.StartCap, pen.CustomStartCap, first, next);
+            Add(pen.EndCap, pen.CustomEndCap, last, previous);
         }
 
         return caps;
+
+        void Add(int kind, GdiPlusCustomCap? custom, Vector2 end, Vector2 toward)
+        {
+            // A path cap is copied for every end it is drawn at: past what all of them may come to together, no more are made.
+            bool path = kind == GdiPlusPen.CapCustom && custom is { Arrow: false, DrawShape: true, Shape: not null };
+            if (path && segments + custom!.Shape!.Verbs.Length > MaxCapSegments)
+            {
+                return;
+            }
+
+            if (Cap(kind, custom, end, toward, width) is Path cap)
+            {
+                segments += path ? cap.Verbs.Length : 0;
+                caps.Add(cap);
+            }
+        }
     }
 
     private static Path? Cap(int kind, GdiPlusCustomCap? custom, Vector2 end, Vector2 toward, float width)

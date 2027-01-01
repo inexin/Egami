@@ -186,6 +186,7 @@ public class LimitsAndConversionTests
         Assert.Throws<ArgumentException>(() => b.ConvertFormat(PixelFormat.Format16bppGrayScale, DitherType.None));
         using Bitmap gray = new(4, 1, PixelFormat.Format16bppGrayScale);
         gray.ConvertFormat(PixelFormat.Format16bppGrayScale);
+        gray.ConvertFormat(PixelFormat.Format16bppGrayScale, DitherType.None);
         Assert.Equal(PixelFormat.Format16bppGrayScale, gray.PixelFormat);
     }
 

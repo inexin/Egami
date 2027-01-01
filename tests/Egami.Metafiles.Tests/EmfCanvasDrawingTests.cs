@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using Egami.Drawing;
+using Egami.Fonts;
 using Egami.Operations;
 using Egami.Pixels;
 
@@ -159,6 +160,42 @@ public class EmfCanvasDrawingTests
         Assert.True(Dark(20));
         Assert.False(Dark(40));
         Assert.True(Dark(60));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ImagesAndTextFarFromTheOriginKeepTheirPlaceInTheGdiRecords(bool text)
+    {
+        // Scaled up 100 times, far from the local origin: the finest GDI units would not fit 32 bits there.
+        const float X = 500000, Y = 5000000;
+        byte[] file = EmfCanvasTests.Write(
+            c =>
+            {
+                c.SetMatrix(Matrix3x2.CreateTranslation(-X, -Y) * Matrix3x2.CreateScale(100));
+                if (text)
+                {
+                    c.DrawText("H", new Vector2(X + 0.2f, Y + 0.6f), new Font(EmfImageTextTests.Noto, 0.5f), new SolidPaint(new Rgba8(0, 0, 0, 255)));
+                }
+                else
+                {
+                    using Raster<Rgba8> image = Raster.Create(4, 4, new Rgba8(0, 0, 0, 255));
+                    c.DrawImage(image, new RectF(X, Y, 0.5f, 0.5f));
+                }
+            },
+            GdiOnly with { Text = EmfText.Glyphs });
+        // The test's own font, so the text plays on a machine where it is not installed.
+        using Raster<Rgba8> played = EmfImageTextTests.Play(file, MetafilePlayback.Auto, EmfCanvasTests.W, EmfCanvasTests.H);
+        int dark = 0;
+        for (int y = 0; y < 70; y++)
+        {
+            foreach (Rgba8 p in played.Row(y)[..70])
+            {
+                dark += p is { A: > 128, G: < 128 } ? 1 : 0;
+            }
+        }
+
+        Assert.InRange(dark, 100, 70 * 70);
     }
 
     [Fact]

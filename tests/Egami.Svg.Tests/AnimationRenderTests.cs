@@ -40,6 +40,17 @@ public class AnimationRenderTests
 
     private static SvgPath Shape(SvgGroup tree, string id) => Paths(tree).Single(p => p.Id == id);
 
+    [Theory]
+    [InlineData("<style>#r{x:20px}</style>", "", "to='80'", 50)]
+    [InlineData("<style>#r{x:20px}</style>", "x='5'", "to='80'", 50)]
+    [InlineData("", "style='x:20px'", "by='40'", 40)]
+    public void ToAndByAnimationsOfStyledGeometryStartFromTheStyledValue(string sheet, string attribute, string animation, float at)
+    {
+        SvgDocument document = Doc($"{sheet}<rect id='r' y='0' width='10' height='10' {attribute}><animate attributeName='x' {animation} dur='4s'/></rect>");
+        Assert.Equal(at, Shape(document.RenderTreeAt(TimeSpan.FromSeconds(2)), "r").Path.Bounds.X, 2);
+        Assert.Equal(at, Shape(document.Freeze(TimeSpan.FromSeconds(2)).RenderTreeAt(TimeSpan.Zero), "r").Path.Bounds.X, 2);
+    }
+
     [Fact]
     public void GeometryAttributesAnimate()
     {
@@ -67,12 +78,79 @@ public class AnimationRenderTests
         Assert.Equal(1f, ((SolidPaint)Shape(document.RenderTreeAt(TimeSpan.FromSeconds(1)), "r").Fill!).Color.G, 3);
     }
 
-    [Fact]
-    public void CssRulesStillWinOverAnAnimatedPresentationAttribute()
+    [Theory]
+    [InlineData("<style>rect { fill: red }</style>", "fill='red'")]
+    [InlineData("<style>.a { fill: red }</style>", "class='a'")]
+    [InlineData("", "style='fill: red'")]
+    public void AnAnimatedPropertyWinsOverStyleSheetsAndTheStyleAttribute(string style, string attribute)
     {
-        SvgDocument document = Doc("<style>rect { fill: #00ff00 }</style><rect id='r' width='10' height='10' fill='red'><set attributeName='fill' to='blue'/></rect>");
-        RgbaF32 fill = ((SolidPaint)Shape(document.RenderTreeAt(TimeSpan.FromSeconds(1)), "r").Fill!).Color;
-        Assert.Equal((0f, 1f, 0f), (fill.R, fill.G, fill.B));
+        SvgDocument document = Doc($"{style}<rect id='r' width='10' height='10' {attribute}><set attributeName='fill' to='blue'/></rect>");
+        Assert.Equal((0f, 0f, 1f), FillAt(document, 1));
+        Assert.Equal((0f, 0f, 1f), FillAt(document.Freeze(TimeSpan.FromSeconds(1)), 0));
+    }
+
+    [Theory]
+    [InlineData("<style>rect { fill: red !important }</style>", "<set attributeName='fill' to='blue'/>")]
+    [InlineData("<style>rect { fill: red }</style>", "<set attributeName='fill' to='nonsense'/>")]
+    [InlineData("<style>@keyframes k { from, to { fill: red } } rect { animation: k 10s }</style>", "<set attributeName='fill' to='blue'/>")]
+    public void ImportantRulesAndCssAnimationsWinOverAnAnimatedProperty(string style, string animation)
+    {
+        SvgDocument document = Doc($"{style}<rect id='r' width='10' height='10'>{animation}</rect>");
+        Assert.Equal((1f, 0f, 0f), FillAt(document, 1));
+        Assert.Equal((1f, 0f, 0f), FillAt(document.Freeze(TimeSpan.FromSeconds(1)), 0));
+    }
+
+    [Fact]
+    public void AToAnimationOfAStyledPropertyStartsFromTheStyledValue()
+    {
+        SvgDocument document = Doc("<style>rect { fill: #000000 }</style><rect id='r' width='10' height='10'><animate attributeName='fill' to='#ffffff' dur='2s'/></rect>");
+        Assert.Equal(128 / 255f, FillAt(document, 1).R, 3);
+    }
+
+    [Theory]
+    [InlineData("<circle id='r' cx='10' cy='50' r='10' style='cx: 20px'><animate attributeName='cx' from='30' to='50' dur='2s'/></circle>", 30f)]
+    [InlineData("<circle id='r' cx='10' cy='50' r='10' style='cx: 20px'><animate attributeName='cx' from='0%' to='50px' dur='2s' fill='freeze'/></circle>", 15f)]
+    [InlineData("<style>circle { cx: 20px }</style><circle id='r' cy='50' r='10'><animate attributeName='cx' from='0%' to='50px' dur='2s'/></circle>", 15f)]
+    [InlineData("<style>circle { cx: 20px !important }</style><circle id='r' cy='50' r='10'><animate attributeName='cx' from='0%' to='50px' dur='2s'/></circle>", 10f)]
+    public void AnimatedGeometryWinsOverStyledGeometryAndFreezesWhereItIsDrawn(string content, float left)
+    {
+        SvgDocument document = Doc(content);
+        Assert.Equal(left, Shape(document.RenderTreeAt(TimeSpan.FromSeconds(1)), "r").Path.Bounds.X, 2);
+        Assert.Equal(left, Shape(document.Freeze(TimeSpan.FromSeconds(1)).RenderTreeAt(TimeSpan.Zero), "r").Path.Bounds.X, 2);
+    }
+
+    [Theory]
+    [InlineData("0.1s", "0.2s", 0.3)]
+    [InlineData("1.1s", "1.1s", 2.2)]
+    public void AChainOfAnimationsLeavesNoGapWhereTheyMeet(string first, string second, double seconds)
+    {
+        SvgDocument document = Doc($"<rect id='r' width='10' height='10' x='90'><animate id='a' attributeName='x' from='0' to='10' dur='{first}'/><animate id='b' begin='a.end' attributeName='x' from='10' to='20' dur='{second}'/><animate begin='b.end' attributeName='x' from='20' to='30' dur='1s'/></rect>");
+        Assert.Equal(20f, Shape(document.RenderTreeAt(TimeSpan.FromSeconds(seconds)), "r").Path.Bounds.X, 2);
+    }
+
+    [Fact]
+    public void AnAnimatedTransformOriginIsThatOfEachFrame()
+    {
+        SvgDocument document = Doc("<rect id='r' transform='rotate(180)' width='10' height='10'><set attributeName='transform-origin' to='50 50' begin='1s'/></rect>");
+        using Raster<Rgba8> before = document.Rasterize<Rgba8>(new SvgRenderOptions { Time = TimeSpan.Zero });
+        using Raster<Rgba8> after = document.Rasterize<Rgba8>(new SvgRenderOptions { Time = TimeSpan.FromSeconds(2) });
+
+        Assert.Equal(0, before.GetPixel(95, 95).A);
+        Assert.Equal(255, after.GetPixel(95, 95).A);
+    }
+
+    [Fact]
+    public void AFrozenLengthAStyleSheetSetsHasAUnit()
+    {
+        SvgDocument document = Doc("<style>rect { width: 20px }</style><rect id='r' height='10'><set attributeName='width' to='50'/></rect>");
+
+        Assert.Contains("width: 50px", document.Freeze(TimeSpan.FromSeconds(1)).FindById("r")!.Attributes["style"]);
+    }
+
+    private static (float R, float G, float B) FillAt(SvgDocument document, double seconds)
+    {
+        RgbaF32 fill = ((SolidPaint)Shape(document.RenderTreeAt(TimeSpan.FromSeconds(seconds)), "r").Fill!).Color;
+        return (fill.R, fill.G, fill.B);
     }
 
     [Fact]

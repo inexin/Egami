@@ -100,7 +100,7 @@ internal sealed class SvgAnimationFrame
         SvgAnimationFrame frame = new() { Time = time, CssAnimations = timeline.CssAnimations.Count > 0 };
         foreach (SvgAnimation a in timeline.Animations)
         {
-            if (a.Kind == SvgAnimationKind.Discard && a.Intervals.Count > 0 && a.Intervals[0].Begin <= time)
+            if (a.Kind == SvgAnimationKind.Discard && a.Intervals.Count > 0 && HasBegun(a.Intervals[0].Begin, time))
             {
                 frame._discarded.Add(a.Target);
             }
@@ -247,7 +247,7 @@ internal sealed class SvgAnimationFrame
         while (lo <= hi)
         {
             int mid = (lo + hi) >>> 1;
-            if (intervals[mid].Begin <= time)
+            if (HasBegun(intervals[mid].Begin, time))
             {
                 found = mid;
                 lo = mid + 1;
@@ -267,7 +267,7 @@ internal sealed class SvgAnimationFrame
         double d = a.SimpleDuration;
         if (time < interval.PlayEnd - SvgTimeline.Tolerance)
         {
-            double active = time - interval.Begin;
+            double active = Math.Max(time - interval.Begin, 0);
             if (!double.IsFinite(d))
             {
                 layer = new Layer(a, interval.Begin, 0, 0);
@@ -311,6 +311,10 @@ internal sealed class SvgAnimationFrame
         layer = new Layer(a, interval.Begin, repeats - floor, (long)Math.Min(floor, long.MaxValue));
         return true;
     }
+
+    // Begins and ends are sums of durations, which can miss the moment asked for by a rounding error: 0.1 + 0.2 is just
+    // after 0.3. An interval has begun, and the one before it ended, within the same tolerance, so a chain leaves no gap.
+    private static bool HasBegun(double begin, double time) => begin <= time + SvgTimeline.Tolerance;
 
     /// <summary>
     /// A number of repetitions, made whole when rounding in the division left it next to a whole number: 0.3 / 0.1 is 3.

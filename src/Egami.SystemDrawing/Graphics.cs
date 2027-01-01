@@ -636,7 +636,8 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
                 draw(canvas);
             },
             ref _inPlace,
-            State.Compositing == CompositingMode.SourceCopy || _argbDrawing == ArgbDrawing.Exact);
+            State.Compositing == CompositingMode.SourceCopy || _argbDrawing == ArgbDrawing.Exact,
+            replaces: State.Compositing == CompositingMode.SourceCopy);
     }
 
     // The canvas for a call: GDI+'s antialiasing when smoothing is on (Graphics applies the pixel offset itself), and linear light

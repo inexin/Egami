@@ -11,10 +11,14 @@ namespace Egami.Svg.Styling;
 /// text/css in document order (with its media query), as author sheets. Each element's presentation attributes are author
 /// declarations of specificity zero below every sheet rule, and its <c>style</c> attribute is the inline style. Cascaded styles
 /// are kept per element, so the copies <c>use</c> makes match selectors where the originals are and inherit where they are used,
-/// as SVG 2 says.
+/// as SVG 2 says. The values SMIL gives a CSS property at a frame's moment are added above every normal declaration and below
+/// every important one, and CSS animations above them.
 /// </summary>
 internal sealed class SvgStyler
 {
+    // Expands and checks a SMIL value of a shorthand as a presentation attribute's is.
+    private static readonly CssCascade s_noRules = new([], new CssCascadeOptions { Registry = SvgStyleSheets.Registry });
+
     private readonly SvgStyleSheets _sheets;
     private readonly bool _shared;
     private readonly CssCascade _cascade;
@@ -82,8 +86,9 @@ internal sealed class SvgStyler
     {
         if (!_cascaded.TryGetValue(element, out CssCascadedStyle? style))
         {
-            // An element no animation touches at this moment cascades as in every other frame, so frames share its cascade.
-            if (_shared && _frame is { AnimatesClass: false } && _frame.For(element) is null)
+            // Frames share the cascade below SMIL's values, which is the same in every frame but where SMIL animates
+            // transform-origin, whose value stands in the presentation hint.
+            if (_shared && _frame is { AnimatesClass: false } && _frame.For(element)?.ContainsKey("transform-origin") != true)
             {
                 ConcurrentDictionary<SvgElement, CssCascadedStyle> shared = _sheets.Cascades;
                 if (!shared.TryGetValue(element, out style))
@@ -94,15 +99,114 @@ internal sealed class SvgStyler
             }
             else
             {
-                // When an animation sets a class, selectors match the classes of this moment.
-                ICssElement matched = _frame?.AnimatesClass == true ? _frame.CssElement(element) : element;
-                style = _pass.Cascade(matched, Hints(element), Inline(element));
+                style = _pass.Cascade(Matched(element), Hints(element), Inline(element));
+            }
+
+            if (_frame?.For(element) is { } animated)
+            {
+                style = WithSmil(element, style, animated);
             }
 
             _cascaded[element] = style;
         }
 
         return style;
+    }
+
+    // When an animation sets a class, selectors match the classes of this moment.
+    private ICssElement Matched(SvgElement element) => _frame?.AnimatesClass == true ? _frame.CssElement(element) : element;
+
+    // The style with the values SMIL gives the element's CSS properties at this moment.
+    private CssCascadedStyle WithSmil(SvgElement element, CssCascadedStyle style, IReadOnlyDictionary<string, string> animated)
+    {
+        List<CssDeclaration>? values = null;
+        foreach ((string name, string value) in animated)
+        {
+            // Geometry is read from the attributes unless CSS sets it; only then does the value have to be above CSS's.
+            if (IsPresentationOverride(name) || (IsGeometryOverride(element, name) && style.TryGetDeclaration(name, out _)))
+            {
+                SmilDeclarations(element, name, value, ref values);
+            }
+        }
+
+        return values is null ? style : style.WithAnimationValues(values);
+    }
+
+    // The presentation attributes whose SMIL values win over style sheets and style attributes, as in browsers. Those leave
+    // transforms to CSS, and so transform-origin too.
+    private static bool IsPresentationOverride(string name) => name != "transform-origin" && SvgProperties.Presentation.Contains(name);
+
+    // The same for geometry. Path data is not among them: browsers keep the d a style sheet sets.
+    internal static bool IsGeometryOverride(SvgElement element, string name) =>
+        name != "d" && SvgProperties.Geometry.TryGetValue(name, out string[]? elements) && Array.IndexOf(elements, element.Name) >= 0;
+
+    /// <summary>Whether a style sheet or the style attribute sets a property of an element.</summary>
+    public bool SetsByCss(SvgElement element, string name) => _pass.Cascade(Matched(element), null, Inline(element)).TryGetDeclaration(name, out _);
+
+    // The longhand declarations of a SMIL value; none where it is not a value of the property, which then stays as it was.
+    private void SmilDeclarations(SvgElement element, string name, string value, ref List<CssDeclaration>? values)
+    {
+        List<CssDeclaration>? hint = null;
+        Hint(element, name, value, ref hint);
+        if (hint is null)
+        {
+            return;
+        }
+
+        CssDeclaration declaration = hint[0];
+        if (Registry.TryGetShorthand(name, out _))
+        {
+            CssCascadedStyle expanded = s_noRules.Cascade(element, hint);
+            foreach (string longhand in expanded.Properties)
+            {
+                if (expanded.TryGetDeclaration(longhand, out CssDeclaration? part))
+                {
+                    (values ??= []).Add(part);
+                }
+            }
+        }
+        else if (!Registry.TryGetProperty(name, out CssPropertyDefinition? definition) || definition.Validate is not { } validate || validate(declaration.Value)
+            || IsWideKeywordOrVariable(value))
+        {
+            (values ??= []).Add(declaration);
+        }
+    }
+
+    private static bool IsWideKeywordOrVariable(string value) =>
+        value.Contains("var(", StringComparison.OrdinalIgnoreCase)
+        || value.Trim().ToLowerInvariant() is "inherit" or "initial" or "unset" or "revert" or "revert-layer";
+
+    /// <summary>
+    /// How a static copy of the document keeps the SMIL value of an attribute: whether the attribute can take it, and whether
+    /// the <c>style</c> attribute must say it too, as a style sheet or style attribute sets the property and would win over the
+    /// attribute. <paramref name="rules"/> keeps the element's cascade without presentation attributes between its attributes.
+    /// </summary>
+    public (bool Attribute, bool Style) Bake(SvgElement element, string name, string value, ref CssCascadedStyle? rules)
+    {
+        bool presentation = IsPresentationOverride(name);
+        if (!presentation && !IsGeometryOverride(element, name))
+        {
+            return (true, false);
+        }
+
+        List<CssDeclaration>? values = null;
+        SmilDeclarations(element, name, value, ref values);
+        if (values is null)
+        {
+            // Not a value of the property: drawing keeps what the attribute said. Geometry is read from the attribute either way.
+            return (!presentation, false);
+        }
+
+        rules ??= _pass.Cascade(Matched(element), null, Inline(element));
+        foreach (CssDeclaration declaration in values)
+        {
+            if (rules.TryGetDeclaration(declaration.Name, out CssDeclaration? set) && !set.Important)
+            {
+                return (true, true);
+            }
+        }
+
+        return (true, false);
     }
 
     /// <summary>Drops an element's cached cascade, so it is cascaded again (after an animation frame changes its values).</summary>
@@ -162,7 +266,8 @@ internal sealed class SvgStyler
 
     private List<CssDeclaration>? Hints(SvgElement element)
     {
-        // SMIL animating a presentation attribute replaces its presentation hint, so CSS rules still win over it.
+        // SMIL animating transform-origin replaces its presentation hint, so CSS rules still win over it; the other values
+        // SMIL gives are added above the rules (WithSmil).
         IReadOnlyDictionary<string, string>? animated = _frame?.For(element);
         List<CssDeclaration>? hints = null;
         foreach (SvgAttribute attribute in element.Attributes)
@@ -174,7 +279,9 @@ internal sealed class SvgStyler
 
             if (SvgProperties.Presentation.Contains(attribute.Name))
             {
-                string value = animated is not null && animated.TryGetValue(attribute.Name, out string? now) ? now : attribute.Value;
+                string value = animated is not null && !IsPresentationOverride(attribute.Name) && animated.TryGetValue(attribute.Name, out string? now)
+                    ? now
+                    : attribute.Value;
                 Hint(element, attribute.Name, value, ref hints);
             }
         }
@@ -183,7 +290,7 @@ internal sealed class SvgStyler
         {
             foreach ((string name, string value) in animated)
             {
-                if (SvgProperties.Presentation.Contains(name) && !element.Attributes.Contains(name))
+                if (SvgProperties.Presentation.Contains(name) && !IsPresentationOverride(name) && !element.Attributes.Contains(name))
                 {
                     Hint(element, name, value, ref hints);
                 }

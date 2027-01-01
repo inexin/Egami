@@ -1,6 +1,11 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 
 using Egami.Drawing;
+using Egami.Formats.Png;
 using Egami.GdiPlus;
 using Egami.Metadata;
 using Egami.Metafiles.Writing;
@@ -23,13 +28,14 @@ public sealed partial class EmfCanvas
         NoteBlur(paint);
         if (Recording())
         {
-            _recorder!.DrawImage(Snapshot(image), source, destination, sampling, paint);
+            _recorder!.DrawImage(Pinned(Snapshot(image)), source, destination, sampling, paint);
             _foldable = false;
             Note(BlendsPixels(paint));
         }
         else if (_quiet == 0)
         {
-            DrawBitmap(Snapshot(image), null, source, destination, sampling, paint);
+            DrawBitmap(Hold(Snapshot(image)).Pixels, null, source, destination, sampling, paint);
+            TrimSnapshots();
         }
     }
 
@@ -101,13 +107,14 @@ public sealed partial class EmfCanvas
         SamplingOptions how = sampling ?? new SamplingOptions();
         if (Recording())
         {
-            _recorder!.DrawImage(Snapshot(image), clipped, destination, how, paint);
+            _recorder!.DrawImage(Pinned(Snapshot(image)), clipped, destination, how, paint);
             _foldable = false;
             Note(BlendsPixels(paint));
         }
         else if (_quiet == 0)
         {
-            DrawBitmap(Snapshot(image), null, clipped, destination, how, paint, (Snapshot(emfPlusImage), emfPlusSource));
+            DrawBitmap(Hold(Snapshot(image)).Pixels, null, clipped, destination, how, paint, (Hold(Snapshot(emfPlusImage)).Pixels!, emfPlusSource));
+            TrimSnapshots();
         }
     }
 
@@ -136,6 +143,8 @@ public sealed partial class EmfCanvas
             return;
         }
 
+        KeptImage? held = raster is null ? null : Hold(raster);
+
         void Draw(Canvas c)
         {
             if (encoded is not null)
@@ -144,7 +153,7 @@ public sealed partial class EmfCanvas
             }
             else
             {
-                c.DrawImage(raster!, source, destination, sampling, paint);
+                held!.Use(pixels => c.DrawImage(pixels, source, destination, sampling, paint));
             }
         }
 
@@ -250,6 +259,7 @@ public sealed partial class EmfCanvas
         Raster<Rgba8> copy = same is null ? now : same.Copy();
         _snapshots[image] = copy;
         _kept.Add(copy);
+        Revive(copy);
         return copy;
     }
 
@@ -278,7 +288,167 @@ public sealed partial class EmfCanvas
 
         _masks[mask] = now;
         _kept.Add(now);
+        Revive(now);
         return now;
+    }
+
+    /// <summary>
+    /// A snapshot that only the calls remembered for a later blend draw from: its pixels, or past the budget, its pixels
+    /// deflated. They come back as they were, not through a codec, so no limit on files read applies to the canvas's own.
+    /// </summary>
+    private sealed class KeptImage(Raster<Rgba8> pixels)
+    {
+        private byte[]? _packed;
+        private readonly EgamiContext _context = pixels.Context;
+        private readonly int _width = pixels.Width, _height = pixels.Height;
+        private LinkedListNode<KeptImage>? _node;
+
+        public Raster<Rgba8>? Pixels { get; private set; } = pixels;
+
+        /// <summary>Gets the place in the order of drawing.</summary>
+        public LinkedListNode<KeptImage> Node => _node ??= new(this);
+
+        public void Compress()
+        {
+            if (_packed is null)
+            {
+                using MemoryStream stream = new();
+                using (ZLibStream deflate = new(stream, CompressionLevel.Optimal, leaveOpen: true))
+                {
+                    for (int y = 0; y < _height; y++)
+                    {
+                        deflate.Write(MemoryMarshal.AsBytes(Pixels!.Row(y)));
+                    }
+                }
+
+                _packed = stream.ToArray();
+            }
+
+            Pixels!.Dispose();
+            Pixels = null;
+        }
+
+        /// <summary>Takes the same pixels back, as when the image is drawn again.</summary>
+        public void Restore(Raster<Rgba8> same) => Pixels = same;
+
+        public void Use(Action<Raster<Rgba8>> draw)
+        {
+            if (Pixels is not null)
+            {
+                draw(Pixels);
+                return;
+            }
+
+            using Raster<Rgba8> unpacked = Raster.Create<Rgba8>(_width, _height, _context);
+            using ZLibStream inflate = new(new MemoryStream(_packed!), CompressionMode.Decompress);
+            for (int y = 0; y < _height; y++)
+            {
+                inflate.ReadExactly(MemoryMarshal.AsBytes(unpacked.Row(y)));
+            }
+
+            draw(unpacked);
+        }
+    }
+
+    private readonly Dictionary<Raster, KeptImage> _held = [];
+    private readonly LinkedList<KeptImage> _decoded = new(); // those with pixels, the least recently drawn first
+    private long _decodedBytes;
+
+    // The compressed ones by their pixels: the same image drawn again is the same one, encoded once.
+    private readonly Dictionary<(int Width, int Height, UInt128 Hash), (KeptImage Held, Raster Was)> _compressed = [];
+    private readonly HashSet<Raster> _pinned = []; // snapshots that a paint or a recorded layer holds, which keep their pixels
+
+    /// <summary>Gets or sets the most bytes of snapshot pixels kept for images drawn, before the oldest are compressed.</summary>
+    internal long MaxSnapshotBytes { get; set; } = 1L << 28;
+
+    /// <summary>Gets the bytes of pixels the canvas holds in snapshots now.</summary>
+    internal long SnapshotBytes => _kept.Sum(r => (long)r.Width * r.Height * 4);
+
+    private Raster<Rgba8> Pinned(Raster<Rgba8> snapshot)
+    {
+        _pinned.Add(snapshot);
+        return snapshot;
+    }
+
+    private KeptImage Hold(Raster<Rgba8> snapshot)
+    {
+        if (!_held.TryGetValue(snapshot, out KeptImage? held))
+        {
+            _held[snapshot] = held = new KeptImage(snapshot);
+        }
+
+        if (held.Node.List is null)
+        {
+            _decodedBytes += Bytes(snapshot);
+        }
+        else
+        {
+            _decoded.Remove(held.Node);
+        }
+
+        _decoded.AddLast(held.Node);
+        return held;
+    }
+
+    private static long Bytes(Raster<Rgba8> pixels) => (long)pixels.Width * pixels.Height * 4;
+
+    /// <summary>Compresses the snapshots least recently drawn while their pixels are past the budget.</summary>
+    private void TrimSnapshots()
+    {
+        while (_decodedBytes > MaxSnapshotBytes && _decoded.First is LinkedListNode<KeptImage> oldest)
+        {
+            _decoded.RemoveFirst();
+            KeptImage held = oldest.Value;
+            Raster<Rgba8> pixels = held.Pixels!;
+            _decodedBytes -= Bytes(pixels);
+            if (_pinned.Contains(pixels))
+            {
+                continue;
+            }
+
+            _compressed[Content(pixels)] = (held, pixels);
+            held.Compress();
+            _held.Remove(pixels);
+            _kept.Remove(pixels);
+            Forget(_snapshots, pixels);
+            Forget(_masks, pixels);
+        }
+
+        static void Forget(Dictionary<Raster, Raster<Rgba8>> map, Raster<Rgba8> snapshot)
+        {
+            foreach (Raster key in map.Where(p => p.Value == snapshot).Select(p => p.Key).ToArray())
+            {
+                map.Remove(key);
+            }
+        }
+    }
+
+    // A new snapshot of pixels already compressed takes their place again, with what was encoded from them.
+    private void Revive(Raster<Rgba8> snapshot)
+    {
+        if (_compressed.Count == 0 || !_compressed.Remove(Content(snapshot), out (KeptImage Held, Raster Was) was))
+        {
+            return;
+        }
+
+        was.Held.Restore(snapshot);
+        _held[snapshot] = was.Held;
+        foreach ((Raster Image, float Opacity) key in _textures.Keys.Where(k => k.Image == was.Was).ToArray())
+        {
+            _textures.Remove(key, out byte[]? encoded);
+            _textures[(snapshot, key.Opacity)] = encoded!;
+        }
+    }
+
+    private static (int Width, int Height, UInt128 Hash) Content(Raster<Rgba8> pixels)
+    {
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        for (int y = 0; y < pixels.Height; y++)
+        {
+            hash.AppendData(MemoryMarshal.AsBytes(pixels.Row(y)));
+        }
+
+        return (pixels.Width, pixels.Height, BinaryPrimitives.ReadUInt128LittleEndian(hash.GetHashAndReset()));
     }
 
     private static bool SamePixels(Raster<Rgba8> a, Raster<Rgba8> b)
@@ -302,7 +472,7 @@ public sealed partial class EmfCanvas
     /// <summary>A paint whose images are snapshots.</summary>
     private Paint Owned(Paint paint) => paint switch
     {
-        ImagePaint image => image with { Image = Snapshot(image.Image) },
+        ImagePaint image => image with { Image = Pinned(Snapshot(image.Image)) },
         ColorMatrixPaint matrix => matrix with { Source = Owned(matrix.Source) },
         BlendPaint blend => blend with { Destination = Owned(blend.Destination), Source = Owned(blend.Source) },
         _ => paint,
@@ -394,7 +564,8 @@ public sealed partial class EmfCanvas
             return;
         }
 
-        SetGdiWorld(m);
+        float extent = MathF.Max(MathF.Max(MathF.Abs(destination.Left), MathF.Abs(destination.Right)), MathF.Max(MathF.Abs(destination.Top), MathF.Abs(destination.Bottom)));
+        SetGdiWorld(m, FixedFor(m, MathF.Max(extent, MathF.Max(destination.Width, destination.Height))));
         RecordBuffer b = new((w * h * 4) + 160);
         b.Bytes(Bounds16(MapRect(destination, m)));
         int left = Fix(destination.Left), top = Fix(destination.Top);

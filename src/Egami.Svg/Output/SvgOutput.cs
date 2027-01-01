@@ -92,6 +92,14 @@ internal sealed class SvgOutput
         return id;
     }
 
+    /// <summary>Defines something that is not looked up again, and returns its id.</summary>
+    public string Define(string prefix, Func<string, string> define)
+    {
+        string id = NewId(prefix);
+        _defs.Add(define(id));
+        return id;
+    }
+
     /// <summary>Returns the id an object (an image, a picture) was defined with, or defines it with <paramref name="define"/>.</summary>
     public string DefineOnce(object key, string prefix, Func<string, string> define)
     {

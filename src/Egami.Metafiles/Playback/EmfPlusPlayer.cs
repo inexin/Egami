@@ -260,7 +260,7 @@ internal sealed partial class EmfPlusPlayer
         Path? infinite = GdiPlusRegions.FillsInfinite(mode) ? GdiPlusRegions.Huge : null;
         if (mode is >= GdiPlusRegions.Intersect and <= GdiPlusRegions.Complement
             && (_state.Clip ?? infinite) is Path current && (device ?? infinite) is Path operand
-            && !PathOverlaps.Fits(current, operand))
+            && !PathOverlaps.Affords(_report.Clips, current, operand))
         {
             WarnOnce("Metafile.BadRecord", "A clip whose outlines cross too often to combine was applied on its own or left out.", "costly-region");
             if (mode == GdiPlusRegions.Intersect && device is not null && _state.Stacked.Length < 64)

@@ -427,6 +427,13 @@ public sealed partial class Bitmap : Image
             throw GdiErrors.InvalidParameter();
         }
 
+        if (format == PixelFormat.Format16bppGrayScale)
+        {
+            // The source is 16-bit gray too: its pixels are kept as they are, not written again as colors.
+            ReplaceCurrent(frame.Convert(new Rectangle(0, 0, frame.Width, frame.Height), format));
+            return;
+        }
+
         Frame converted = new(frame.Width, frame.Height, format);
         if (GdiPixels.IsIndexed(format))
         {

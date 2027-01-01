@@ -887,4 +887,34 @@ public class FidelityTests
             pin.Free();
         }
     }
+
+    [Fact]
+    public void ARepeatingPathGradientsTileIsReclaimedByTheGarbageCollector()
+    {
+        // The tile is in managed memory, which nothing has to release: each fill's allocation counts it.
+        using Bitmap bitmap = new(1100, 1100);
+        using Graphics g = Graphics.FromImage(bitmap);
+        using PathGradientBrush brush = new([new PointF(0, 0), new PointF(1000, 0), new PointF(1000, 1000), new PointF(0, 1000)], WrapMode.Tile);
+        g.FillRectangle(brush, 0, 0, 1100, 1100);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        g.FillRectangle(brush, 0, 0, 1100, 1100);
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 1000 * 1000 * 4, long.MaxValue);
+    }
+
+    [Fact]
+    public void ACopyOfATransparentColorClearsTheColorUnderNoAlpha()
+    {
+        using Bitmap bitmap = new(4, 1, PixelFormat.Format32bppArgb);
+        for (int x = 0; x < 4; x++)
+        {
+            bitmap.SetPixel(x, 0, Color.FromArgb(0, 255, 0, 0));
+        }
+
+        using Graphics g = Graphics.FromImage(bitmap);
+        g.CompositingMode = CompositingMode.SourceCopy;
+        g.FillRectangle(Brushes.Transparent, 0, 0, 2, 1);
+        Assert.Equal(0, bitmap.GetPixel(0, 0).ToArgb());
+        Assert.Equal(0, bitmap.GetPixel(1, 0).ToArgb());
+        Assert.Equal(Color.FromArgb(0, 255, 0, 0).ToArgb(), bitmap.GetPixel(3, 0).ToArgb());
+    }
 }

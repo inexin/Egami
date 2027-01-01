@@ -271,9 +271,18 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         {
             LayerOptions options = layer.Options;
             pixels.RemoveGroupBackdrop();
+            bool spread = false;
             if (options.Filter is not null)
             {
                 pixels.Filter(options.Filter);
+
+                // A filter that reads past a pixel moves or spreads what was drawn: a knockout group then takes the shape the
+                // filter gives it.
+                spread = options.Isolated && options.Backdrop is null && ReadsPastAPixel(options.Filter);
+                if (pixels.Shape is float[] drawn && spread)
+                {
+                    FilterShape(pixels, drawn, options.Filter);
+                }
             }
 
             if (options.Mask is not null)
@@ -291,7 +300,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
 
                 if (_target.KnockoutBackdrop is RasterTarget backdrop && pixels.Shape is float[] shape)
                 {
-                    MergeKnockout(pixels, backdrop, shape, merge, options);
+                    MergeKnockout(pixels, backdrop, shape, merge, options, spread);
                 }
                 else
                 {
@@ -676,13 +685,77 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     /// Merges a layer into a knockout layer as one of its elements: composited onto the knockout layer's first content, then
     /// replacing what the knockout layer holds by the layer's shape and the clip.
     /// </summary>
-    private void MergeKnockout(RasterTarget pixels, RasterTarget backdrop, float[] shape, Rect merge, LayerOptions options)
+    /// <remarks>
+    /// A <paramref name="spread"/> layer (filtered, and holding only what was drawn in it) has soft edges in its pixels where its
+    /// filter made them so: what the mode makes of it is not weighted by the shape again, and what was there keeps what the shape
+    /// leaves. Any other element is mixed in by its shape.
+    /// </remarks>
+    private void MergeKnockout(RasterTarget pixels, RasterTarget backdrop, float[] shape, Rect merge, LayerOptions options, bool spread)
     {
         using RasterTarget before = _target.CreateLayer(merge, _context);
         before.CopyFrom(_target, merge);
         _target.CopyFrom(backdrop, merge);
-        _target.Merge(pixels, merge, null, options.BlendMode, options.Opacity, Options.ColorSpace);
-        _target.Mix(before, merge, ShapeWeights(pixels, shape, merge));
+        bool replaces = spread && !KeepsDestination(options.BlendMode);
+        _target.Merge(pixels, merge, spread && !replaces ? _clip.Mask : null, options.BlendMode, options.Opacity, Options.ColorSpace);
+        if (!spread)
+        {
+            _target.Mix(before, merge, ShapeWeights(pixels, shape, merge));
+        }
+        else if (!replaces)
+        {
+            _target.Uncover(before, backdrop, merge, ShapeWeights(pixels, shape, merge));
+        }
+        else
+        {
+            // What the mode made has the filter's edges in it already: it comes in through the clip alone, and what was there
+            // keeps what the shape leaves.
+            if (_clip.Mask is ClipMask mask)
+            {
+                float[] clip = new float[merge.Width];
+                for (int y = merge.Y; y < merge.Bottom; y++)
+                {
+                    ReadOnlySpan<byte> coverage = mask.Row(y).Slice(merge.X - mask.Bounds.X, merge.Width);
+                    for (int i = 0; i < clip.Length; i++)
+                    {
+                        clip[i] = coverage[i] / 255f;
+                    }
+
+                    _target.Multiply(y, merge.X, clip);
+                }
+            }
+
+            using RasterTarget nothing = _target.CreateLayer(merge, _context);
+            _target.Uncover(before, nothing, merge, ShapeWeights(pixels, shape, merge));
+        }
+    }
+
+    // Whether a blend mode leaves the destination as it is where the source is transparent.
+    private static bool KeepsDestination(BlendMode mode) => mode is not (BlendMode.Clear or BlendMode.Source or BlendMode.SourceIn
+        or BlendMode.SourceOut or BlendMode.DestinationIn or BlendMode.DestinationAtop or BlendMode.Modulate);
+
+    // The shape of a filtered layer: what the filter makes of the drawn coverage, whatever the alpha of the paints, and no less
+    // than the filtered layer's own alpha.
+    private void FilterShape(RasterTarget pixels, float[] shape, Action<RasterOps> filter)
+    {
+        Rect area = pixels.Area;
+        using RasterTarget coverage = pixels.CreateLayer(area, _context);
+        for (int y = area.Y; y < area.Bottom; y++)
+        {
+            coverage.WriteAlpha(y, area.X, shape.AsSpan((y - area.Y) * area.Width, area.Width));
+        }
+
+        coverage.Filter(filter);
+        float[] own = new float[area.Width];
+        for (int y = area.Y; y < area.Bottom; y++)
+        {
+            Span<float> to = shape.AsSpan((y - area.Y) * area.Width, area.Width);
+            coverage.ReadAlpha(y, area.X, to);
+            pixels.ReadAlpha(y, area.X, own);
+            for (int i = 0; i < to.Length; i++)
+            {
+                to[i] = Math.Max(to[i], own[i]);
+            }
+        }
     }
 
     /// <summary>A layer's shape over <paramref name="merge"/>, times the clip's coverage.</summary>

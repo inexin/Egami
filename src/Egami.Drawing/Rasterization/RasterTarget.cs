@@ -87,6 +87,30 @@ internal abstract class RasterTarget(Rect area) : IDisposable
     }
 
     /// <summary>
+    /// Adds what an element leaves of a knockout group's earlier content: <c>this + (before - backdrop) * (1 - shape)</c>, per
+    /// pixel, where this is the element merged over the group's backdrop (ISO 32000 11.4.6).
+    /// </summary>
+    internal virtual void Uncover(RasterTarget before, RasterTarget backdrop, Rect area, ReadOnlySpan<float> shape)
+    {
+        PremulRgbaF32[] row = new PremulRgbaF32[area.Width], from = new PremulRgbaF32[area.Width], under = new PremulRgbaF32[area.Width];
+        for (int y = area.Y; y < area.Bottom; y++)
+        {
+            ReadRow<PremulRgbaF32>(y, area.X, row);
+            before.ReadRow<PremulRgbaF32>(y, area.X, from);
+            backdrop.ReadRow<PremulRgbaF32>(y, area.X, under);
+            ReadOnlySpan<float> w = shape.Slice((y - area.Y) * area.Width, area.Width);
+            for (int i = 0; i < row.Length; i++)
+            {
+                PremulRgbaF32 a = from[i], b = row[i], z = under[i];
+                float c = 1 - w[i];
+                row[i] = new PremulRgbaF32(b.R + ((a.R - z.R) * c), b.G + ((a.G - z.G) * c), b.B + ((a.B - z.B) * c), b.A + ((a.A - z.A) * c));
+            }
+
+            WriteRow<PremulRgbaF32>(y, area.X, row);
+        }
+    }
+
+    /// <summary>
     /// Turns a non-isolated layer into the group result PDF composites: the backdrop's contribution removed by
     /// C = Cn + (Cn − C0)·(α0 / αg − α0), with the group alpha αg.
     /// </summary>
@@ -161,6 +185,18 @@ internal abstract class RasterTarget(Rect area) : IDisposable
 
     /// <summary>Copies the pixels of <paramref name="area"/> (device coordinates, inside both) from <paramref name="source"/>.</summary>
     internal abstract void CopyFrom(RasterTarget source, Rect area);
+
+    /// <summary>Makes the pixels from device (<paramref name="x"/>, <paramref name="y"/>) a coverage: no color, these alphas.</summary>
+    internal virtual void WriteAlpha(int y, int x, ReadOnlySpan<float> alpha)
+    {
+        PremulRgbaF32[] row = new PremulRgbaF32[alpha.Length];
+        for (int i = 0; i < row.Length; i++)
+        {
+            row[i] = new PremulRgbaF32(0, 0, 0, Math.Clamp(alpha[i], 0, 1));
+        }
+
+        WriteRow<PremulRgbaF32>(y, x, row);
+    }
 
     /// <summary>Reads a run of device pixels converted to <typeparamref name="T"/>.</summary>
     internal abstract void ReadRow<T>(int y, int x, Span<T> destination)
@@ -564,8 +600,13 @@ internal sealed class RasterTarget<TPixel> : RasterTarget
     private ShaderSink<TPixel, TSource>? Shaded<TSource>(Paint paint, Matrix3x2 matrix, ColorSpace colorSpace, ClipMask? mask, byte scale)
         where TSource : unmanaged, IPixelType<TSource>
     {
-        // An image paint may read its image in place, row by row, when the image is not these pixels.
-        PixelShader<TSource>? shader = paint is ImagePaint image ? image.CreatePixelShader<TSource>(matrix, colorSpace, this) : paint.CreatePixelShader<TSource>(matrix, colorSpace);
+        // An image paint may read its image in place, row by row, when the image is not these pixels; a picture paint its tile.
+        PixelShader<TSource>? shader = paint switch
+        {
+            ImagePaint image => image.CreatePixelShader<TSource>(matrix, colorSpace, this),
+            PicturePaint picture => picture.CreatePixelShader<TSource>(matrix, this),
+            _ => paint.CreatePixelShader<TSource>(matrix, colorSpace),
+        };
         return shader is null ? null : new ShaderSink<TPixel, TSource>(this, shader, paint, colorSpace, mask, scale);
     }
 

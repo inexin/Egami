@@ -38,6 +38,15 @@ public class SvgGlyphTests
     }
 
     [Fact]
+    public void AnOuterPaintSetAfterLoadingIsUsed()
+    {
+        SvgDocument document = SvgDocument.Parse("<svg xmlns='http://www.w3.org/2000/svg' color='red' width='10' height='10'><rect width='10' height='10' fill='context-fill'/></svg>");
+        document.OuterPaint = new Resolving.SvgContextPaint(new SolidPaint(new RgbaF32(0, 0, 1, 1)), null);
+        using Raster<Rgba8> raster = document.Rasterize<Rgba8>();
+        Assert.Equal(new Rgba8(0, 0, 255, 255), RenderTreeTests.Pixel(raster, 5, 5));
+    }
+
+    [Fact]
     public void AGlyphWithoutADocumentIsLeftToTheOutline()
     {
         FontCollection fonts = new();

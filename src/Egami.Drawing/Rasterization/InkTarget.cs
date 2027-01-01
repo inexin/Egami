@@ -36,6 +36,9 @@ internal sealed class InkTarget : RasterTarget
 
     internal bool Wide => _raster.Depth == InkDepth.Unorm16;
 
+    // Ink planes are single gray channels the ink raster allocates itself, so no color image a shader reads is among them.
+    internal override bool Disjoint<TOther>(PixelPlane<TOther> plane) => true;
+
     internal override int BytesPerPixel => (_planes.Length) * (Wide ? 2 : 1);
 
     internal override ISpanSink? CreateSink(Paint paint, Matrix3x2 matrix, ColorSpace colorSpace, ClipMask? mask, byte scale)
@@ -70,7 +73,12 @@ internal sealed class InkTarget : RasterTarget
             return Solid(tints, alpha, paint, mask, scale);
         }
 
-        PixelShader<RgbaF32>? shader = paint.CreatePixelShader<RgbaF32>(matrix, colorSpace);
+        PixelShader<RgbaF32>? shader = paint switch
+        {
+            ImagePaint image => image.CreatePixelShader<RgbaF32>(matrix, colorSpace, this),
+            PicturePaint picture => picture.CreatePixelShader<RgbaF32>(matrix, this),
+            _ => paint.CreatePixelShader<RgbaF32>(matrix, colorSpace),
+        };
         return shader is null ? null : new InkShaderSink(this, shader, paint, mask, scale);
     }
 
@@ -138,6 +146,27 @@ internal sealed class InkTarget : RasterTarget
     }
 
     internal override void ReadAlpha(int y, int x, Span<float> alpha) => ReadPlane(Inks, y, x, alpha);
+
+    // The plates of a coverage stay as they are: empty in the new layer it is written to.
+    internal override void WriteAlpha(int y, int x, ReadOnlySpan<float> alpha)
+    {
+        if (Wide)
+        {
+            Span<ushort> d = Row16(Inks, y, x, alpha.Length);
+            for (int i = 0; i < d.Length; i++)
+            {
+                d[i] = To16(alpha[i]);
+            }
+        }
+        else
+        {
+            Span<byte> d = Row8(Inks, y, x, alpha.Length);
+            for (int i = 0; i < d.Length; i++)
+            {
+                d[i] = To8(alpha[i]);
+            }
+        }
+    }
 
     /// <summary>
     /// Turns a non-isolated layer into the group result PDF composites, per plane in complement space:
@@ -217,6 +246,29 @@ internal sealed class InkTarget : RasterTarget
                 {
                     float a = under[(p * n) + i];
                     row[(p * n) + i] = a + ((row[(p * n) + i] - a) * w[i]);
+                }
+            }
+
+            WriteAll(y, area.X, n, row);
+        }
+    }
+
+    internal override void Uncover(RasterTarget before, RasterTarget backdrop, Rect area, ReadOnlySpan<float> shape)
+    {
+        InkTarget from = (InkTarget)before, first = (InkTarget)backdrop;
+        int n = area.Width;
+        float[] row = new float[n * _planes.Length], over = new float[n * _planes.Length], under = new float[n * _planes.Length];
+        for (int y = area.Y; y < area.Bottom; y++)
+        {
+            ReadAll(y, area.X, n, row);
+            from.ReadAll(y, area.X, n, over);
+            first.ReadAll(y, area.X, n, under);
+            ReadOnlySpan<float> w = shape.Slice((y - area.Y) * n, n);
+            for (int p = 0; p < _planes.Length; p++)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    row[(p * n) + i] += (over[(p * n) + i] - under[(p * n) + i]) * (1 - w[i]);
                 }
             }
 
