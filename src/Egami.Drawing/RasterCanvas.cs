@@ -183,30 +183,20 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
             ? options with { Filter = new ShadowBlur(MathF.Min(shadow.Sigma * BlurScale, MaskBlur.MaxSigma)).Apply }
             : options;
 
-    private protected override int LayerBytesPerPixel => _target.LayerBytesPerPixel;
-
-    private protected override LayerPlan? PlanLayer(LayerOptions options)
-    {
-        options = Scaled(options);
-        Layer? below = _layers.Count > 0 ? _layers.Peek() : null;
-        Rect parent = _target.Area;
-        return Plan(
-            options,
-            _clip.Bounds,
-            parent,
-            _clip.Plain?.Bounds ?? _clip.Bounds,
-            _clip.Plain is not null ? below!.Value.PlainArea : parent,
-            options.Bounds is RectF b ? DeviceRect(b) : null,
-            _clip.Plain is not null,
-            below?.Held ?? 0);
-    }
-
     private void PushLayer(LayerOptions options)
     {
         options = Scaled(options);
         RasterTarget parent = _target;
-        LayerPlan plan = CurrentPlan;
-        Rect area = plan.Area, merge = plan.Merge;
+        LayerPlan plan = _plan;
+        Rect area = plan.Area, merge = plan.Merge, plain = plan.PlainArea;
+        Rect below = _clip.Plain is not null ? _layers.Peek().PlainArea : parent.Area;
+
+        // Steps that go by position stay where they were on the plain area; the plan refused a filter that cannot.
+        if (options.Filter is not null && !plain.IsEmpty && area != plain
+            && RasterOps.MovedTo(options.Filter, plain.X - area.X, plain.Y - area.Y) is Action<RasterOps> moved)
+        {
+            options = options with { Filter = moved };
+        }
         if (merge.IsEmpty)
         {
             _layers.Push(new Layer(parent, null, options, merge, plan.PlainArea, plan.Held));
@@ -219,7 +209,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         {
             if (options.Backdrop is not null)
             {
-                StartFromBackdrop(parent, layer, area, options.Backdrop);
+                StartFromBackdrop(parent, layer, area, plain, below, options.Backdrop);
             }
             else if (!options.Isolated)
             {
@@ -606,9 +596,26 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     }
 
     /// <summary>Starts a layer as the backdrop run through a chain, reading as far around the layer as the chain reaches.</summary>
-    private void StartFromBackdrop(RasterTarget parent, RasterTarget layer, Rect area, Action<RasterOps> backdrop)
+    private void StartFromBackdrop(RasterTarget parent, RasterTarget layer, Rect area, Rect plain, Rect plainParent, Action<RasterOps> backdrop)
     {
-        Rect read = (RasterOps.Reach(backdrop) is OperationReach reach ? Grow(area, reach) : parent.Area).Intersect(parent.Area);
+        // A chain with a shadow that keeps the size reads the whole layer below, as one of unknown reach does.
+        OperationReach? reach = RasterOps.KeepsShadow(backdrop) ? null : RasterOps.Reach(backdrop);
+        Rect read = Read(area, parent.Area);
+
+        // Where a layer grew for a shadow, the chain's steps that go by position stay put, or it reads what it would have.
+        Rect unmoved = Read(plain, plainParent);
+        if (read != unmoved && !unmoved.IsEmpty)
+        {
+            if (RasterOps.MovedTo(backdrop, unmoved.X - read.X, unmoved.Y - read.Y) is Action<RasterOps> moved)
+            {
+                backdrop = moved;
+            }
+            else
+            {
+                read = unmoved;
+            }
+        }
+
         if (read.IsEmpty)
         {
             return;
@@ -622,6 +629,8 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         {
             layer.CopyFrom(copy, shared);
         }
+
+        Rect Read(Rect of, Rect within) => (reach is OperationReach by ? Grow(of, by) : within).Intersect(within);
     }
 
     /// <summary>Draws a soft mask over the merge area and multiplies the layer by it.</summary>

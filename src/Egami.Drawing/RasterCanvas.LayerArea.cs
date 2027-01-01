@@ -5,41 +5,28 @@ namespace Egami.Drawing;
 /// <summary>
 /// What a layer holds. Without a drop shadow that is what its bounds, the clip and the filter's reach give. A layer whose filter
 /// casts a drop shadow that keeps the size also holds what the shadow comes from, which may lie off the canvas or outside the
-/// clip, and the clip bounds inside it cover that, so that nothing casting a shadow is skipped. Every canvas decides it here.
+/// clip; its filter's steps that go by position are moved to match.
 /// </summary>
-public abstract partial class Canvas
+public sealed partial class RasterCanvas<TPixel>
 {
-    /// <summary>A layer may grow for a drop shadow to four canvases' pixels, and on a small canvas to this many.</summary>
-    private const long GrownPixelsFloor = 4L << 20;
+    // What the layer being saved holds.
+    private LayerPlan _plan;
 
-    /// <summary>Gets the bytes of one pixel of a layer this canvas, or the raster canvas drawing for it, makes.</summary>
-    private protected virtual int LayerBytesPerPixel => 16;
-
-    /// <summary>Gets what the layer being saved holds, during <see cref="OnSaveLayer"/>.</summary>
-    private protected LayerPlan CurrentPlan { get; private set; }
-
-    /// <summary>
-    /// Returns what the layer being saved holds, before its state is set; <see langword="null"/> when that changes nothing. A raster
-    /// canvas answers from the pixels it has.
-    /// </summary>
-    private protected virtual LayerPlan? PlanLayer(LayerOptions options)
+    private protected override RectF? LayerCull(LayerOptions options)
     {
-        Growth? growth = _state.Growth;
-        if (growth is null && options.Filter is null)
-        {
-            return null;
-        }
-
-        Rect surface = Pixels(_surface);
-        return Plan(
+        options = Scaled(options);
+        Layer? below = _layers.Count > 0 ? _layers.Peek() : null;
+        Rect parent = _target.Area;
+        _plan = Plan(
             options,
-            Pixels(_state.ClipBounds),
-            growth?.Area ?? surface,
-            Pixels(growth?.Clip ?? _state.ClipBounds),
-            growth?.PlainArea ?? surface,
-            options.Bounds is RectF b ? Pixels(MapRect(b, _state.Matrix)) : null,
-            growth is not null,
-            growth?.Held ?? 0);
+            _clip.Bounds,
+            parent,
+            _clip.Plain?.Bounds ?? _clip.Bounds,
+            _clip.Plain is not null ? below!.Value.PlainArea : parent,
+            options.Bounds is RectF b ? DeviceRect(b) : null,
+            _clip.Plain is not null,
+            below?.Held ?? 0);
+        return _plan.Shadow ? _plan.Covered : ShadowCull;
     }
 
     /// <summary>
@@ -56,7 +43,7 @@ public abstract partial class Canvas
     /// <param name="bounds">The pixels of the options' bounds.</param>
     /// <param name="grown">Whether a layer below grew for a shadow.</param>
     /// <param name="held">The bytes the layers below hold.</param>
-    private protected LayerPlan Plan(LayerOptions options, Rect clip, Rect parent, Rect plainClip, Rect plainParent, Rect? bounds, bool grown, long held)
+    private LayerPlan Plan(LayerOptions options, Rect clip, Rect parent, Rect plainClip, Rect plainParent, Rect? bounds, bool grown, long held)
     {
         Rect merge = Limit(clip.Intersect(parent), bounds);
         Rect plainMerge = grown ? Limit(plainClip.Intersect(plainParent), bounds) : merge;
@@ -75,10 +62,10 @@ public abstract partial class Canvas
             area = Union(area, covered);
         }
 
-        bool refused = false;
-        if ((long)area.Width * area.Height > (long)plain.Width * plain.Height && !Fits(area, options, read, held))
+        if ((long)area.Width * area.Height > (long)plain.Width * plain.Height
+            && (!Fits(area, options, read, held)
+                || (!plain.IsEmpty && options.Filter is not null && RasterOps.MovedTo(options.Filter, plain.X - area.X, plain.Y - area.Y) is null)))
         {
-            refused = true;
             area = plain;
             merge = plainMerge;
             covered = Union(covered.Intersect(plain), plainMerge);
@@ -92,8 +79,7 @@ public abstract partial class Canvas
             Covered = covered,
             Grown = grown || read.Shadow,
             Shadow = read.Shadow,
-            Refused = refused,
-            Held = held + (long)Math.Min((double)area.Width * area.Height * LayerBytesPerPixel * Copies(options), long.MaxValue / 64),
+            Held = held + (long)Math.Min((double)area.Width * area.Height * _target.LayerBytesPerPixel * Copies(options), long.MaxValue / 64),
         };
 
         // Grown by the filter's reach so a blur near the clip's edge sees what is drawn just outside it.
@@ -113,28 +99,28 @@ public abstract partial class Canvas
 
     /// <summary>
     /// Whether a layer larger than its plain area may be made: no more pixels than <see cref="SafetyLimits.MaxPixels"/> and than
-    /// four canvases have, measured against the canvas so that nested layers do not add up, and with its copies, the filter's result
-    /// and the shadows' alpha planes no more than half of what the layers below leave of <see cref="SafetyLimits.MaxTotalBytes"/>.
+    /// four canvases have (<see cref="Canvas.GrownPixels"/>), measured against the canvas so that nested layers do not add up,
+    /// and with its copies, the filter's result and the shadows' alpha planes no more than half of what the layers below leave of <see cref="SafetyLimits.MaxTotalBytes"/>.
     /// The other half is left for what the chain's other steps hold.
     /// </summary>
     private bool Fits(Rect area, LayerOptions options, in LayerRead read, long held)
     {
         SafetyLimits limits = Context.Limits;
         double pixels = (double)area.Width * area.Height;
-        if (pixels > Math.Max(4 * Math.Ceiling((double)Width) * Math.Ceiling((double)Height), GrownPixelsFloor) || pixels > limits.MaxPixels)
+        if (pixels > GrownPixels)
         {
             return false;
         }
 
-        double bytes = pixels * LayerBytesPerPixel * Copies(options);
+        double bytes = pixels * _target.LayerBytesPerPixel * Copies(options);
         if (options.Filter is not null)
         {
-            bytes += pixels * LayerBytesPerPixel;
+            bytes += pixels * _target.LayerBytesPerPixel;
             bytes += 4.0 * read.Planes * (area.Width + (2.0 * read.PlaneX)) * (area.Height + (2.0 * read.PlaneY));
         }
 
         // A soft mask is drawn in floats, and a backdrop filter runs on a copy.
-        bytes += (options.Mask is null ? 0 : pixels * 16) + (options.Backdrop is null ? 0 : pixels * LayerBytesPerPixel * 2);
+        bytes += (options.Mask is null ? 0 : pixels * 16) + (options.Backdrop is null ? 0 : pixels * _target.LayerBytesPerPixel * 2);
         return bytes <= (limits.MaxTotalBytes - held) / 2;
     }
 
@@ -163,12 +149,8 @@ public abstract partial class Canvas
         return new Rect(left, top, (int)Math.Clamp(r.Right, -Far, Far) - left, (int)Math.Clamp(r.Bottom, -Far, Far) - top);
     }
 
-    /// <summary>The whole pixels of a device rectangle.</summary>
-    private static Rect Pixels(RectF device)
-        => device.IsFinite && !device.IsEmpty ? device.Intersect(new RectF(-1e8f, -1e8f, 2e8f, 2e8f)).RoundOut() : default;
-
     /// <summary>What a layer holds, from <see cref="Plan"/>.</summary>
-    private protected readonly record struct LayerPlan
+    private readonly record struct LayerPlan
     {
         /// <summary>Gets where the layer merges.</summary>
         public Rect Merge { get; init; }
@@ -188,15 +170,7 @@ public abstract partial class Canvas
         /// <summary>Gets a value indicating whether the layer's filter casts a shadow that keeps the size.</summary>
         public bool Shadow { get; init; }
 
-        /// <summary>Gets a value indicating whether a larger area was refused.</summary>
-        public bool Refused { get; init; }
-
         /// <summary>Gets the bytes this layer and those below hold.</summary>
         public long Held { get; init; }
     }
-
-    /// <summary>
-    /// What a state inside a grown layer keeps beside its clip bounds: the clip bounds, and the layer's area, when nothing grows.
-    /// </summary>
-    private sealed record class Growth(RectF Clip, Rect Area, Rect PlainArea, long Held);
 }

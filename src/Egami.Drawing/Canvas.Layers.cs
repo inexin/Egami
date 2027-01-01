@@ -30,18 +30,8 @@ public abstract partial class Canvas
         bool saved = false;
         try
         {
-            LayerPlan? plan = PlanLayer(options);
-            RectF clip = Bounded(_state.ClipBounds);
-            Growth? growth = _state.Growth;
-            if (plan is { Grown: true } grown)
-            {
-                RectF plain = Bounded(growth?.Clip ?? _state.ClipBounds);
-                clip = grown.Shadow ? grown.Covered : grown.Refused ? plain : clip;
-                growth = new Growth(plain, grown.Area, grown.PlainArea, grown.Held);
-            }
-
-            _state = _state with { ClipBounds = clip, IsLayer = true, Growth = growth };
-            CurrentPlan = plan ?? default;
+            RectF? cull = LayerCull(options);
+            _state = _state with { ClipBounds = Bounded(_state.ClipBounds), IsLayer = true, Cull = cull is RectF c ? Bounded(c) : null };
             OnSaveLayer(options);
             saved = true;
         }
@@ -60,6 +50,29 @@ public abstract partial class Canvas
             => options.Bounds is not RectF bounds ? clip : bounds.IsEmpty ? RectF.Empty : clip.Intersect(MapRect(bounds, _state.Matrix));
     }
 
+    // A layer, or a shape measured, may grow for a drop shadow to four canvases' pixels, and on a small canvas to 4 megapixels.
+    private protected long GrownPixels => (long)Math.Min(Math.Max(4 * Math.Ceiling((double)Width) * Math.Ceiling((double)Height), 4L << 20), Context.Limits.MaxPixels);
+
+    // Far beyond anything drawn: nothing is culled.
+    private static readonly RectF Everywhere = new(-1e30f, -1e30f, 2e30f, 2e30f);
+
+    /// <summary>
+    /// Gets what drawing may be skipped outside of: the clip bounds, and inside a layer whose filter casts a drop shadow that keeps
+    /// the size also whatever the shadow may come from, which may lie off the canvas or outside the clip.
+    /// </summary>
+    private protected RectF CullBounds => _state.Cull ?? _state.ClipBounds;
+
+    /// <summary>Gets the cull rectangle where a shadow has set one apart from the clip bounds.</summary>
+    private protected RectF? ShadowCull => _state.Cull;
+
+    /// <summary>
+    /// Returns the cull rectangle inside the layer being saved, before the options' bounds limit it; <see langword="null"/> when the
+    /// clip bounds serve. This canvas holds no pixels and does not know at what scale it will be played, so inside a shadow layer it
+    /// culls nothing. A raster canvas answers from what the layer reads.
+    /// </summary>
+    private protected virtual RectF? LayerCull(LayerOptions options)
+        => options.Filter is not null && RasterOps.KeepsShadow(options.Filter) ? Everywhere : _state.Cull;
+
     /// <summary>Starts a layer merged with an opacity: group opacity, the most common layer.</summary>
     /// <param name="opacity">The opacity the layer is merged with, 0 to 1.</param>
     /// <returns>The save count before this call.</returns>
@@ -71,7 +84,7 @@ public abstract partial class Canvas
 
     /// <summary>
     /// Called by <see cref="SaveLayer(LayerOptions?)"/> after the state is pushed; <see cref="DeviceClipBounds"/> is already limited
-    /// by the options' bounds, and for a filter with a drop shadow that keeps the size it covers what the layer reads. The raster backend allocates the layer; a PDF backend would begin a transparency group. By default it
+    /// by the options' bounds. The raster backend allocates the layer; a PDF backend would begin a transparency group. By default it
     /// calls <see cref="OnSave"/>, so a backend without layers draws their contents directly.
     /// </summary>
     /// <param name="options">How the layer is merged.</param>

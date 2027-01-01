@@ -83,12 +83,12 @@ public abstract partial class Canvas
         // The shape's raster, the paint's when there is one and BevelShading's five floats a pixel.
         EgamiContext context = Context;
         int perPixel = fill is null ? 36 : 52;
-        (int x0, int y0, int w, int h) = Measured(DeviceClipBounds);
+        (int x0, int y0, int w, int h) = Measured(CullBounds);
 
-        // A clip grown for a drop shadow is not grown past a limit: then the shape is measured over the clip as it would be.
-        if (_state.Growth is Growth growth && ((long)w * h > context.Limits.MaxPixels || (long)w * h * perPixel > context.Limits.MaxTotalBytes))
+        // Measured for a drop shadow only as far as a shadow layer may grow and the limits allow; else over the clip.
+        if (ShadowCull is not null && ((long)w * h > GrownPixels || (long)w * h * perPixel > context.Limits.MaxTotalBytes / 2))
         {
-            (x0, y0, w, h) = Measured(growth.Clip);
+            (x0, y0, w, h) = Measured(DeviceClipBounds);
         }
 
         if (w == 0)

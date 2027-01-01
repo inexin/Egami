@@ -22,7 +22,6 @@ namespace Egami.Drawing;
 public abstract partial class Canvas : IDisposable
 {
     private readonly Stack<State> _saved = new();
-    private readonly RectF _surface;
     private State _state;
     private bool _disposed;
 
@@ -44,8 +43,7 @@ public abstract partial class Canvas : IDisposable
 
         Width = width;
         Height = height;
-        _surface = new RectF(0, 0, width, height);
-        _state = new State(Matrix3x2.Identity, _surface);
+        _state = new State(Matrix3x2.Identity, new RectF(0, 0, width, height));
     }
 
     /// <summary>Initializes a new instance of the <see cref="Canvas"/> class whose clip starts as a rectangle that may not start at the origin, for a recorder.</summary>
@@ -58,7 +56,6 @@ public abstract partial class Canvas : IDisposable
             throw new ArgumentException("The bounds must be finite.", nameof(bounds));
         }
 
-        _surface = bounds;
         _state = new State(Matrix3x2.Identity, bounds);
     }
 
@@ -251,6 +248,11 @@ public abstract partial class Canvas : IDisposable
     /// <summary>Returns whether a local rectangle certainly lies outside the clip, so drawing it can be skipped.</summary>
     /// <param name="rect">The rectangle in local coordinates.</param>
     /// <returns><see langword="true"/> if nothing inside it can be drawn.</returns>
+    /// <remarks>
+    /// Inside a layer whose filter casts a drop shadow that keeps the size, what lies off the clip may still cast a shadow into it,
+    /// so less is rejected than the clip bounds suggest: a raster canvas keeps what the layer reads, and a canvas that only records
+    /// or writes the calls, which cannot know the scale they will be drawn at, keeps everything inside the layer's bounds.
+    /// </remarks>
     public bool QuickReject(RectF rect)
     {
         if (rect.IsEmpty || !rect.IsFinite)
@@ -258,7 +260,7 @@ public abstract partial class Canvas : IDisposable
             return true;
         }
 
-        return !MapRect(rect, _state.Matrix).IntersectsWith(_state.ClipBounds);
+        return !MapRect(rect, _state.Matrix).IntersectsWith(CullBounds);
     }
 
     /// <summary>Returns whether a path certainly lies outside the clip.</summary>
@@ -881,9 +883,9 @@ public abstract partial class Canvas : IDisposable
         if (op == ClipOp.Intersect)
         {
             _state = _state with { ClipBounds = Narrowed(_state.ClipBounds) };
-            if (_state.Growth is Growth growth)
+            if (_state.Cull is RectF cull)
             {
-                _state = _state with { Growth = growth with { Clip = Narrowed(growth.Clip) } };
+                _state = _state with { Cull = Narrowed(cull) };
             }
         }
 
@@ -1024,7 +1026,7 @@ public abstract partial class Canvas : IDisposable
         return m;
     }
 
-    private readonly record struct State(Matrix3x2 Matrix, RectF ClipBounds, bool IsLayer = false, Growth? Growth = null);
+    private readonly record struct State(Matrix3x2 Matrix, RectF ClipBounds, bool IsLayer = false, RectF? Cull = null);
 }
 
 /// <summary>A drawing call rendered into pixels by <c>Canvas.RasterizeFallback</c>, for a backend to place as an image.</summary>

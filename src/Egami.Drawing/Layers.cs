@@ -53,7 +53,8 @@ public sealed record class LayerOptions
     /// so a blur near the clip's edge still sees what was drawn just outside it. For a drop shadow, pass
     /// <see cref="DropShadowOptions.Expand"/> = <see langword="false"/>: content outside the picture or the clip then casts its
     /// shadow into it, up to a layer of four times the canvas's pixels (at least 4 megapixels) within the memory limits; a shadow
-    /// from farther away is left out. A vector backend draws a filtered layer through its raster fallback.
+    /// from farther away is left out, as it is where the chain also holds a dither or a step of unknown reach.
+    /// <see cref="Canvas.QuickReject(RectF)"/> rejects less inside such a layer. A vector backend draws a filtered layer through its raster fallback.
     /// <see langword="null"/> (the default) runs nothing.
     /// </summary>
     public Action<RasterOps>? Filter { get; init; }
