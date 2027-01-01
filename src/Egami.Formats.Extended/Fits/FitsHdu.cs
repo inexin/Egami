@@ -41,6 +41,15 @@ public sealed class FitsHdu
         Header = header;
         Bitpix = bitpix;
         Axes = axes;
+
+        // Worked out once: there may be 999 axes, and the width and height of an image ask for it.
+        long planes = 1;
+        for (int i = 2; i < axes.Length; i++)
+        {
+            planes *= axes[i];
+        }
+
+        Planes = planes;
     }
 
     /// <summary>Gets the HDU's place in the file, from 0 for the primary HDU.</summary>
@@ -71,19 +80,7 @@ public sealed class FitsHdu
     public int Height => IsImage ? (int)Axes[1] : 0;
 
     /// <summary>Gets the planes of a cube: the product of the axes after the second, 1 for a plain image.</summary>
-    public long Planes
-    {
-        get
-        {
-            long planes = 1;
-            for (int i = 2; i < Axes.Count; i++)
-            {
-                planes *= Axes[i];
-            }
-
-            return planes;
-        }
-    }
+    public long Planes { get; }
 
     /// <summary>Gets where the header starts in the file.</summary>
     internal long HeaderStart { get; private init; }

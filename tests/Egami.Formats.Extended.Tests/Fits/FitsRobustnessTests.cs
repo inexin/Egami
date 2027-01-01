@@ -87,6 +87,91 @@ public sealed class FitsRobustnessTests
         Assert.Throws<CorruptDataException>(() => Raster.Load<GrayF32>(file, TestImages.Context, Strict with { Image = 1 }));
     }
 
+    [Fact]
+    public void AxesOfLengthOneCostNothingForEachTile()
+    {
+        // 999 axes, all but the first two of length 1, and 4096 tiles of a pixel each.
+        long[] axes = [64, 64, .. Enumerable.Repeat(1L, 997)];
+        long[] tile = [.. Enumerable.Repeat(1L, 999)];
+        byte[] file = [.. Empty(), .. Compressed("GZIP_1", 8, axes, tile, [new Tile([])])];
+        FitsFile fits = FitsFile.Load(new MemoryStream(file));
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        double[] values = fits.ReadValues(fits.Hdus[1]);
+
+        // An array of the length of the axes for every tile would take 32 MB.
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 4 << 20);
+        Assert.Equal(64 * 64, values.Length);
+        Assert.All(values, v => Assert.True(double.IsNaN(v)));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void AxesOfLengthOneLeaveTheLayoutOfTilesAsItIs(int depth)
+    {
+        long[] axes = [5, 4, 1, 4, 1, 3, 1];
+        long[] tile = [3, 3, 1, depth, 1, 2, 1];
+        double[] values = [.. Enumerable.Range(0, 5 * 4 * 4 * 3).Select(i => (double)i)];
+        List<Tile> tiles = [];
+        for (long w = 0; w < 3; w += 2)
+        {
+            for (long z = 0; z < 4; z += depth)
+            {
+                for (long y = 0; y < 4; y += 3)
+                {
+                    for (long x = 0; x < 5; x += 3)
+                    {
+                        List<double> part = [];
+                        for (long l = w; l < Math.Min(3, w + 2); l++)
+                        {
+                            for (long k = z; k < Math.Min(4, z + depth); k++)
+                            {
+                                for (long j = y; j < Math.Min(4, y + 3); j++)
+                                {
+                                    for (long i = x; i < Math.Min(5, x + 3); i++)
+                                    {
+                                        part.Add(values[(((((l * 4) + k) * 4) + j) * 5) + i]);
+                                    }
+                                }
+                            }
+                        }
+
+                        tiles.Add(new Tile(Gzip(Samples(16, part))));
+                    }
+                }
+            }
+        }
+
+        FitsFile fits = FitsFile.Load(new MemoryStream([.. Empty(), .. Compressed("GZIP_1", 16, axes, tile, tiles)]));
+
+        Assert.Equal(values, fits.ReadValues(fits.Hdus[1]));
+        for (int plane = 0; plane < 12; plane++)
+        {
+            using Raster<GrayF32> read = fits.ReadPlane(fits.Hdus[1], plane);
+            Assert.Equal(values[plane * 20], read.Row(3)[0].L);
+            Assert.Equal(values[(plane * 20) + 19], read.Row(0)[4].L);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Timing")]
+    public void ManyAxesCostNothingForEachRow()
+    {
+        // 999 axes around a plane one pixel wide and 2^20 rows high.
+        const int Height = 1 << 20;
+        List<string> cards = [Card("SIMPLE", true), Card("BITPIX", 8), Card("NAXIS", 999), Card("NAXIS1", 1), Card("NAXIS2", Height)];
+        cards.AddRange(Enumerable.Range(3, 997).Select(i => Card("NAXIS" + i.ToString(System.Globalization.CultureInfo.InvariantCulture), 1)));
+        EgamiContext tall = TestImages.Context with { Limits = new SafetyLimits { MaxHeight = Height } };
+        FitsFile fits = FitsFile.Load(new MemoryStream([.. Header([.. cards]), .. new byte[Height]]), tall);
+
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+        using Raster<GrayF32> plane = fits.ReadPlane(fits.Hdus[0]);
+
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 2);
+        Assert.Equal(Height, plane.Height);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]

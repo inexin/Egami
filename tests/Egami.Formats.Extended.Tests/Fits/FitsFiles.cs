@@ -25,7 +25,7 @@ internal static class FitsFiles
         return Encoding.ASCII.GetBytes(s.ToString());
     }
 
-    /// <summary>Formats a value card in fixed format.</summary>
+    /// <summary>Formats a value card in fixed format, as a HIERARCH card for a keyword longer than 8 characters.</summary>
     public static string Card(string keyword, object value)
     {
         string text = value switch
@@ -35,7 +35,7 @@ internal static class FitsFiles
             double d => d.ToString("E15", CultureInfo.InvariantCulture).PadLeft(20),
             _ => Convert.ToString(value, CultureInfo.InvariantCulture)!.PadLeft(20),
         };
-        return keyword.PadRight(8) + "= " + text;
+        return keyword.Length > 8 ? $"HIERARCH {keyword} = {text.Trim()}" : keyword.PadRight(8) + "= " + text;
     }
 
     /// <summary>Pads data to whole blocks with zeros.</summary>
