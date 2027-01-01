@@ -647,7 +647,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         }
 
         using Raster<RgbaF32> drawn = Raster.Create<RgbaF32>(area.Width, area.Height, _context);
-        using (RasterCanvas<RgbaF32> canvas = new(drawn, Options))
+        using (RasterCanvas<RgbaF32> canvas = new(drawn, Options) { BlurScale = BlurScale })
         {
             if (mask.Kind == SoftMaskKind.Luminosity)
             {

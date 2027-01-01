@@ -113,7 +113,7 @@ public abstract partial class Canvas
         if (painted is not null)
         {
             // The paint is drawn in local coordinates, so gradients and images follow the transform as FillPath's do.
-            using RasterCanvas<RgbaF32> canvas = painted.CreateCanvas();
+            using RasterCanvas<RgbaF32> canvas = new(painted) { BlurScale = MaskBlurScale };
             canvas.SetMatrix(m * Matrix3x2.CreateTranslation(-x0, -y0));
             canvas.FillPath(path, fill! with { BlendMode = BlendMode.SourceOver, Opacity = 1 });
         }

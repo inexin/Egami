@@ -345,6 +345,7 @@ internal sealed class EgdrWriter
                     DrawPictureCall c => DependsOnScale(c.Picture),
                     _ => false,
                 };
+                depends = depends || DependsOnScale(PaintOf(call));
                 if (depends)
                 {
                     break;
@@ -356,6 +357,30 @@ internal sealed class EgdrWriter
 
         return depends;
     }
+
+    // Whether a paint draws a picture that depends on the scale it is drawn under.
+    private bool DependsOnScale(Paint? paint) => paint switch
+    {
+        PicturePaint p => DependsOnScale(p.Picture),
+        BlendPaint b => DependsOnScale(b.Destination) || DependsOnScale(b.Source),
+        ColorMatrixPaint m => DependsOnScale(m.Source),
+        _ => false,
+    };
+
+    private static Paint? PaintOf(DrawingCall call) => call switch
+    {
+        DrawPaintCall c => c.Paint,
+        DrawRectCall c => c.Paint,
+        DrawRoundRectCall c => c.Paint,
+        DrawOvalCall c => c.Paint,
+        DrawPathCall c => c.Paint,
+        DrawPointsCall c => c.Paint,
+        DrawImageMaskCall c => c.Paint,
+        DrawGlyphRunCall c => c.Paint,
+        DrawMeshCall c => c.Paint,
+        DrawPatchCall c => c.Paint,
+        _ => null,
+    };
 
     private static bool HasColorGlyphs(GlyphRun run)
     {
@@ -834,7 +859,10 @@ internal sealed class EgdrWriter
     }
 
     /// <summary>A paint's bytes; images and pictures it uses are written as chunks first.</summary>
-    private Buffer PaintBytes(Paint paint)
+    private Buffer PaintBytes(Paint paint) => PaintBytes(paint, Matrix3x2.Identity);
+
+    // The same for a paint placed by the local matrices of the paints that hold it.
+    private Buffer PaintBytes(Paint paint, Matrix3x2 outer)
     {
         Buffer b = new();
         if (paint.Overprint != Overprint.Off)
@@ -910,7 +938,8 @@ internal sealed class EgdrWriter
                 break;
             case BlendPaint bp:
                 {
-                    Buffer destination = PaintBytes(bp.Destination), source = PaintBytes(bp.Source);
+                    Matrix3x2 inner = bp.LocalMatrix * outer;
+                    Buffer destination = PaintBytes(bp.Destination, inner), source = PaintBytes(bp.Source, inner);
                     b.U8((byte)Egdr.PaintKind.Blend);
                     Common(b, paint);
                     b.Append(destination);
@@ -921,7 +950,7 @@ internal sealed class EgdrWriter
 
             case ColorMatrixPaint cm:
                 {
-                    Buffer source = PaintBytes(cm.Source);
+                    Buffer source = PaintBytes(cm.Source, cm.LocalMatrix * outer);
                     b.U8((byte)Egdr.PaintKind.ColorMatrix);
                     Common(b, paint);
                     b.Append(source);
@@ -938,7 +967,7 @@ internal sealed class EgdrWriter
 
             case PicturePaint dp:
                 {
-                    int picture = DrawingIndex(dp.Picture);
+                    int picture = DrawingIndex(dp.Picture, ScaleUnder(dp.LocalMatrix * outer * _matrix));
                     b.U8((byte)Egdr.PaintKind.Picture);
                     Common(b, paint);
                     b.U32((uint)picture);

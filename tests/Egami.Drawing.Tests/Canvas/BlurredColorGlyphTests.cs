@@ -83,6 +83,58 @@ public class BlurredColorGlyphTests
     }
 
     [Theory]
+    [InlineData("soft mask")]
+    [InlineData("bevel")]
+    public void ABlurDrawnOnTheWayIsInDevicePixelsOfTheCanvasItStandsInFor(string kind)
+    {
+        using Raster<Rgba8> standIn = Draw(blurScale: 4, sigma: 4);
+        using Raster<Rgba8> expected = Draw(blurScale: 1, sigma: 16);
+        Assert.Equal(Pixels(expected), Pixels(standIn));
+
+        Raster<Rgba8> Draw(float blurScale, float sigma)
+        {
+            Raster<Rgba8> image = Raster.Create(200, 200, Rgba8.Transparent);
+            using RasterCanvas<Rgba8> canvas = new(image) { BlurScale = blurScale };
+            SolidPaint blurred = new(Rgba8.Black) { Blur = new MaskBlur(sigma) };
+            var square = new RectF(80, 80, 40, 40);
+            if (kind == "bevel")
+            {
+                canvas.FillBevel(new PathBuilder().AddRect(square).ToPath(), blurred, new Bevel { Width = 6 });
+            }
+            else
+            {
+                canvas.SaveLayer(new LayerOptions { Mask = new SoftMask(mask => mask.FillRect(square, blurred), SoftMaskKind.Alpha) });
+                canvas.FillRect(new RectF(0, 0, 200, 200), new SolidPaint(Rgba8.Black));
+                canvas.Restore();
+            }
+
+            return image;
+        }
+    }
+
+    [Theory]
+    [InlineData("picture")]
+    [InlineData("blend")]
+    [InlineData("matrix")]
+    public void APatternOfABlurredGlyphIsSavedForTheScaleItIsDrawnAt(string paintKind)
+    {
+        var tile = new PictureRecorder(new RectF(0, 0, 100, 100));
+        tile.DrawTextOnPath("\U0001F600", new PathBuilder().MoveTo(30, 65).LineTo(95, 65).ToPath(), new Font(ColrV0.Value, 40), new SolidPaint(Rgba8.Black) { Blur = new MaskBlur(4) });
+        Paint pattern = new PicturePaint(tile.Finish(), TileMode.Decal, TileMode.Decal);
+        pattern = paintKind switch
+        {
+            "blend" => new BlendPaint(new SolidPaint(Rgba8.Transparent), pattern, BlendMode.SourceOver),
+            "matrix" => new ColorMatrixPaint(pattern, ColorMatrix.Identity),
+            _ => pattern,
+        };
+        var recorder = new PictureRecorder(new RectF(0, 0, 400, 400));
+        recorder.Scale(4, 4);
+        recorder.FillRect(new RectF(0, 0, 100, 100), pattern);
+
+        AssertSameExtent(recorder.Finish());
+    }
+
+    [Theory]
     [InlineData(4f)]
     [InlineData(0.5f)]
     public void ASavedShadowIsBlurredAsMuchAsADrawnOne(float scale)
