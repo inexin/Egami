@@ -900,4 +900,21 @@ public class FidelityTests
         g.FillRectangle(brush, 0, 0, 600, 600);
         Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 500 * 500 * 4, long.MaxValue);
     }
+
+    [Fact]
+    public void ACopyOfATransparentColorClearsTheColorUnderNoAlpha()
+    {
+        using Bitmap bitmap = new(4, 1, PixelFormat.Format32bppArgb);
+        for (int x = 0; x < 4; x++)
+        {
+            bitmap.SetPixel(x, 0, Color.FromArgb(0, 255, 0, 0));
+        }
+
+        using Graphics g = Graphics.FromImage(bitmap);
+        g.CompositingMode = CompositingMode.SourceCopy;
+        g.FillRectangle(Brushes.Transparent, 0, 0, 2, 1);
+        Assert.Equal(0, bitmap.GetPixel(0, 0).ToArgb());
+        Assert.Equal(0, bitmap.GetPixel(1, 0).ToArgb());
+        Assert.Equal(Color.FromArgb(0, 255, 0, 0).ToArgb(), bitmap.GetPixel(3, 0).ToArgb());
+    }
 }
