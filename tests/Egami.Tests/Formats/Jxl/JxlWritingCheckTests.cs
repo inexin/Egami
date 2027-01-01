@@ -280,9 +280,13 @@ public class JxlWritingCheckTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void LossyNarrowRangeGrayHdrKeepsItsBlackAndWhite(bool pq)
+    [InlineData(true, JxlLossyMode.Perceptual)]
+    [InlineData(false, JxlLossyMode.Perceptual)]
+    [InlineData(true, JxlLossyMode.Rgb)]
+    [InlineData(false, JxlLossyMode.Rgb)]
+    [InlineData(true, JxlLossyMode.Modular)]
+    [InlineData(false, JxlLossyMode.Modular)]
+    public void LossyNarrowRangeGrayHdrKeepsItsBlackAndWhite(bool pq, JxlLossyMode mode)
     {
         ColorCodePoints codes = (pq ? ColorCodePoints.Rec2100Pq : ColorCodePoints.Rec2100Hlg) with { FullRange = false };
         foreach ((byte stored, int expected) in new[] { ((byte)16, 0), ((byte)126, 128) })
@@ -290,9 +294,19 @@ public class JxlWritingCheckTests
             using Raster<Gray8> source = Raster.Create<Gray8>(64, 64, new Gray8(stored));
             source.Metadata.CodePoints = codes;
 
-            using Raster<Gray8> back = Raster.Load<Gray8>(Save(source, new JxlWriterOptions { Lossless = false }));
+            using Raster<Gray8> back = Raster.Load<Gray8>(Save(source, new JxlWriterOptions { Lossless = false, LossyMode = mode }));
 
             Assert.InRange((int)back.GetPixel(32, 32).L, Math.Max(0, expected - 3), expected + 3);
+
+            // The same with alpha, which keeps its samples, and from a raster large enough to be written in bands.
+            using Raster<GrayAlpha8> alpha = Raster.Create<GrayAlpha8>(600, 600, new GrayAlpha8(stored, 100));
+            alpha.Metadata.CodePoints = codes;
+
+            using Raster<RgbaF32> both = Raster.Load<RgbaF32>(Save(alpha, new JxlWriterOptions { Lossless = false, LossyMode = mode }));
+
+            RgbaF32 pixel = both.GetPixel(300, 300);
+            Assert.InRange(pixel.G * 255, expected - 3, expected + 3);
+            Assert.InRange(pixel.A * 255, 97, 103);
         }
     }
 

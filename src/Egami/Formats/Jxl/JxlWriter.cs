@@ -523,6 +523,12 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         private Cmyk16[]? _inks;
         private int _rows;
 
+        // Lossy coding without XYB expands narrow-range gray, which the file names full range; lossless keeps the samples.
+        private readonly ColorTransform? _fullSignal = lossyDistance > 0 && TPixel.Layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha
+            && start.Metadata.GetColorProfile() is { IsNarrowRange: true } narrow ? ColorTransform.Create(narrow, narrow.FullRange) : null;
+
+        private TPixel[]? _expanded;
+
         public override void WriteRow(ReadOnlySpan<TPixel> row)
         {
             if (_rows == start.Height)
@@ -548,6 +554,13 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
 
                 _rows++;
                 return;
+            }
+
+            if (_fullSignal is not null)
+            {
+                _expanded ??= new TPixel[start.Width];
+                _fullSignal.Apply<TPixel, TPixel>(row, _expanded);
+                row = _expanded;
             }
 
             switch (_planes.Kind)
@@ -582,7 +595,8 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         {
             ArgumentNullException.ThrowIfNull(raster);
             int threads = start.Context.MaxParallelism;
-            if (_black is not null || _planes.Kind != PixelChannelType.Unorm8 || _rows != 0 || (long)start.Width * start.Height < 1 << 18)
+            // The bands take the raster's own rows, so samples to expand go row by row.
+            if (_black is not null || _fullSignal is not null || _planes.Kind != PixelChannelType.Unorm8 || _rows != 0 || (long)start.Width * start.Height < 1 << 18)
             {
                 foreach (int y in base.WriteWhole(raster))
                 {
