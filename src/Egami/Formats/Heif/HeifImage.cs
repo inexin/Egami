@@ -187,11 +187,32 @@ internal abstract class HeifImage
     /// <summary>Gets the color the coded stream itself gives, for when there is no nclx property.</summary>
     private protected abstract Colors.ColorCodePoints StreamCodePoints { get; }
 
+    // Each orientation as the matrix that maps stored coordinates (x right, y down) to displayed ones, in EXIF order 1 to 8.
+    private static ReadOnlySpan<sbyte> Matrices => [1, 0, 0, 1, -1, 0, 0, 1, -1, 0, 0, -1, 1, 0, 0, -1, 0, 1, 1, 0, 0, -1, 1, 0, 0, -1, -1, 0, 0, 1, -1, 0];
+
+    /// <summary>Gets the orientation that shows pixels as <paramref name="first"/> and then <paramref name="second"/> do.</summary>
+    internal static ImageOrientation Combine(ImageOrientation first, ImageOrientation second)
+    {
+        ReadOnlySpan<sbyte> x = Matrices.Slice(4 * ((int)first - 1), 4), y = Matrices.Slice(4 * ((int)second - 1), 4);
+        return Of((y[0] * x[0]) + (y[1] * x[2]), (y[0] * x[1]) + (y[1] * x[3]), (y[2] * x[0]) + (y[3] * x[2]), (y[2] * x[1]) + (y[3] * x[3]));
+    }
+
+    private static ImageOrientation Of(int a, int b, int c, int d)
+    {
+        for (int o = 0; o < 8; o++)
+        {
+            if (Matrices[4 * o] == a && Matrices[(4 * o) + 1] == b && Matrices[(4 * o) + 2] == c && Matrices[(4 * o) + 3] == d)
+            {
+                return (ImageOrientation)(o + 1);
+            }
+        }
+
+        return ImageOrientation.Normal;
+    }
+
     /// <summary>Gets the EXIF orientation that rotating anticlockwise by <paramref name="quarterTurns"/>, then mirroring, gives.</summary>
     internal static ImageOrientation Orient(int quarterTurns, int? mirror)
     {
-        // Each orientation as the matrix that maps stored coordinates (x right, y down) to displayed ones, in EXIF order 1 to 8.
-        ReadOnlySpan<int> matrices = [1, 0, 0, 1, -1, 0, 0, 1, -1, 0, 0, -1, 1, 0, 0, -1, 0, 1, 1, 0, 0, -1, 1, 0, 0, -1, -1, 0, 0, 1, -1, 0];
         (int a, int b, int c, int d) = (1, 0, 0, 1);
         for (int i = 0; i < (quarterTurns & 3); i++)
         {
@@ -208,15 +229,7 @@ internal abstract class HeifImage
             (c, d) = (-c, -d);
         }
 
-        for (int o = 0; o < 8; o++)
-        {
-            if (matrices[4 * o] == a && matrices[(4 * o) + 1] == b && matrices[(4 * o) + 2] == c && matrices[(4 * o) + 3] == d)
-            {
-                return (ImageOrientation)(o + 1);
-            }
-        }
-
-        return ImageOrientation.Normal;
+        return Of(a, b, c, d);
     }
 
     /// <summary>Gets a parsed container's primary item, checking that it is one of <paramref name="types"/>.</summary>

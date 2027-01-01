@@ -369,6 +369,55 @@ public class HeifItemModelTests
     }
 
     [Theory]
+    [InlineData(1, ImageOrientation.Rotate180)]
+    [InlineData(1, ImageOrientation.Rotate90)]
+    [InlineData(3, ImageOrientation.FlipHorizontal)]
+    public void AnOrientationEditKeepsAGainMapStoredTurnedOverTheImage(byte turns, ImageOrientation orientation)
+    {
+        byte[] file = WithTurnedGainMap(turns);
+        using Raster before = Raster.Load(file);
+        byte[] output = Edit(file, m => m.SetOrientation(orientation));
+        using Raster after = Raster.Load(output);
+
+        Assert.Equal(orientation, after.Metadata.Exif!.Orientation);
+        GainMap expected = before.Metadata.GainMap!, actual = after.Metadata.GainMap!;
+        Assert.Equal((expected.Width, expected.Height), (actual.Width, actual.Height));
+        Assert.Equal(expected.Pixels.ToArray(), actual.Pixels.ToArray());
+    }
+
+    /// <summary>An AVIF that Egami saves with a gain map, its map item given an irot of its own.</summary>
+    private static byte[] WithTurnedGainMap(byte turns)
+    {
+        using Raster<Rgb8> map = Raster.Create<Rgb8>(16, 8);
+        for (int y = 0; y < map.Height; y++)
+        {
+            for (int x = 0; x < map.Width; x++)
+            {
+                map.Row(y)[x] = new Rgb8((byte)(x * 16), (byte)(y * 32), 7);
+            }
+        }
+
+        using Raster<Rgb8> picture = Raster.Create<Rgb8>(16, 8, new Rgb8(90, 90, 90));
+        picture.Metadata.GainMap = new GainMap(new GainMapInfo(), map);
+        using MemoryStream saved = new();
+        picture.Save(saved, AvifFormat.Info, new AvifWriterOptions { Lossless = true });
+
+        HeifFile heif = HeifFile.Parse(saved.ToArray(), "AVIF");
+        HeifItem tmap = heif.Items.Single(i => i.Type == HeifImage.Tmap);
+        uint gain = tmap.ReferencesOf(HeifImage.Dimg)![1];
+        List<byte[]> properties = [.. heif.Properties.Select(p => heif.Bytes.Span[p.Box.StartIndex..p.Box.EndIndex].ToArray())];
+        properties.Add([0, 0, 0, 9, (byte)'i', (byte)'r', (byte)'o', (byte)'t', turns]);
+        List<TestHeif.Item> items = [.. heif.Items.Select(i => new TestHeif.Item(
+            (int)i.Id,
+            IsoTypes.ToString(i.Type),
+            heif.ItemData(i).ToArray(),
+            [.. i.Associations.Select(a => (int)a.Index), .. i.Id == gain ? [properties.Count] : Array.Empty<int>()]))];
+        uint primary = heif.PrimaryItemId;
+        return TestHeif.Build(items, properties, (int)primary, [("dimg", (int)tmap.Id, [.. tmap.ReferencesOf(HeifImage.Dimg)!.Select(id => (int)id)])],
+            [[(int)tmap.Id, (int)primary]], "tmap");
+    }
+
+    [Theory]
     [InlineData(10, 8)]
     [InlineData(8, 10)]
     public void PremultipliedColorIsDividedByAlphaAtTheAlphasOwnDepth(int colorDepth, int alphaDepth)

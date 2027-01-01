@@ -3,7 +3,9 @@ using System.Text;
 using System.Text.Json;
 
 using Egami.Formats;
+using Egami.Formats.Avif;
 using Egami.Formats.Heif;
+using Egami.Tests.Formats.Heif;
 using Egami.Pixels;
 
 namespace Egami.Tests.Formats.Avif;
@@ -121,6 +123,44 @@ public class AvifOverlayTests
         Assert.Equal(255, actual.Row(0)[5].A);
         Assert.Equal(0, actual.Row(19)[39].A);
         Assert.Throws<NotSupportedException>(() => YuvRaster.Load(file));
+    }
+
+    /// <summary>
+    /// A layer with an alpha image and no nclx color property: it is converted as its own stream says, not as its alpha image's
+    /// stream says.
+    /// </summary>
+    [Fact]
+    public void ALayerWithAlphaKeepsItsOwnColorAndRange()
+    {
+        using Raster<Rgb8> picture = Raster.Create<Rgb8>(64, 64, new Rgb8(200, 60, 30));
+        using YuvRaster<byte> limited = YuvRaster.FromRaster(picture, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
+        using MemoryStream colorFile = new();
+        limited.Save(colorFile, AvifFormat.Info, new AvifWriterOptions { Lossless = true });
+        using Raster<Rgba8> translucent = Raster.Create<Rgba8>(64, 64, new Rgba8(1, 2, 3, 200));
+        using MemoryStream alphaFile = new();
+        translucent.Save(alphaFile, AvifFormat.Info, new AvifWriterOptions { Lossless = true });
+
+        (byte[] color, byte[][] colorProperties) = TestHeif.Primary(colorFile.ToArray());
+        HeifFile heif = HeifFile.Parse(alphaFile.ToArray(), "AVIF");
+        HeifItem alpha = heif.Items.Single(i => i.ReferencesOf(IsoTypes.Of("auxl")) is { Length: > 0 });
+        byte[][] alphaProperties = [.. heif.PropertiesOf(alpha).Select(p => heif.Bytes.Span[p.Property.Box.StartIndex..p.Property.Box.EndIndex].ToArray())];
+        byte[][] properties = [.. colorProperties.Where(p => !p.AsSpan(4, 4).SequenceEqual("colr"u8)), .. alphaProperties, TestHeif.Size(64, 64)];
+        int colorCount = properties.Length - alphaProperties.Length - 1;
+        byte[] canvas = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 64, 0, 64, 0, 0, 0, 0];
+        byte[] file = TestHeif.Build(
+            [
+                new(1, "av01", color, [.. Enumerable.Range(1, colorCount)]),
+                new(2, "av01", heif.ItemData(alpha).ToArray(), [.. Enumerable.Range(colorCount + 1, alphaProperties.Length)]),
+                new(3, "iovl", canvas, [properties.Length]),
+            ],
+            properties,
+            primary: 3,
+            [("dimg", 3, [1]), ("auxl", 2, [1])]);
+
+        using Raster<Rgba8> alone = Raster.Load<Rgba8>(colorFile.ToArray());
+        using Raster<Rgba8> drawn = Raster.Load<Rgba8>(file);
+        Rgba8 expected = alone.Row(32)[32], actual = drawn.Row(32)[32];
+        Assert.Equal((expected.R, expected.G, expected.B, (byte)200), (actual.R, actual.G, actual.B, actual.A));
     }
 
     /// <summary>
