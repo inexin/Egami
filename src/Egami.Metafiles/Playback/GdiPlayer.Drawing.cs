@@ -591,6 +591,11 @@ internal sealed partial class GdiPlayer
             _dc.Position = points[i];
         }
 
+        if (n > 0 && (types[0] & ~1) == 6)
+        {
+            _figureOpen = false; // it starts a figure of its own, not one more line of the bracket's last
+        }
+
         Draw(builder, closed: false, to: true);
     }
 

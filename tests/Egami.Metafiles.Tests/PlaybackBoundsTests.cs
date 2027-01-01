@@ -145,6 +145,20 @@ public class PlaybackBoundsTests
     }
 
     [Fact]
+    public void APolyDrawThatStartsWithAMoveStartsAFigureOfItsOwnInAPath()
+    {
+        byte[] file = Emf(
+            Record(59), Record(27, 20, 20), Record(54, 60, 20),
+            Record(56, 0, 0, 199, 199, 2, 100, 100, 140, 100, BitConverter.GetBytes(0x0206)),
+            Record(54, 140, 140), Record(60), Record(64, 0, 0, 199, 199));
+        using Raster<Rgba8> raster = Render(file);
+        Assert.True(Dark(raster, 40, 20));
+        Assert.False(Dark(raster, 80, 60));
+        Assert.True(Dark(raster, 120, 100));
+        Assert.True(Dark(raster, 140, 120));
+    }
+
+    [Fact]
     public void AnArcDrawsNoMoreThanTwoTurns()
     {
         byte[] file = Emf(Record(41, 100, 100, 50, 0f, 1e7f));
