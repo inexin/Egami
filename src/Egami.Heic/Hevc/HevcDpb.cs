@@ -95,6 +95,9 @@ internal sealed class HevcDpb
     /// <summary>Notes an end of sequence NAL unit: the next picture starts a new coded video sequence.</summary>
     internal void EndOfSequence() => _afterEndOfSequence = true;
 
+    /// <summary>Gets whether no picture has started yet, so that only an IRAP picture can be decoded.</summary>
+    internal bool AwaitsIrap => _first;
+
     /// <summary>
     /// Whether a picture is to be left out: one that comes before the first IRAP picture, where decoding starts, or a RASL picture
     /// of an IRAP picture that starts decoding (8.1.3), whose references were never decoded.
