@@ -27,6 +27,9 @@ internal sealed record MeasureScope(Rect Area, IReadOnlyList<MaskCoverage> Masks
     internal MeasureScope WithMask(MaskCoverage mask) => this with { Area = Area.Intersect(mask.Bounds), Masks = [.. Masks, mask] };
 
     internal MeasureScope OnChannels(ColorChannels channels) => this with { Channels = Channels & channels };
+
+    /// <summary>Gets whether the chain changes the raster that holds the frames where it lies, and a step reads that raster.</summary>
+    internal bool InPlace { get; init; }
 }
 
 /// <summary>Runs a measured step's per-frame result on the matching frame, for perFrame.</summary>
@@ -428,7 +431,7 @@ internal sealed class Histogram : IDisposable
 /// measured step on copies of the frames, the step measures the copies inside the scope, and the scope comes back with the step
 /// it resolved to in its place.
 /// </summary>
-internal sealed class MeasuredScopeOperation(IMeasuredScope scope) : IMeasuredStep
+internal sealed class MeasuredScopeOperation(IMeasuredScope scope) : IMeasuredStep, Geometry.IHoldsBuffers
 {
     public Size OutputSize(Size input) => throw new InvalidOperationException("A measured scope is never sized up front.");
 
@@ -440,10 +443,20 @@ internal sealed class MeasuredScopeOperation(IMeasuredScope scope) : IMeasuredSt
 
     internal IMeasuredScope Scope => scope;
 
+    // A measurement that failed leaves this step in the chain, with what the scope's steps took as they ran.
+    public void ReleaseBuffers() => (scope as Geometry.IHoldsBuffers)?.ReleaseBuffers();
+
     public IRasterOperation Measure<TPixel>(IReadOnlyList<PixelPlane<TPixel>> frames, EgamiContext context, CancellationToken cancellationToken)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        return scope.Resolve(frames, MeasureScope.Whole(frames[0].Width, frames[0].Height), context, cancellationToken);
+        return Measure(frames, inPlace: false, context, cancellationToken);
+    }
+
+    /// <summary>As <see cref="IMeasuredStep.Measure"/>; <paramref name="inPlace"/> is <see cref="MeasureScope.InPlace"/>.</summary>
+    internal IRasterOperation Measure<TPixel>(IReadOnlyList<PixelPlane<TPixel>> frames, bool inPlace, EgamiContext context, CancellationToken cancellationToken)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        return scope.Resolve(frames, MeasureScope.Whole(frames[0].Width, frames[0].Height) with { InPlace = inPlace }, context, cancellationToken);
     }
 
     /// <summary>Returns whether a planned sub-chain holds a measured step, directly or in a nested scope.</summary>
@@ -459,6 +472,31 @@ internal sealed class MeasuredScopeOperation(IMeasuredScope scope) : IMeasuredSt
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         List<IRasterOperation> resolved = [.. steps];
+        try
+        {
+            Resolve(resolved, frames, area, inner, context, cancellationToken);
+        }
+        catch
+        {
+            // The steps already resolved are in no chain yet, and may have run while a later one was measured.
+            for (int i = 0; i < resolved.Count; i++)
+            {
+                if (!ReferenceEquals(resolved[i], steps[i]))
+                {
+                    (resolved[i] as Geometry.IHoldsBuffers)?.ReleaseBuffers();
+                }
+            }
+
+            throw;
+        }
+
+        return resolved;
+    }
+
+    private static void Resolve<TPixel>(
+        List<IRasterOperation> resolved, IReadOnlyList<PixelPlane<TPixel>> frames, Rect area, MeasureScope inner, EgamiContext context, CancellationToken cancellationToken)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
         for (int k = 0; k < resolved.Count; k++)
         {
             if (resolved[k] is not (IScopedMeasuredStep or MeasuredScopeOperation))
@@ -481,9 +519,9 @@ internal sealed class MeasuredScopeOperation(IMeasuredScope scope) : IMeasuredSt
                     }
                 }
 
-                // Where a step reads the very raster these frames are, the copies stand in for its frames until the step is
+                // Where a step reads the very raster the chain is changing, the copies stand in for its frames until the step is
                 // measured, so it reads the pixels as the steps before have left them, as it will when the chain runs.
-                changing = k > 0 ? Changing(resolved, k + 1, frames[0]) : null;
+                changing = k > 0 && inner.InPlace ? Changing(resolved, k + 1, frames[0]) : null;
                 own = changing?.ExchangePlanes(copies);
                 for (int f = 0; f < copies.Count; f++)
                 {
@@ -508,12 +546,10 @@ internal sealed class MeasuredScopeOperation(IMeasuredScope scope) : IMeasuredSt
                 }
             }
         }
-
-        return resolved;
     }
 
     /// <summary>The raster that one of the first <paramref name="count"/> steps reads and that <paramref name="frame"/> is of.</summary>
-    private static Raster<TPixel>? Changing<TPixel>(IReadOnlyList<IRasterOperation> steps, int count, PixelPlane<TPixel> frame)
+    internal static Raster<TPixel>? Changing<TPixel>(IReadOnlyList<IRasterOperation> steps, int count, PixelPlane<TPixel> frame)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         for (int i = 0; i < count; i++)

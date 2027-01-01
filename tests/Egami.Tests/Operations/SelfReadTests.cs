@@ -114,6 +114,99 @@ public class SelfReadTests
         }
     }
 
+    [Fact]
+    public void DeriveMeasuresWhatItsStepsReadFromTheRasterAsItIs()
+    {
+        using Raster<Rgb8> raster = Ramp();
+        Rgb8[] before = raster.Row(0).ToArray();
+
+        // Derive changes a raster of its own, so a step that draws the source reads it unchanged.
+        using Raster<Rgb8> derived = raster.Derive(
+            o => o.Within(new Rect(0, 0, 4, 1), s => s.Invert().DrawImage(raster, new Point(2, 0)).AutoLevel()), TestContext.Current.CancellationToken);
+        using Raster<Rgb8> expected = raster.Derive(o => o.Invert().DrawImage(raster, new Point(2, 0)), TestContext.Current.CancellationToken);
+        expected.Apply(o => o.AutoLevel(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected.Row(0).ToArray(), derived.Row(0).ToArray());
+        Assert.Equal(before, raster.Row(0).ToArray());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AMeasuredStepInAScopeMaskedByTheRasterUsesTheMaskTheScopeStartedWith(bool nested)
+    {
+        using Raster<Rgb8> self = Ramp();
+        using Raster<Rgb8> other = Ramp();
+        using Raster<Rgb8> mask = Ramp();
+
+        Run(self, self);
+        Run(other, mask);
+
+        Assert.Equal(other.Row(0).ToArray(), self.Row(0).ToArray());
+
+        void Run(Raster<Rgb8> raster, Raster<Rgb8> coverage)
+        {
+            raster.Apply(
+                o => o.Within(new Mask(coverage) { Channel = MaskChannel.Red }, s =>
+                {
+                    if (nested)
+                    {
+                        s.Within(new Rect(0, 0, 4, 1), t => t.Invert().DrawImage(raster, new Point(2, 0)).AutoLevel());
+                    }
+                    else
+                    {
+                        s.Invert().DrawImage(raster, new Point(2, 0)).AutoLevel();
+                    }
+                }),
+                TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AScopeThatFailsWhileItIsMeasuredReturnsTheCopiesItsStepsTook(bool nested)
+    {
+        PooledPixelMemorySource memory = new() { PoolThresholdBytes = 1 };
+        EgamiContext context = new() { Memory = memory };
+        Raster<Rgb8> raster = Raster.Create(8, 8, new Rgb8(40, 90, 200), context);
+        raster.Frames.Add(raster.Frames[0]);
+        raster.Frames.Add(raster.Frames[0]);
+
+        // A copy a step takes on the first frame is kept for the frames after it, so the failure comes before the last one.
+        Assert.Throws<InvalidDataException>(() => raster.Apply(
+            o => o.Within(new Rect(0, 0, 8, 8), s =>
+            {
+                if (nested)
+                {
+                    // The masked scope is measured first, then run while the step after it is measured.
+                    s.Within(new Mask(raster) { Channel = MaskChannel.Red }, t => t.AutoLevel()).Add(new FailOnTheSecondFrame()).AutoLevel();
+                }
+                else
+                {
+                    s.DrawImage(raster, new Point(2, 0)).Add(new FailOnTheSecondFrame()).AutoLevel();
+                }
+            }),
+            TestContext.Current.CancellationToken));
+
+        raster.Dispose();
+        Assert.Equal(0, memory.Usage.LiveBlocks);
+    }
+
+    private sealed class FailOnTheSecondFrame : IRasterOperation
+    {
+        public Size OutputSize(Size input) => input;
+
+        public void Run<TPixel>(OperationInput<TPixel> input)
+            where TPixel : unmanaged, IPixelType<TPixel>
+        {
+            if (input.FrameIndex > 0)
+            {
+                throw new InvalidDataException();
+            }
+        }
+    }
+
     private static Raster<Rgb8> Ramp()
     {
         Raster<Rgb8> raster = Raster.Create<Rgb8>(4, 1);

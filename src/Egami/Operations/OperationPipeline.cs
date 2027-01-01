@@ -379,7 +379,9 @@ internal static class OperationPipeline
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
             // A scope copies frames to measure them, which the chain's budget counts.
             EgamiContext measuring = measured is Tone.MeasuredScopeOperation ? context with { Memory = memory } : context;
-            ((List<IRasterOperation>)Steps)[index] = measured.Measure(frames, measuring, cancellationToken);
+            ((List<IRasterOperation>)Steps)[index] = measured is Tone.MeasuredScopeOperation scoped
+                ? scoped.Measure(frames, ReadsChanging, measuring, cancellationToken)
+                : measured.Measure(frames, measuring, cancellationToken);
             if (TicksOf(this) is long[] ticks)
             {
                 ticks[index] += System.Diagnostics.Stopwatch.GetTimestamp() - started;
