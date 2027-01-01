@@ -94,6 +94,10 @@ internal static class CdrText
     /// <summary>The most characters one paragraph may hold; more is a broken count.</summary>
     private const int MaxCharacters = 1 << 20;
 
+    // What a body's parts count against the memory budget as they are kept: a paragraph, a run style, a run with its
+    // characters (two bytes each and a flag) and a fitted character's place.
+    private const long ParagraphBytes = 128, StyleBytes = 160, RunBytes = 128, CharacterBytes = 4, PlaceBytes = 16;
+
     /// <summary>Reads a font record (9.1); the first of an id wins.</summary>
     public static (ushort Id, CdrFont Font) ReadFont(ref CdrData data)
     {
@@ -153,18 +157,21 @@ internal static class CdrText
         return (name, name.StartsWith("GOST", StringComparison.Ordinal) ? (ushort)0xCC : charset);
     }
 
-    /// <summary>Reads a text body: its frame ids and paragraphs. Throws <see cref="CdrTruncatedException"/> when it ends early.</summary>
-    public static (List<uint> Frames, List<CdrTextParagraph> Paragraphs) Read(ReadOnlySpan<byte> bytes, int version)
+    /// <summary>
+    /// Reads a text body: its frame ids and paragraphs, counted in <paramref name="budget"/> as they are kept. Throws
+    /// <see cref="CdrTruncatedException"/> when it ends early.
+    /// </summary>
+    public static (List<uint> Frames, List<CdrTextParagraph> Paragraphs) Read(ReadOnlySpan<byte> bytes, int version, CdrBudget? budget = null)
     {
         CdrData data = new(bytes, version);
-        return version >= 1600 ? ReadJson(ref data)
-            : version >= 700 ? ReadBinary(ref data)
-            : version >= 600 ? ReadV6(ref data)
-            : ReadV5(ref data);
+        return version >= 1600 ? ReadJson(ref data, budget)
+            : version >= 700 ? ReadBinary(ref data, budget)
+            : version >= 600 ? ReadV6(ref data, budget)
+            : ReadV5(ref data, budget);
     }
 
     /// <summary>A text body of CorelDRAW 5 (cdr-v3-v6-note.md, 8.3): 16-bit counts, 36-byte run styles, 8-byte characters.</summary>
-    private static (List<uint>, List<CdrTextParagraph>) ReadV5(ref CdrData data)
+    private static (List<uint>, List<CdrTextParagraph>) ReadV5(ref CdrData data, CdrBudget? budget)
     {
         data.Skip(2);
         List<uint> frames = [];
@@ -184,6 +191,7 @@ internal static class CdrText
             List<CdrRunStyle> runs = [];
             for (int r = 0; r < runCount; r++)
             {
+                budget?.Charge(StyleBytes);
                 runs.Add(ReadV5RunStyle(ref data));
             }
 
@@ -198,7 +206,7 @@ internal static class CdrText
                 runOf[i] = data.U16() >> 4;
             }
 
-            paragraphs.Add(OldParagraph(style, characters, runOf, runs));
+            paragraphs.Add(OldParagraph(style, characters, runOf, runs, budget));
         }
 
         return (frames, paragraphs);
@@ -299,7 +307,7 @@ internal static class CdrText
     }
 
     /// <summary>A text body of CorelDRAW 6 (cdr-v3-v6-note.md, 8.4): 32-bit counts and 12-byte characters.</summary>
-    private static (List<uint>, List<CdrTextParagraph>) ReadV6(ref CdrData data)
+    private static (List<uint>, List<CdrTextParagraph>) ReadV6(ref CdrData data, CdrBudget? budget)
     {
         uint frameFlag = data.U32();
         data.Skip(24);
@@ -353,6 +361,7 @@ internal static class CdrText
                 data.Skip(44);
                 uint? fill = (flags & 0x10) != 0 ? data.U32() : null;
                 uint? outline = (flags & 0x20) != 0 ? data.U32() : null;
+                budget?.Charge(StyleBytes);
                 runs.Add(new CdrRunStyle { Font = font, Charset = charset, Size = size, Fill = fill, Outline = outline });
             }
 
@@ -369,7 +378,7 @@ internal static class CdrText
                 data.Skip(5);
             }
 
-            paragraphs.Add(OldParagraph(style, characters, runOf, runs));
+            paragraphs.Add(OldParagraph(style, characters, runOf, runs, budget));
         }
 
         return (frames, paragraphs);
@@ -379,8 +388,9 @@ internal static class CdrText
     /// A paragraph of CorelDRAW 4 to 6 text: one-byte characters split into runs by their run style index; a CR followed by LF
     /// is one line break (8.1, 8.3).
     /// </summary>
-    internal static CdrTextParagraph OldParagraph(uint style, ReadOnlySpan<byte> characters, ReadOnlySpan<int> runOf, List<CdrRunStyle> runs)
+    internal static CdrTextParagraph OldParagraph(uint style, ReadOnlySpan<byte> characters, ReadOnlySpan<int> runOf, List<CdrRunStyle> runs, CdrBudget? budget = null)
     {
+        budget?.Charge(ParagraphBytes);
         List<CdrTextRun> result = [];
         RunBuilder current = new();
         int currentRun = -1;
@@ -394,7 +404,7 @@ internal static class CdrText
             int run = runOf[i];
             if (run != currentRun && current.Length > 0)
             {
-                current.Take(result, currentRun, runs);
+                current.Take(result, currentRun, runs, budget);
             }
 
             currentRun = run;
@@ -403,7 +413,7 @@ internal static class CdrText
 
         if (current.Length > 0)
         {
-            current.Take(result, currentRun, runs);
+            current.Take(result, currentRun, runs, budget);
         }
 
         return new CdrTextParagraph(style, CdrRunStyle.None, result, null);
@@ -542,8 +552,9 @@ internal static class CdrText
             }
         }
 
-        public void Take(List<CdrTextRun> runs, int run, List<CdrRunStyle> styles)
+        public void Take(List<CdrTextRun> runs, int run, List<CdrRunStyle> styles, CdrBudget? budget)
         {
+            budget?.Charge(RunBytes + (CharacterBytes * _text.Length));
             runs.Add(new CdrTextRun(_text.ToString(), run >= 0 && run < styles.Count ? styles[run] : CdrRunStyle.None, _anyByte ? [.. _oneByte] : null));
             _text.Clear();
             _oneByte.Clear();
@@ -551,7 +562,7 @@ internal static class CdrText
         }
     }
 
-    private static (List<uint>, List<CdrTextParagraph>) ReadBinary(ref CdrData data)
+    private static (List<uint>, List<CdrTextParagraph>) ReadBinary(ref CdrData data, CdrBudget? budget)
     {
         int v = data.Version;
         uint frameFlag = data.U32();
@@ -602,10 +613,11 @@ internal static class CdrText
             List<CdrRunStyle> runs = [];
             for (int r = 0; r < runCount; r++)
             {
+                budget?.Charge(StyleBytes);
                 runs.Add(ReadRunStyle(ref data));
             }
 
-            paragraphs.Add(ReadCharacters(ref data, style, CdrRunStyle.None, runs, fitted));
+            paragraphs.Add(ReadCharacters(ref data, style, CdrRunStyle.None, runs, fitted, budget));
         }
 
         return (frames, paragraphs);
@@ -685,8 +697,9 @@ internal static class CdrText
     /// A paragraph's characters (9.4, step 3d of 9.5): the descriptors, the bytes, a zero byte and, for fitted text, each
     /// character's place; split into runs by the descriptors' run index.
     /// </summary>
-    private static CdrTextParagraph ReadCharacters(ref CdrData data, uint style, CdrRunStyle paragraphDefault, List<CdrRunStyle> runs, bool fitted)
+    private static CdrTextParagraph ReadCharacters(ref CdrData data, uint style, CdrRunStyle paragraphDefault, List<CdrRunStyle> runs, bool fitted, CdrBudget? budget)
     {
+        budget?.Charge(ParagraphBytes);
         int v = data.Version;
         int descriptorSize = v >= 1200 ? 8 : 4;
         int count = Count(ref data, descriptorSize);
@@ -711,6 +724,7 @@ internal static class CdrText
         List<CdrFittedChar>? places = null;
         if (fitted)
         {
+            budget?.Charge(PlaceBytes * count);
             places = [];
             for (int i = 0; i < count; i++)
             {
@@ -729,7 +743,7 @@ internal static class CdrText
             int run = (int)((descriptor >> 16) & 0xFE) / 2;
             if (run != currentRun && current.Length > 0)
             {
-                current.Take(result, currentRun, runs);
+                current.Take(result, currentRun, runs, budget);
             }
 
             currentRun = run;
@@ -755,14 +769,14 @@ internal static class CdrText
 
         if (current.Length > 0)
         {
-            current.Take(result, currentRun, runs);
+            current.Take(result, currentRun, runs, budget);
         }
 
         return new CdrTextParagraph(style, paragraphDefault, result, places);
     }
 
     /// <summary>A text body of X6 and later (9.5): the run styles are JSON strings.</summary>
-    private static (List<uint>, List<CdrTextParagraph>) ReadJson(ref CdrData data)
+    private static (List<uint>, List<CdrTextParagraph>) ReadJson(ref CdrData data, CdrBudget? budget)
     {
         int v = data.Version;
         uint frameFlag = data.U32();
@@ -810,10 +824,11 @@ internal static class CdrText
                     data.Skip((int)Math.Min(data.U32() * 2L, data.Remaining));
                 }
 
+                budget?.Charge(StyleBytes);
                 runs.Add(flag1 != 0 || (flag2 & 0x04) != 0 ? JsonStyle(JsonString(ref data), paragraphDefault) : paragraphDefault);
             }
 
-            paragraphs.Add(ReadCharacters(ref data, style, paragraphDefault, runs, fitted));
+            paragraphs.Add(ReadCharacters(ref data, style, paragraphDefault, runs, fitted, budget));
         }
 
         return (frames, paragraphs);

@@ -32,7 +32,7 @@ internal sealed partial class Renderer
                 return;
             }
 
-            (int Count, long Held) body = Save(canvas);
+            (int Count, Open Held) body = Save(canvas);
             if (world is Matrix3x2 matrix)
             {
                 canvas.Concat(matrix);
@@ -45,7 +45,7 @@ internal sealed partial class Renderer
 
         Effect effect = layer.Effects[count - 1];
         Count(1);
-        (int Count, long Held) saved = Save(canvas);
+        (int Count, Open Held) saved = Save(canvas);
         switch (effect.Kind)
         {
             case EffectKind.Transform:
@@ -237,10 +237,11 @@ internal sealed partial class Renderer
         }
 
         _filtered = true;
-        Hold(whole);
+        Hold(whole, _pixelBytes);
 
         // The buffer lives only while the layer is filtered, when the layers inside it are gone again.
-        CheckHeld(_held + (long)Math.Min(buffer, long.MaxValue / 64));
+        long beyond = (long)Math.Min(buffer, long.MaxValue / 128);
+        CheckHeld(new Open(_held.Pixels + beyond, Plus(_held.Bytes, beyond, _pixelBytes)));
         Count(double.IsFinite(pixels) ? (long)Math.Min(pixels / PixelsPerWork, int.MaxValue) * steps.Count : 0);
         CountPixels(double.IsFinite(beside) ? (long)Math.Clamp(beside, 0, long.MaxValue / 64) : long.MaxValue / 64);
         if (shadows || _window is not null || area.X < shown.X || area.Y < shown.Y || area.Right > shown.Right || area.Bottom > shown.Bottom)

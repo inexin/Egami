@@ -1,6 +1,8 @@
 using System.Buffers;
 using System.Text;
 
+using Egami.Colors;
+using Egami.Drawing;
 using Egami.Pixels;
 
 namespace Egami.VectorFormats.Tests;
@@ -476,6 +478,122 @@ public class LottieBoundsTests
 
         LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero, Guarded()));
         Assert.Equal("MaxDrawingWork", thrown.LimitName);
+    }
+
+    [Fact]
+    public void MeasuringInsideAFilteredPrecompositionCountsAsWork()
+    {
+        // Eight precompositions, one in another, each with 32 effects in 16 runs: the shapes at the bottom are looked at for
+        // every run at every level.
+        string half = Effect("ADBE Geometry2", "[0,0]", "[0,0]", "0", "100", "100", "0", "0", "0", "99");
+        string effects = List(16, _ => Blur(1) + "," + half);
+        string copies = """{"ty":"rp","c":{"a":0,"k":1000},"tr":{}}""";
+        string shapes = List(4, _ => "{\"ty\":\"gr\",\"it\":[" + Box + "," + copies + ",{\"ty\":\"tr\"}]}");
+        (string, string)[] compositions =
+        [
+            .. Enumerable.Range(0, 7).Select(i => ($"c{i}", Nested($"c{i + 1}", 100, 100, effects: effects))),
+            ("c7", Shapes(shapes)),
+        ];
+        LottieAnimation animation = Load(Anim(Nested("c0", 100, 100, effects: effects), Compositions(compositions)));
+
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero, Guarded()));
+        Assert.Equal("MaxDrawingWork", thrown.LimitName);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LayersOpenAtOnceStayWithinTheContextsMemory(bool deep)
+    {
+        // Twelve see-through precompositions of 512 pixels square, one in another, each drawn over a solid: 3 million pixels
+        // open at once, 12 MB of bytes and 48 MB of floats.
+        string empty = ",\"assets\":[" + List(12, i => $$$$"""{"id":"c{{{{i}}}}","layers":[{{{{Nested($"c{i + 1}", 512, 512, opacity: 99)}}}},{{{{Solid("", width: 512, height: 512)}}}}]}""")
+            + ",{\"id\":\"c12\",\"layers\":[" + Solid("", width: 512, height: 512) + "]}]";
+        LottieAnimation animation = Load(Anim(Nested("c0", 512, 512), empty, 512, 512));
+        static EgamiContext Within(long bytes) => new() { Limits = SafetyLimits.Default with { MaxTotalBytes = bytes } };
+
+        // A limit of 32 MB holds the layers of bytes and not those of floats.
+        LottieRenderOptions options = new() { Context = Within(deep ? 32 << 20 : 8 << 20) };
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() =>
+        {
+            if (deep)
+            {
+                animation.Rasterize<RgbaF32>(TimeSpan.Zero, options).Dispose();
+            }
+            else
+            {
+                animation.Rasterize<Rgba8>(TimeSpan.Zero, options).Dispose();
+            }
+        });
+
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), thrown.LimitName);
+    }
+
+    [Theory]
+    [InlineData("gray", 8)]
+    [InlineData("rgba16", 32)]
+    [InlineData("rgba16 canvas", 32)]
+    [InlineData("masked", 2)]
+    [InlineData("ink canvas", 24)]
+    public void LayersAreCountedAsTheRastersThatHoldThem(string what, int megabytes)
+    {
+        // Layers are 4 bytes a pixel over 8-bit pictures, 16 over deeper ones, and a soft mask is drawn in 16 whatever the
+        // picture: none of these is counted at the size of the picture's own pixel.
+        string empty = ",\"assets\":[" + List(12, i => $$$$"""{"id":"c{{{{i}}}}","layers":[{{{{Nested($"c{i + 1}", 512, 512, opacity: 99)}}}},{{{{Solid("", width: 512, height: 512)}}}}]}""")
+            + ",{\"id\":\"c12\",\"layers\":[" + Solid("", width: 512, height: 512) + "]}]";
+        string square = """{"c":true,"v":[[0,0],[512,0],[512,512],[0,512]],"i":[[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0]]}""";
+        string mask = $$$$""","hasMask":true,"masksProperties":[{"mode":"a","pt":{{{{Value(square)}}}},"o":{{{{Value("100")}}}},"f":{{{{Value("[1,1]")}}}}}]""";
+        LottieAnimation animation = Load(what == "masked"
+            ? Anim(Solid("", width: 512, height: 512, more: mask), width: 512, height: 512)
+            : Anim(Nested("c0", 512, 512), empty, 512, 512));
+        LottieRenderOptions options = new() { Context = new() { Limits = SafetyLimits.Default with { MaxTotalBytes = megabytes << 20 } } };
+
+        LimitExceededException thrown = Assert.Throws<LimitExceededException>(() =>
+        {
+            switch (what)
+            {
+                case "gray":
+                    animation.Rasterize<Gray8>(TimeSpan.Zero, options).Dispose();
+                    break;
+                case "rgba16":
+                    animation.Rasterize<Rgba16>(TimeSpan.Zero, options).Dispose();
+                    break;
+                case "rgba16 canvas":
+                    {
+                        using Raster<Rgba16> raster = Raster.Create<Rgba16>(512, 512);
+                        using RasterCanvas<Rgba16> canvas = new(raster);
+                        LottieAnimation limited = LottieAnimation.Load(Encoding.UTF8.GetBytes(Anim(Nested("c0", 512, 512), empty, 512, 512)), new LottieLoadOptions { Context = options.Context });
+                        limited.Draw(canvas, new RectF(0, 0, 512, 512));
+                        break;
+                    }
+
+                case "ink canvas":
+                    {
+                        // Four 16-bit plates and the alpha plane: 10 bytes a pixel.
+                        using InkRaster plates = new(InkSet.FromProfile(ColorProfile.Fogra39), 512, 512, InkDepth.Unorm16);
+                        using InkCanvas canvas = new(plates);
+                        LottieAnimation limited = LottieAnimation.Load(Encoding.UTF8.GetBytes(Anim(Nested("c0", 512, 512), empty, 512, 512)), new LottieLoadOptions { Context = options.Context });
+                        limited.Draw(canvas, new RectF(0, 0, 512, 512));
+                        break;
+                    }
+
+                default:
+                    animation.Rasterize<Rgba8>(TimeSpan.Zero, options).Dispose();
+                    break;
+            }
+        });
+
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), thrown.LimitName);
+    }
+
+    [Fact]
+    public void AMattesRasterIsCountedOnce()
+    {
+        // A matted solid of 512 pixels square: a layer of 4 bytes a pixel and the matte's raster of 16.
+        string matted = Solid("", width: 512, height: 512, more: ",\"td\":1") + "," + Solid("", width: 512, height: 512, more: ",\"tt\":1");
+        LottieRenderOptions options = new() { Context = new() { Limits = SafetyLimits.Default with { MaxTotalBytes = 6 << 20 } } };
+
+        Load(Anim(matted, width: 512, height: 512)).Rasterize<Rgba8>(TimeSpan.Zero, options).Dispose();
     }
 
     // A precomposition of 200 pixels over a picture of 100, 50 past it on every side, blurred.

@@ -498,30 +498,48 @@ internal sealed partial class Reader
         // A slot gives another picture; the box keeps the asset's size where the slot names none.
         JsonElement source = asset;
         ReadOnlyMemory<byte>? picture = null;
+        (float Width, float Height) named = (float.NaN, float.NaN);
+
+        // The slot that gives the picture, which every asset of it then shares.
+        string? givenBy = null;
         if (Text(asset, "sid") is string sid)
         {
-            if (_slots.TryGetValue(sid, out JsonElement slot) && KindOf(slot) == SlotKind.Picture)
+            if (_slots.TryGetValue(sid, out JsonElement slot) && KindOfSlot(sid, slot) == SlotKind.Picture)
             {
                 source = slot;
+                givenBy = sid;
                 _taken.Add(sid);
+                if (!_slotBoxes.TryGetValue(sid, out named))
+                {
+                    _slotBoxes[sid] = named = (Number(slot, "w", float.NaN), Number(slot, "h", float.NaN));
+                }
             }
 
             if (_pictures.TryGetValue(sid, out ReadOnlyMemory<byte> given))
             {
                 picture = given;
+                givenBy = sid;
                 _takenPictures.Add(sid);
             }
         }
 
         if (!_images.TryGetValue(id, out Raster<Rgba8>? image))
         {
-            image = picture is ReadOnlyMemory<byte> bytes ? Decode(bytes.ToArray()) : LoadImage(source);
+            if (givenBy is null || !_slotImages.TryGetValue(givenBy, out image))
+            {
+                image = picture is ReadOnlyMemory<byte> bytes ? Decode(bytes.ToArray()) : LoadImage(source);
+                if (givenBy is not null)
+                {
+                    _slotImages[givenBy] = image;
+                }
+            }
+
             _images[id] = image;
         }
 
         layer.Image = image;
-        layer.Width = Math.Max(0, Number(source, "w", Number(asset, "w", image?.Width ?? 0)));
-        layer.Height = Math.Max(0, Number(source, "h", Number(asset, "h", image?.Height ?? 0)));
+        layer.Width = Math.Max(0, float.IsNaN(named.Width) ? Number(asset, "w", image?.Width ?? 0) : named.Width);
+        layer.Height = Math.Max(0, float.IsNaN(named.Height) ? Number(asset, "h", image?.Height ?? 0) : named.Height);
     }
 
     private Raster<Rgba8>? LoadImage(JsonElement asset)
@@ -878,21 +896,27 @@ internal sealed partial class Reader
             _taken.Add(sid);
         }
 
-        if (!found || !g.TryGetProperty("k", out JsonElement k))
+        GradientSource? source = null;
+        if (found && (from is null || !_slotGradients.TryGetValue(from, out source)))
+        {
+            source = SourceOf(g);
+            if (from is not null)
+            {
+                _slotGradients[from] = source;
+            }
+        }
+
+        if (source is not GradientSource gradient)
         {
             _report.Warn("Lottie.Unsupported", "A gradient without colours was left out.");
             return null;
         }
 
-        // A slot's gradient brings its own number of stops.
-        float stops = Number(g, "p");
-        JsonElement colors = Resolve(k);
-        if (colors.ValueKind == JsonValueKind.Object && colors.TryGetProperty("k", out JsonElement inner) && inner.ValueKind == JsonValueKind.Object)
-        {
-            stops = Number(colors, "p", stops);
-            colors = inner;
-        }
+        GradientColors colors = ColorsOf(gradient.Colors,
+            gradient.Named is string named ? (named, SlotRoute.GradientColors) : from is not null ? (from, SlotRoute.Gradient) : null);
 
+        // A slot's gradient brings its own number of stops.
+        float stops = colors.Stops ?? gradient.Stops;
         return new ShapeItem
         {
             Kind = kind,
@@ -900,13 +924,50 @@ internal sealed partial class Reader
             Opacity = opacity,
             FillRule = Rule(item),
             ColorStops = (int)Math.Clamp(stops, 0, 10_000),
-            Gradient = ReadProperty(colors, from, []),
+            Gradient = Animated(colors.Colors, colors.Slot, []),
             Radial = Number(item, "t", 1) == 2,
             Start = property("s", [0, 0]),
             End = property("e", [0, 0]),
             HighlightLength = property("h", [0]),
             HighlightAngle = property("a", [0]),
         };
+    }
+
+    private GradientSource? SourceOf(JsonElement g)
+    {
+        if (!g.TryGetProperty("k", out JsonElement k))
+        {
+            return null;
+        }
+
+        JsonElement colors = Resolve(k, out string? named);
+        return new GradientSource(Number(g, "p"), colors, named);
+    }
+
+    // Colours may come wrapped in an object with their own number of stops; slot is where they came from.
+    private GradientColors ColorsOf(JsonElement colors, (string Id, SlotRoute Route)? slot)
+    {
+        if (slot is { } from && _slotColors.TryGetValue(from, out GradientColors known))
+        {
+            return known;
+        }
+
+        float? stops = null;
+        if (colors.ValueKind == JsonValueKind.Object && colors.TryGetProperty("k", out JsonElement inner) && inner.ValueKind == JsonValueKind.Object)
+        {
+            float count = Number(colors, "p", float.NaN);
+            stops = float.IsNaN(count) ? null : count;
+            colors = inner;
+        }
+
+        colors = Resolve(colors, out string? own);
+        GradientColors made = new(stops, colors, own is null ? slot : (own, SlotRoute.Property));
+        if (slot is { } key)
+        {
+            _slotColors[key] = made;
+        }
+
+        return made;
     }
 
     private ShapeItem Stroked(JsonElement item, ShapeItem paint)
@@ -978,15 +1039,21 @@ internal sealed partial class Reader
         return property;
     }
 
-    private Loop? LoopOf(JsonElement property)
+    private Loop? LoopOf(JsonElement property) => LoopOf(ScriptOf(property));
+
+    private Loop? LoopOf(string? script) => script is null ? null : Loop.Parse(script, _rate, _layerIn, _layerOut);
+
+    // The property's expression, where it is short enough to be a loop.
+    private static string? ScriptOf(JsonElement property)
         => property.ValueKind == JsonValueKind.Object && property.TryGetProperty("x", out JsonElement x) && x.ValueKind == JsonValueKind.String && String(x) is string script
-            ? Loop.Parse(script, _rate, _layerIn, _layerOut)
+            && script.Length <= Loop.MaxLength
+            ? script
             : null;
 
     // A shape only repeats its keyframes, so a loop that adds on is said to be left out.
-    private Loop? PathLoop(JsonElement property)
+    private Loop? PathLoop(string? script)
     {
-        Loop? loop = LoopOf(property);
+        Loop? loop = LoopOf(script);
         if (loop is { Adds: true })
         {
             _report.Warn("Lottie.Expression", "A loop that adds on to its keyframes is not played so on a shape path.");
@@ -996,71 +1063,59 @@ internal sealed partial class Reader
     }
 
     /// <summary>Reads an animatable number or vector; a fixed one lacking components takes them from <paramref name="fallback"/>.</summary>
-    private Animatable ReadProperty(JsonElement property, params float[] fallback) => ReadProperty(property, null, fallback);
-
-    // gradient names the slot a gradient's colours came with, where the property itself names none.
-    private Animatable ReadProperty(JsonElement property, string? gradient, float[] fallback)
+    private Animatable ReadProperty(JsonElement property, params float[] fallback)
     {
-        // A slot's keyframes and numbers are read once, however many properties take them.
         property = Resolve(property, out string? slot);
-        Animatable read;
-        if (slot is not null && _slotKeys.TryGetValue(slot, out Keyframe[]? keys))
-        {
-            read = new Animatable(keys);
-        }
-        else
-        {
-            read = ReadValues(property, fallback, slot is not null ? (slot, false) : gradient is not null ? (gradient, true) : null);
-            if (slot is not null && read.IsAnimated && read.Keys is Keyframe[] made)
-            {
-                _slotKeys[slot] = made;
-            }
-        }
-
-        if (read.IsAnimated)
-        {
-            read.Loop = LoopOf(property);
-        }
-
-        return read;
+        return Animated(property, slot is null ? null : (slot, SlotRoute.Property), fallback);
     }
 
-    private Animatable ReadValues(JsonElement property, float[] fallback, (string Id, bool Gradient)? slot)
+    // The property's value, already resolved; slot says where it came from, and a slot's is read once.
+    private Animatable Animated(JsonElement property, (string Id, SlotRoute Route)? slot, float[] fallback)
+    {
+        PropertyValue value;
+        if (slot is not { } key)
+        {
+            value = ReadValues(property);
+        }
+        else if (!_slotValues.TryGetValue(key, out value))
+        {
+            _slotValues[key] = value = ReadValues(property);
+        }
+
+        if (value.Keys is Keyframe[] keys)
+        {
+            return new Animatable(keys) { Loop = LoopOf(value.Script) };
+        }
+
+        if (value.Numbers is not float[] numbers)
+        {
+            return new Animatable(fallback);
+        }
+
+        if (numbers.Length < fallback.Length)
+        {
+            float[] filled = [.. fallback];
+            numbers.CopyTo(filled, 0);
+            numbers = filled;
+        }
+
+        return new Animatable(numbers);
+    }
+
+    private static PropertyValue ReadValues(JsonElement property)
     {
         JsonElement k = property;
         if (property.ValueKind == JsonValueKind.Object && !property.TryGetProperty("k", out k))
         {
-            return new Animatable(fallback);
+            return default;
         }
 
         if (k.ValueKind == JsonValueKind.Array && k.GetArrayLength() > 0 && k[0].ValueKind == JsonValueKind.Object)
         {
-            return ReadKeyframes(k) is Keyframe[] keys ? new Animatable(keys) : new Animatable(fallback);
+            return ReadKeyframes(k) is Keyframe[] keys ? new PropertyValue(keys, null, ScriptOf(property)) : default;
         }
 
-        float[]? value;
-        if (slot is not (string, bool) key)
-        {
-            value = Numbers(k);
-        }
-        else if (!_slotNumbers.TryGetValue(key, out value))
-        {
-            _slotNumbers[key] = value = Numbers(k);
-        }
-
-        if (value is null)
-        {
-            return new Animatable(fallback);
-        }
-
-        if (value.Length < fallback.Length)
-        {
-            float[] filled = [.. fallback];
-            value.CopyTo(filled, 0);
-            value = filled;
-        }
-
-        return new Animatable(value);
+        return new PropertyValue(null, Numbers(k), null);
     }
 
     private static Keyframe[]? ReadKeyframes(JsonElement k)
@@ -1147,12 +1202,13 @@ internal sealed partial class Reader
         }
 
         // A slot's path is read once; each layer still counts its own loop from where it starts.
-        if (!_slotPaths.TryGetValue((slot, closed, _absoluteTangents), out AnimatablePath? shared))
+        if (!_slotPaths.TryGetValue((slot, closed, _absoluteTangents), out (AnimatablePath Path, string? Script) shared))
         {
-            _slotPaths[(slot, closed, _absoluteTangents)] = shared = ReadPathValue(property, closed);
+            AnimatablePath path = ReadPathValue(property, closed);
+            _slotPaths[(slot, closed, _absoluteTangents)] = shared = (path, path.IsAnimated ? ScriptOf(property) : null);
         }
 
-        return shared.IsAnimated ? shared.WithLoop(PathLoop(property)) : shared;
+        return shared.Path.IsAnimated ? shared.Path.WithLoop(PathLoop(shared.Script)) : shared.Path;
     }
 
     private AnimatablePath ReadPathValue(JsonElement property, bool? closed)
@@ -1223,7 +1279,7 @@ internal sealed partial class Reader
             keys[n] = key;
         }
 
-        return new AnimatablePath(keys) { Loop = PathLoop(property) };
+        return new AnimatablePath(keys) { Loop = PathLoop(ScriptOf(property)) };
     }
 
     // A Bézier object, or the array of one a keyframe holds.

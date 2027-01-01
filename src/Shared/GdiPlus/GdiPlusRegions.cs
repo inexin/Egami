@@ -23,14 +23,19 @@ internal static class GdiPlusRegions
     /// <summary>CombineModeComplement: the right region less the left.</summary>
     public const int Complement = 5;
 
+    /// <summary>The square two million units wide that stands for the infinite region in Xor, Exclude and Complement.</summary>
+    public static Path Huge { get; } = Path.Rect(new RectF(-1e6f, -1e6f, 2e6f, 2e6f));
+
+    /// <summary>Returns whether a mode runs the path solver on <see cref="Huge"/> where an operand is infinite.</summary>
+    public static bool FillsInfinite(int mode) => mode is Xor or Exclude or Complement;
+
     /// <summary>
     /// Combines two regions (null is infinite) by a GDI+ combine mode: 0 Replace, 1 Intersect, 2 Union, 3 Xor, 4 Exclude,
-    /// 5 Complement. An infinite operand of Xor, Exclude or Complement stands for a square two million units wide.
+    /// 5 Complement. An infinite operand of Xor, Exclude or Complement stands for <see cref="Huge"/>.
     /// </summary>
     public static Path? Combine(Path? left, Path? right, int mode)
     {
-        Path huge = Path.Rect(new RectF(-1e6f, -1e6f, 2e6f, 2e6f));
-        Path l = left ?? huge, r = right ?? huge;
+        Path l = left ?? Huge, r = right ?? Huge;
         return mode switch
         {
             Replace => right,

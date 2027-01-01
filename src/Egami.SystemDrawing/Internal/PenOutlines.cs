@@ -6,9 +6,9 @@ namespace Egami.SystemDrawing.Internal;
 /// <summary>What a pen draws along a path: the shared GDI+ pen geometry, and the line stopping short of a custom cap.</summary>
 internal static class PenOutlines
 {
-    public static GdiPlusPenOutline Outline(Path path, GdiPlusPen pen, float width)
+    public static GdiPlusPenOutline Outline(Path path, GdiPlusPen pen, float width, float scale)
     {
-        GdiPlusPenOutline whole = GdiPlusPens.Outline(path, pen, width);
+        GdiPlusPenOutline whole = GdiPlusPens.Outline(path, pen, width, scale);
         float start = Inset(pen.StartCap, pen.CustomStartCap, width), end = Inset(pen.EndCap, pen.CustomEndCap, width);
         if (start <= 0 && end <= 0)
         {
@@ -29,8 +29,8 @@ internal static class PenOutlines
             }
         }
 
-        GdiPlusPenOutline shortened = GdiPlusPens.Outline(builder.ToPath(path.FillRule), pen, width);
-        return new GdiPlusPenOutline(shortened.Outline, shortened.Clip, whole.Caps);
+        GdiPlusPenOutline shortened = GdiPlusPens.Outline(builder.ToPath(path.FillRule), pen, width, scale);
+        return shortened with { Caps = whole.Caps };
     }
 
     private static float Inset(int cap, GdiPlusCustomCap? custom, float width)

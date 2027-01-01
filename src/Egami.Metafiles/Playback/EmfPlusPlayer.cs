@@ -256,11 +256,14 @@ internal sealed partial class EmfPlusPlayer
             _state = _state with { Stacked = [] };
         }
 
-        if (device is not null && mode is >= GdiPlusRegions.Intersect and <= GdiPlusRegions.Complement
-            && _state.Clip is Path current && !PathOverlaps.Fits(current, device))
+        // The modes that fill an infinite side stand a huge square in for it, and the solver works on that too.
+        Path? infinite = GdiPlusRegions.FillsInfinite(mode) ? GdiPlusRegions.Huge : null;
+        if (mode is >= GdiPlusRegions.Intersect and <= GdiPlusRegions.Complement
+            && (_state.Clip ?? infinite) is Path current && (device ?? infinite) is Path operand
+            && !PathOverlaps.Fits(current, operand))
         {
             WarnOnce("Metafile.BadRecord", "A clip whose outlines cross too often to combine was applied on its own or left out.", "costly-region");
-            if (mode == GdiPlusRegions.Intersect && _state.Stacked.Length < 64)
+            if (mode == GdiPlusRegions.Intersect && device is not null && _state.Stacked.Length < 64)
             {
                 _state = _state with { Stacked = _state.Stacked.Add(device) };
                 ApplyClip();

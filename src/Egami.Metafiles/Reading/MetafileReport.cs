@@ -1,3 +1,5 @@
+using Egami.GdiPlus;
+
 namespace Egami.Metafiles.Reading;
 
 /// <summary>Collects what a load or a playback skipped, as warnings with Metafile.* ids, and hands them to the context.</summary>
@@ -9,6 +11,9 @@ internal sealed class MetafileReport
     private readonly List<EgamiDiagnostic> _warnings = [];
     private long _decoded;
     private long _nested;
+
+    /// <summary>What the compound pens of one playback may still cost, nested metafiles included.</summary>
+    public GdiPlusPenBudget Pens { get; } = new();
 
     /// <summary>
     /// Counts a bitmap's pixels toward what one playback, nested metafiles included, decodes in all. False, with nothing counted
