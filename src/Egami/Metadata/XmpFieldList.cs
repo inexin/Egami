@@ -39,6 +39,16 @@ internal sealed class XmpFieldList : IReadOnlyList<XmpField>
         _fields.Add(field);
     }
 
+    /// <summary>
+    /// Replaces the fields with <paramref name="fields"/>, whose names the caller knows to differ, without reading their names.
+    /// </summary>
+    public void Reset(IEnumerable<XmpField> fields)
+    {
+        _fields.Clear();
+        _fields.AddRange(fields);
+        _positions = null;
+    }
+
     public bool Remove(XmpField field) => Dropped(_fields.Remove(field) ? 1 : 0) > 0;
 
     public int RemoveAll(Predicate<XmpField> match) => Dropped(_fields.RemoveAll(match));

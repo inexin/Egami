@@ -196,6 +196,29 @@ public class XmpTests
     }
 
     [Fact]
+    [Trait("Category", "Timing")]
+    public async Task APacketOfManyPropertiesSplitsPromptly()
+    {
+        const int Properties = 100_000;
+        const string Ns = "http://example.com/ns/";
+        XmpData xmp = new();
+        for (int i = 0; i < Properties; i++)
+        {
+            xmp.Set(new XmpName(Ns, "P" + i.ToString("D6", CultureInfo.InvariantCulture)), new string('v', 1 + (i / 1000)));
+        }
+
+        ReadOnlyMemory<byte> packet = xmp.ToBytes();
+        Task<(ReadOnlyMemory<byte> Standard, ReadOnlyMemory<byte> Extended, string Guid)> split = Task.Run(() => ExtendedXmp.Split(packet));
+        var (standard, extended, _) = await split.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+        // As few properties move as let the rest fit.
+        Assert.InRange(standard.Length, ExtendedXmp.MaxStandard - 100, ExtendedXmp.MaxStandard);
+        Assert.Equal(Properties, Count(standard) + Count(extended));
+
+        static int Count(ReadOnlyMemory<byte> part) => XmpData.Parse(part.Span).Names.Count(n => n.Namespace == Ns);
+    }
+
+    [Fact]
     public void SeveralThreadsReadingOnePacketFindEveryProperty()
     {
         const int Rounds = 2000, Properties = 40;
