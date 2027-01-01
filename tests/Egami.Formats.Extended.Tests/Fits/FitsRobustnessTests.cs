@@ -50,6 +50,32 @@ public sealed class FitsRobustnessTests
     }
 
     [Fact]
+    public void LimitsTheElementsTheTilesOfAPlaneHold()
+    {
+        // A plane of 16 by 16 pixels whose 256 tiles each span 2^19 planes: 2^27 elements to work through.
+        const int Depth = 1 << 19;
+        byte[] file = [.. Empty(), .. Compressed("RICE_1", 8, [16, 16, Depth], [1, 1, Depth], [])];
+        EgamiContext small = TestImages.Context with { Limits = new SafetyLimits { MaxTotalBytes = 8 << 20 } };
+
+        Assert.Throws<LimitExceededException>(() => Raster.Load(file, small));
+        FitsFile fits = FitsFile.Load(new MemoryStream(file), small);
+        Assert.Throws<LimitExceededException>(() => fits.ReadPlane(fits.Hdus[1]));
+    }
+
+    [Fact]
+    public void DecodesAPlaneOfTilesThatSpanManyPlanes()
+    {
+        // 256 tiles of a row each, through 512 planes: 2^25 elements for a plane of 2^16 pixels.
+        Tile row = new(Rice(new long[256 * 512], 1));
+        byte[] file = [.. Empty(), .. Compressed("RICE_1", 8, [256, 256, 512], [256, 1, 512], [.. Enumerable.Repeat(row, 256)], 'B', Card("ZNAME1", "BYTEPIX"), Card("ZVAL1", 1))];
+        EgamiContext small = TestImages.Context with { Limits = new SafetyLimits { MaxTotalBytes = 16 << 20 } };
+
+        using Raster<GrayF32> plane = Raster.Load<GrayF32>(file, small, Strict);
+
+        Assert.Equal((256, 256), (plane.Width, plane.Height));
+    }
+
+    [Fact]
     public void LoadsAPlaneWithoutDecodingTheOtherPlanes()
     {
         Tile good = new(Gzip(Samples(16, Enumerable.Range(0, 16 * 16).Select(i => (double)i))));
@@ -135,14 +161,20 @@ public sealed class FitsRobustnessTests
         Assert.Throws<CorruptDataException>(() => FitsFile.Load(new MemoryStream(file)));
     }
 
-    [Fact]
-    public void JoinsAStringOfManyContinueCardsOnce()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void JoinsAStringOfManyContinueCardsOnce(bool blankCardsBetween)
     {
         const int Count = 3000;
         List<string> cards = [Card("SIMPLE", true), Card("BITPIX", 8), Card("NAXIS", 0), "LONGSTR = 'a&' / first"];
         for (int i = 0; i < Count; i++)
         {
             cards.Add("CONTINUE  '" + new string('x', 60) + "&'" + (i < 2 ? " / c" : ""));
+            if (blankCardsBetween)
+            {
+                cards.Add("");
+            }
         }
 
         cards.Add("CONTINUE  'z'");

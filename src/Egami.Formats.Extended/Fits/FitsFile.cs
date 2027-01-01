@@ -205,7 +205,7 @@ public sealed class FitsFile
         ReadOnlyMemory<byte> data = _data.Slice((int)start, (int)Math.Min(hdu.DataLength, _data.Length - start));
         if (hdu.Kind == FitsHduKind.CompressedImage)
         {
-            FitsTiles.Decode(data, hdu, values, first, planes, default);
+            FitsTiles.Decode(data, hdu, values, first, planes, _limits.Limits, default);
         }
         else
         {

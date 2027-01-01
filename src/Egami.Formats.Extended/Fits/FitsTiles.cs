@@ -27,6 +27,12 @@ internal static class FitsTiles
     /// <summary>The coded bytes all tiles may read together, at least; a larger file may read four times its table and heap.</summary>
     private const long MinCodedBytes = 64 << 20;
 
+    // The elements all tiles of one decode may work through. A tile holds its elements of every plane it spans, so decoding a
+    // few planes of deep tiles works through far more than it gives: at least MinElements, ElementsPerByte for each byte of the
+    // memory limit, and ElementsPerValue for each value asked for. A tile counts PerTile beside its elements.
+    private const long MinElements = 1 << 24;
+    private const int ElementsPerByte = 4, ElementsPerValue = 128, PerTile = 64;
+
     /// <summary>The supported compressions.</summary>
     internal static bool Supports(string? compression) => compression is "RICE_1" or "RICE_ONE" or "GZIP_1" or "GZIP_2" or "PLIO_1" or "NOCOMPRESS";
 
@@ -74,7 +80,8 @@ internal static class FitsTiles
     /// <paramref name="image"/>, the first axis fastest, reading only the tiles that hold them, from its table and heap,
     /// <paramref name="memory"/>. Returns the number of those tiles that were damaged and left NaN.
     /// </summary>
-    public static int Decode<T>(ReadOnlyMemory<byte> memory, FitsHdu hdu, Span<T> image, long firstPlane, long planeCount, CancellationToken cancellationToken)
+    /// <exception cref="LimitExceededException">Those tiles hold far more elements than <paramref name="limits"/> allow to work through.</exception>
+    public static int Decode<T>(ReadOnlyMemory<byte> memory, FitsHdu hdu, Span<T> image, long firstPlane, long planeCount, SafetyLimits limits, CancellationToken cancellationToken)
         where T : unmanaged, IFloatingPointIeee754<T>
     {
         ReadOnlySpan<byte> data = memory.Span;
@@ -135,11 +142,16 @@ internal static class FitsTiles
         long[] at = new long[naxis];
         long[] size = new long[naxis];
         long wanted = slabs is null ? count : slabs.Length * slab;
+        long most = Math.Max(MinElements, Math.Max(
+            limits.MaxTotalBytes > long.MaxValue / ElementsPerByte ? long.MaxValue : limits.MaxTotalBytes * ElementsPerByte,
+            (long)image.Length * ElementsPerValue));
+        long worked = 0, checkedAt = 0;
         for (long w = 0; w < wanted; w++)
         {
-            if ((w & 255) == 0)
+            if ((w & 255) == 0 || worked - checkedAt >= 1 << 22)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                checkedAt = worked;
             }
 
             long k = slabs is null ? w : (slabs[w / slab] * slab) + (w % slab);
@@ -154,6 +166,13 @@ internal static class FitsTiles
                 at[i] = t * tile[i];
                 size[i] = Math.Min(tile[i], axes[i] - at[i]);
                 n *= (int)size[i];
+            }
+
+            // Counted before the tile is worked through, whether it decodes or is left NaN.
+            worked = Add(worked, n + PerTile);
+            if (worked > most)
+            {
+                throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), most, worked);
             }
 
             Span<long> v = values.AsSpan(0, n);

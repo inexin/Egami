@@ -56,7 +56,7 @@ internal sealed class FitsReader : ExtendedReader, IMultiImageReader
         if (hdu.Kind == FitsHduKind.CompressedImage)
         {
             byte[] data = InputData.ReadToEnd(input, hdu.DataLength, out int length);
-            damagedTiles = FitsTiles.Decode<float>(data.AsMemory(0, length), hdu, values, page.Plane, planes, input.CancellationToken);
+            damagedTiles = FitsTiles.Decode<float>(data.AsMemory(0, length), hdu, values, page.Plane, planes, input.Context.Limits, input.CancellationToken);
             rowsRead = hdu.Height;
         }
         else
