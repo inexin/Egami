@@ -83,18 +83,25 @@ public abstract partial class Canvas
         // The shape's raster, the paint's when there is one and BevelShading's five floats a pixel.
         EgamiContext context = Context;
         int perPixel = fill is null ? 36 : 52;
-        (int x0, int y0, int w, int h) = Measured(CullBounds);
+        RectF bounds = Measured(CullBounds);
 
-        // Measured for a drop shadow only as far as a shadow layer may grow and the limits allow; else over the clip.
-        if (ShadowCull is not null && ((long)w * h > GrownPixels || (long)w * h * perPixel > context.Limits.MaxTotalBytes / 2))
+        // Measured for a drop shadow only as far as a shadow layer may grow and the limits allow; else over the clip. Compared
+        // before rounding: nothing may be culled there, and a shape far larger than that has no int coordinates.
+        const float Far = 1 << 29;
+        if (ShadowCull is not null && !bounds.IsEmpty
+            && (bounds.X < -Far || bounds.Y < -Far || bounds.Right > Far || bounds.Bottom > Far
+                || (bounds.Width + 4.0) * (bounds.Height + 4.0) > Math.Min(GrownPixels, context.Limits.MaxTotalBytes / 2 / perPixel)))
         {
-            (x0, y0, w, h) = Measured(DeviceClipBounds);
+            bounds = Measured(DeviceClipBounds);
         }
 
-        if (w == 0)
+        if (bounds.IsEmpty)
         {
             return true;
         }
+
+        int x0 = (int)MathF.Floor(bounds.X) - 1, y0 = (int)MathF.Floor(bounds.Y) - 1;
+        int w = (int)MathF.Ceiling(bounds.Right) + 1 - x0, h = (int)MathF.Ceiling(bounds.Bottom) + 1 - y0;
 
         long pixels = (long)w * h, bytes = pixels * perPixel;
         if (pixels > context.Limits.MaxPixels)
@@ -140,17 +147,7 @@ public abstract partial class Canvas
 
         return true;
 
-        (int X, int Y, int Width, int Height) Measured(RectF clip)
-        {
-            RectF bounds = device.Bounds.Intersect(new RectF(clip.X - reach, clip.Y - reach, clip.Width + (2 * reach), clip.Height + (2 * reach)));
-            if (bounds.IsEmpty)
-            {
-                return default;
-            }
-
-            int x = (int)MathF.Floor(bounds.X) - 1, y = (int)MathF.Floor(bounds.Y) - 1;
-            return (x, y, (int)MathF.Ceiling(bounds.Right) + 1 - x, (int)MathF.Ceiling(bounds.Bottom) + 1 - y);
-        }
+        RectF Measured(RectF clip) => device.Bounds.Intersect(new RectF(clip.X - reach, clip.Y - reach, clip.Width + (2 * reach), clip.Height + (2 * reach)));
     }
 
     /// <summary>

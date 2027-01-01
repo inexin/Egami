@@ -161,7 +161,7 @@ public sealed partial class RasterCanvas<TPixel>
         /// <summary>Gets the pixels it holds when nothing grows.</summary>
         public Rect PlainArea { get; init; }
 
-        /// <summary>Gets, for a layer with a shadow, what of the area its clip bounds cover.</summary>
+        /// <summary>Gets, for a layer with a shadow, what of the area drawing is not culled outside of.</summary>
         public Rect Covered { get; init; }
 
         /// <summary>Gets a value indicating whether this layer or one below grew for a shadow.</summary>

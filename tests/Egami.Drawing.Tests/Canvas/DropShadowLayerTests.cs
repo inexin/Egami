@@ -499,4 +499,20 @@ public class DropShadowLayerTests
 
         Assert.NotEqual(Rgba8.White, drawn.GetPixel(50, 23));
     }
+
+    // Nothing is culled in a recording's shadow layer, so a shape far larger than the clip is measured over the clip.
+    [Theory]
+    [InlineData(1e9f)]
+    [InlineData(1e30f)]
+    public void ARecordedBevelOfAHugeShapeIsMeasuredOverTheClip(float far)
+    {
+        PictureRecorder recorder = new(new RectF(0, 0, Size, Size));
+        recorder.SaveLayer(Shadow(10, 10));
+        recorder.DrawBevel(Path.Rect(new RectF(-far, 20, 2 * far, 40)), new Bevel { Width = 10, Height = 10 });
+        recorder.Restore();
+        Picture picture = recorder.Finish();
+
+        using Raster<Rgba8> drawn = Draw(canvas => canvas.DrawPicture(picture));
+        Assert.NotEqual(Rgba8.White, drawn.GetPixel(50, 22));
+    }
 }

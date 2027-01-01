@@ -156,8 +156,9 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     /// <inheritdoc/>
     /// <remarks>
     /// Allocates the layer over the options' bounds inside the clip, grown by the filter's reach (the whole bounds, or the raster,
-    /// when the reach is unknown, and for a drop shadow that keeps the size also what the shadow comes from), and starts it transparent, as a copy of the backdrop, or as the filtered backdrop. Inside the
-    /// layer the clip is the layer's rectangle: the clip of this call applies once, when the layer is merged.
+    /// when the reach is unknown, and for a drop shadow that keeps the size also what the shadow comes from), and starts it
+    /// transparent, as a copy of the backdrop, or as the filtered backdrop. Inside the layer the clip is the layer's rectangle:
+    /// the clip of this call applies once, when the layer is merged.
     /// </remarks>
     protected override void OnSaveLayer(LayerOptions options)
     {
