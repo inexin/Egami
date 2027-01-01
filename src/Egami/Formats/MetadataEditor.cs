@@ -450,8 +450,11 @@ internal static class MetadataEditor
         }
         finally
         {
-            // Gone already when it replaced the file.
-            File.Delete(temporary);
+            // Gone already when it replaced the file. Kept when a failed replace left no file: it is then the only one.
+            if (File.Exists(full))
+            {
+                File.Delete(temporary);
+            }
         }
     }
 

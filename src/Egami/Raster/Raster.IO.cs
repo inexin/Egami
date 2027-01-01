@@ -804,16 +804,17 @@ public abstract partial class Raster
             {
                 write(stream);
             }
-
-            if (beside)
-            {
-                ReplaceWithTemporary(target, path);
-            }
         }
         catch
         {
             File.Delete(target);
             throw;
+        }
+
+        // Outside the try: a failed replace tidies up after itself.
+        if (beside)
+        {
+            ReplaceWithTemporary(target, path);
         }
     }
 
@@ -831,16 +832,16 @@ public abstract partial class Raster
             {
                 await write(stream).ConfigureAwait(false);
             }
-
-            if (beside)
-            {
-                ReplaceWithTemporary(target, path);
-            }
         }
         catch
         {
             File.Delete(target);
             throw;
+        }
+
+        if (beside)
+        {
+            ReplaceWithTemporary(target, path);
         }
     }
 
@@ -852,15 +853,24 @@ public abstract partial class Raster
     }
 
     /// <summary>Puts the finished <paramref name="temporary"/> file in the place of <paramref name="path"/>, which may not exist yet.</summary>
-    internal static void ReplaceWithTemporary(string temporary, string path)
+    /// <remarks><paramref name="replace"/> stands in for <see cref="File.Replace(string, string, string?)"/> where given.</remarks>
+    internal static void ReplaceWithTemporary(string temporary, string path, Action<string, string>? replace = null)
     {
         string full = Path.GetFullPath(path);
+        bool existed = File.Exists(full);
         try
         {
-            if (File.Exists(full))
+            if (existed)
             {
                 ReplacementFile.KeepMode(temporary, full);
-                File.Replace(temporary, full, null);
+                if (replace is null)
+                {
+                    File.Replace(temporary, full, null);
+                }
+                else
+                {
+                    replace(temporary, full);
+                }
             }
             else
             {
@@ -869,7 +879,12 @@ public abstract partial class Raster
         }
         catch
         {
-            File.Delete(temporary);
+            // A replace that fails part way may have taken the target away: the new file is then kept.
+            if (!existed || File.Exists(full))
+            {
+                File.Delete(temporary);
+            }
+
             throw;
         }
     }

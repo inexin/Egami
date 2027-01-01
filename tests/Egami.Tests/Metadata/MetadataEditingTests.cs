@@ -403,6 +403,58 @@ public class MetadataEditingTests
         Assert.Equal(1, changes);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheNewFileIsKeptWhenAFailedReplaceLeavesNoTarget(bool targetGone)
+    {
+        string folder = Directory.CreateTempSubdirectory("egami-replace").FullName;
+        try
+        {
+            string target = Path.Combine(folder, "picture"), temporary = target + ".tmp";
+            File.WriteAllText(target, "old");
+            File.WriteAllText(temporary, "new");
+
+            Assert.Throws<IOException>(() => Raster.ReplaceWithTemporary(temporary, target, (_, to) =>
+            {
+                if (targetGone)
+                {
+                    File.Delete(to);
+                }
+
+                throw new IOException();
+            }));
+
+            Assert.Equal(targetGone, File.Exists(temporary));
+            Assert.Equal(targetGone ? "new" : "old", File.ReadAllText(targetGone ? temporary : target));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void NoCopyIsLeftWhenThereWasNoTargetToLose()
+    {
+        string folder = Directory.CreateTempSubdirectory("egami-replace").FullName;
+        try
+        {
+            // A folder of the target's name: no file is there, and none can be moved there.
+            string target = Path.Combine(folder, "picture"), temporary = target + ".tmp";
+            Directory.CreateDirectory(target);
+            File.WriteAllText(temporary, "new");
+
+            Assert.ThrowsAny<IOException>(() => Raster.ReplaceWithTemporary(temporary, target));
+
+            Assert.False(File.Exists(temporary));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     // Where files have modes, the copy written beside a private picture is as private, and so is the picture afterwards.
     [Fact]
     public void AnEditKeepsAPrivateFilePrivateThroughout()
