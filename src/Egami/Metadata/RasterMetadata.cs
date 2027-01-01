@@ -509,14 +509,16 @@ public sealed partial class RasterMetadata
 
     // The gray profile gray pixels were given, and the RGB one it is the gray form of: the profile for the same pixels held or
     // saved as RGB.
-    private (ReadOnlyMemory<byte> Gray, ReadOnlyMemory<byte> Rgb)? _grayForm;
+    private GrayForm? _grayForm;
+
+    private sealed record GrayForm(ReadOnlyMemory<byte> Gray, ReadOnlyMemory<byte> Rgb);
 
     /// <summary>Replaces the RGB profile of gray pixels with its gray form, and keeps both.</summary>
     internal void SetGrayProfile(ReadOnlyMemory<byte> gray)
     {
         if (!IccProfile.Span.SequenceEqual(gray.Span))
         {
-            _grayForm = (gray, IccProfile);
+            _grayForm = new GrayForm(gray, IccProfile);
         }
 
         IccProfile = gray;
@@ -528,7 +530,7 @@ public sealed partial class RasterMetadata
     /// </summary>
     internal ReadOnlyMemory<byte> ProfileForm(ReadOnlyMemory<byte> icc, bool gray)
     {
-        if (_grayForm is not { } form)
+        if (_grayForm is not GrayForm form)
         {
             return icc;
         }
