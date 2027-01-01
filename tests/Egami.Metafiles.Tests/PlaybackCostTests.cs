@@ -100,6 +100,51 @@ public class PlaybackCostTests
     }
 
     [Theory]
+    [InlineData(0.7f, 10)]
+    [InlineData(0.7f, 45)]
+    [InlineData(3f, 10)]
+    [InlineData(3f, 45)]
+    [InlineData(3.7f, 10)]
+    [InlineData(3.7f, 33)]
+    [InlineData(7f, 33)]
+    [InlineData(11f, 10)]
+    public void AHatchUnderScaledTextHasTheSamePixelsAsUnderAShape(float scale, int angle)
+    {
+        // A diagonal cross hatch, red on blue: under turned and scaled text, and under a rectangle over the whole page.
+        byte[] hatch = Object(1, 0, 1, 5, Red, Blue);
+        (Raster<Rgba8> text, _) = Draw(
+            Plus(0x402E, 0, scale, scale),
+            Plus(0x402F, 0, (float)angle),
+            Object(6, 1, 60 / scale, 2, 0, 0, 9, Encoding.Unicode.GetBytes("Noto Sans"), new byte[2]),
+            hatch,
+            Plus(0x401C, 1, 0, 0xFF, 4, 5 / scale, 20 / scale, 190 / scale, 120 / scale, Encoding.Unicode.GetBytes("HHHH")));
+        (Raster<Rgba8> shape, _) = Draw(
+            Plus(0x402E, 0, scale, scale),
+            hatch,
+            Plus(0x400A, 0, 0, 1, -400 / scale, -400 / scale, 1000 / scale, 1000 / scale));
+        using (text)
+        using (shape)
+        {
+            int checkedPixels = 0, unlike = 0;
+            for (int y = 0; y < 200; y++)
+            {
+                for (int x = 0; x < 200; x++)
+                {
+                    Rgba8 pixel = text.Row(y)[x];
+                    if (pixel.G == 0)
+                    {
+                        checkedPixels++;
+                        unlike += pixel.Equals(shape.Row(y)[x]) ? 0 : 1;
+                    }
+                }
+            }
+
+            Assert.True(checkedPixels > 500, $"{checkedPixels}");
+            Assert.Equal(0, unlike);
+        }
+    }
+
+    [Theory]
     [InlineData(3)]
     [InlineData(4)]
     [InlineData(5)]

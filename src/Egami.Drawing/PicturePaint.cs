@@ -93,7 +93,7 @@ public sealed record class PicturePaint : Paint
 
         Matrix3x2 m = LocalMatrix * toDevice;
         float sx = new Vector2(m.M11, m.M12).Length(), sy = new Vector2(m.M21, m.M22).Length();
-        int w = (int)Math.Clamp(Math.Ceiling(_tile.Width * (double)sx), 1, MaxTilePixels), h = (int)Math.Clamp(Math.Ceiling(_tile.Height * (double)sy), 1, MaxTilePixels);
+        int w = TilePixels(_tile.Width * (double)sx), h = TilePixels(_tile.Height * (double)sy);
         Raster? image = _picture.Cached(_tile, w, h);
         while (image is null && (w > MinTilePixels || h > MinTilePixels))
         {
@@ -109,4 +109,8 @@ public sealed record class PicturePaint : Paint
             LocalMatrix = Matrix3x2.CreateScale(_tile.Width / w, _tile.Height / h) * Matrix3x2.CreateTranslation(_tile.X, _tile.Y) * LocalMatrix,
         };
     }
+
+    // The pixels across a tile that many device pixels wide. Matrices that come to a whole number of them may be a rounding
+    // error above it, which must not make the tile a pixel wider and have it resampled.
+    private static int TilePixels(double device) => (int)Math.Clamp(Math.Ceiling(device - (device * 1e-5)), 1, MaxTilePixels);
 }
