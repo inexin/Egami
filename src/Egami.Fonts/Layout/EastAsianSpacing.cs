@@ -160,9 +160,11 @@ internal static class EastAsianSpacing
             return 0;
         }
 
-        float cells = MathF.Ceiling((width / step) - 1e-3f);
-        return Math.Max(0, (Math.Max(cells, 1) * step) - width);
+        return Math.Max(0, (Cells(width, step) * step) - width);
     }
+
+    /// <summary>The cells of a character grid a width takes, at least one.</summary>
+    public static float Cells(float width, float step) => Math.Max(MathF.Ceiling((width / step) - 1e-3f), 1);
 
     /// <summary>Half a punctuation mark's advance when its glyph is fullwidth (at least 0.9 em), else 0: proportional
     /// punctuation has no blank half to trim.</summary>

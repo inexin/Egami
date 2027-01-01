@@ -27,6 +27,34 @@ public sealed class EastAsianSpacingTests
 
     private static float Width(string text, ParagraphStyle style) => Layout(text, style).Lines[0].Width;
 
+    private static float FirstGlyph(TextLine line) => line.Runs[0].X + line.Runs[0].Glyphs!.Positions[0].X;
+
+    [Theory]
+    [InlineData(TextSpacingTrim.TrimAdjacent, 20)]
+    [InlineData(TextSpacingTrim.Normal, 20)]
+    [InlineData(TextSpacingTrim.TrimAdjacent, 10)]
+    public void AMarkAtALineStartKeepsToTheCharacterGrid(TextSpacingTrim trim, float step)
+    {
+        ParagraphStyle grid = Cjk with { SpacingTrim = trim, CharacterStep = step };
+        // The opening mark is trimmed against the closing one and starts the second line, in the one cell it would have anyway.
+        TextLayout layout = Layout("\u5927\u5927\u300D\u300C\u5927\u5927", grid, 3 * Size);
+        TextLine second = layout.Lines[1];
+        Assert.Equal(0, second.Start - layout.Lines[0].Length);
+        Assert.Equal(3 * Size, second.Width, 2);
+        Assert.Equal(FirstGlyph(Layout("\u300C\u5927\u5927", grid).Lines[0]), FirstGlyph(second), 2);
+    }
+
+    [Theory]
+    [InlineData(TextSpacingTrim.TrimAdjacent)]
+    [InlineData(TextSpacingTrim.Normal)]
+    public void TheMinContentWidthHoldsAMarkGivenItsHalfBackAtALineStart(TextSpacingTrim trim)
+    {
+        ParagraphStyle style = Cjk with { SpacingTrim = trim };
+        const string text = "\u5927\u300D\u300C\u5927\u3002";
+        float narrowest = Layout(text, style).MinIntrinsicWidth;
+        Assert.All(Layout(text, style, narrowest).Lines, line => Assert.True(line.Width <= narrowest + 0.01f, $"{line.Width} > {narrowest}"));
+    }
+
     [Fact]
     public void NoBreakBeforeReplacesTheRulesForWideCharacters()
     {

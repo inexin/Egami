@@ -482,6 +482,8 @@ internal sealed partial class LineBuilder
     {
         if (start >= contentEnd)
         {
+            _startTrimAt = -1;
+            _startShift = 0;
             return 0;
         }
 
@@ -497,8 +499,13 @@ internal sealed partial class LineBuilder
     private int _startTrimAt = -1;
     private float _startTrim;
 
+    // How far the first glyph moves back: the trim, except on a character grid, where a mark given back its half stands in the
+    // middle of its cells again, which is not as far as its cells grow.
+    private float _startShift;
+
     private float TrimOfStart(int start)
     {
+        _startShift = 0;
         TextSpacingTrim trim = _paragraph.Style.SpacingTrim;
         bool first = start == 0 || IsHardBreakAt(start - 1);
         bool trims = (trim & (TextSpacingTrim.TrimStart | TextSpacingTrim.SpaceFirst)) != 0 && !(first && (trim & TextSpacingTrim.SpaceFirst) != 0);
@@ -516,10 +523,29 @@ internal sealed partial class LineBuilder
         float half = EastAsianSpacing.Half(cp, _m.Advance[start], SizeAt(start));
         if (TrimmedBefore(start))
         {
-            return trims ? 0 : -half;
+            if (trims || half == 0)
+            {
+                return 0;
+            }
+
+            float given = GivenBack(_m.Advance[start], half);
+            _startShift = -(half + given) / 2;
+            return -given;
         }
 
-        return !trims || _m.LeadAt(start) < 0 ? 0 : half;
+        return _startShift = !trims || _m.LeadAt(start) < 0 ? 0 : half;
+    }
+
+    /// <summary>What a trimmed mark gets back at a line's start: the half, or on a character grid the cells the trim saved it,
+    /// none where its one cell holds the whole mark anyway.</summary>
+    private float GivenBack(float advance, float half)
+    {
+        if (_paragraph.Style.CharacterStep is not float step)
+        {
+            return half;
+        }
+
+        return (EastAsianSpacing.Cells(advance, step) - EastAsianSpacing.Cells(advance - half, step)) * step;
     }
 
     /// <summary>Whether the mark at <paramref name="start"/> was trimmed against the character before it
@@ -1627,6 +1653,7 @@ internal sealed partial class LineBuilder
     private float TrimEdges(List<DraftRun> pieces, int start, int contentEnd, float optional, float content, out float mark)
     {
         float head = StartTrim(start, contentEnd);
+        float shift = _startShift;
         int last = ClusterBefore(contentEnd);
         mark = EndTrim(start, contentEnd, TextSpacingTrim.TrimEnd);
         float tail = mark + (_m.Autospace is { } a ? a[last] : 0);
@@ -1636,7 +1663,7 @@ internal sealed partial class LineBuilder
             mark += optional;
         }
 
-        if (head != 0)
+        if (shift != 0)
         {
             foreach (DraftRun piece in pieces)
             {
@@ -1653,7 +1680,7 @@ internal sealed partial class LineBuilder
                 }
                 else
                 {
-                    piece.Offsets[g] = piece.Upright ? piece.Offsets[g] with { Y = piece.Offsets[g].Y + head } : piece.Offsets[g] with { X = piece.Offsets[g].X - head };
+                    piece.Offsets[g] = piece.Upright ? piece.Offsets[g] with { Y = piece.Offsets[g].Y + shift } : piece.Offsets[g] with { X = piece.Offsets[g].X - shift };
                 }
 
                 piece.Advances[g] -= head;
@@ -2455,12 +2482,14 @@ internal sealed partial class LineBuilder
                 for (int g = start; g < b.Index; g = NextBreakableGrapheme(g))
                 {
                     int next = NextBreakableGrapheme(g);
-                    min = Math.Max(min, Measure(g, ContentEnd(g, next)) + IndentAt(g));
+                    int content = ContentEnd(g, next);
+                    min = Math.Max(min, Measure(g, content) + AtLineStart(g, content) + IndentAt(g));
                 }
             }
             else
             {
-                min = Math.Max(min, Measure(start, ContentEnd(start, b.Index)) + (b.IsSoftHyphen && !b.IsMandatory ? HyphenWidth(b.Index) : 0) + IndentAt(start));
+                int content = ContentEnd(start, b.Index);
+                min = Math.Max(min, Measure(start, content) + AtLineStart(start, content) + (b.IsSoftHyphen && !b.IsMandatory ? HyphenWidth(b.Index) : 0) + IndentAt(start));
             }
 
             start = b.Index;
@@ -2480,6 +2509,10 @@ internal sealed partial class LineBuilder
         // as Blink clamps it.
         return (min, Math.Max(min, max));
     }
+
+    /// <summary>What a piece is wider by where it starts a line: a mark trimmed against the one before it gets that back.</summary>
+    private float AtLineStart(int start, int contentEnd) =>
+        (_paragraph.Style.SpacingTrim & TextSpacingTrim.TrimAdjacent) != 0 ? Math.Max(0, -StartTrim(start, contentEnd)) : 0;
 
     /// <summary>A placeholder's box relative to the baseline, for the alignments that hang off the baseline.</summary>
     private (float Top, float Bottom) PlaceholderBox(Placeholder box) => box.Alignment switch
