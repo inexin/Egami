@@ -399,7 +399,7 @@ internal sealed partial class LineBuilder
                 int g = NextBreakableGrapheme(start);
                 while (g < first.Index)
                 {
-                    float w = Measure(start, g);
+                    float w = Measure(start, g) + AtLineStart(start, g);
                     if (w > width + Epsilon && (!shrinks || !CanShrink(false) || !FitsShrunk(start, g, w, width, -1, 0)))
                     {
                         break;
@@ -482,8 +482,6 @@ internal sealed partial class LineBuilder
     {
         if (start >= contentEnd)
         {
-            _startTrimAt = -1;
-            _startShift = 0;
             return 0;
         }
 
@@ -499,17 +497,8 @@ internal sealed partial class LineBuilder
     private int _startTrimAt = -1;
     private float _startTrim;
 
-    // How far the first glyph moves back: the trim, except on a character grid, where a mark given back its half stands in the
-    // middle of its cells again, which is not as far as its cells grow.
-    private float _startShift;
-
-    // The last cluster of the cells that mark shares with narrow text after it, or -1.
-    private int _startSharesTo = -1;
-
     private float TrimOfStart(int start)
     {
-        _startShift = 0;
-        _startSharesTo = -1;
         TextSpacingTrim trim = _paragraph.Style.SpacingTrim;
         bool first = start == 0 || IsHardBreakAt(start - 1);
         bool trims = (trim & (TextSpacingTrim.TrimStart | TextSpacingTrim.SpaceFirst)) != 0 && !(first && (trim & TextSpacingTrim.SpaceFirst) != 0);
@@ -527,54 +516,12 @@ internal sealed partial class LineBuilder
         float half = EastAsianSpacing.Half(cp, _m.Advance[start], SizeAt(start));
         if (TrimmedBefore(start))
         {
-            if (trims || half == 0)
-            {
-                return 0;
-            }
-
-            float given = GivenBack(start, half);
-            _startShift = -(half + given) / 2;
-            return -given;
+            // On a character grid the mark keeps its trim: it already has whole cells, which hold its ink.
+            return trims || _paragraph.Style.CharacterStep is not null ? 0 : -half;
         }
 
-        return _startShift = !trims || _m.LeadAt(start) < 0 ? 0 : half;
+        return !trims || _m.LeadAt(start) < 0 ? 0 : half;
     }
-
-    /// <summary>What a trimmed mark gets back at a line's start: the half, or on a character grid the cells the trim saved it,
-    /// none where its one cell holds the whole mark anyway.</summary>
-    private float GivenBack(int start, float half)
-    {
-        if (_paragraph.Style.CharacterStep is not float step)
-        {
-            return half;
-        }
-
-        // A fullwidth quote is not a wide character: its cells are those of the narrow text around it.
-        int end = TextSegmenter.NextGraphemeBoundary(_text, start);
-        if (SharesCells(start))
-        {
-            // Inside such text, which began on a line before, the mark has no cells of its own to grow.
-            if (start > 0 && SharesCells(ClusterBefore(start)))
-            {
-                return half;
-            }
-
-            for (int next = end; next < _text.Length && SharesCells(next); next = TextSegmenter.NextGraphemeBoundary(_text, next))
-            {
-                _startSharesTo = next;
-                end = TextSegmenter.NextGraphemeBoundary(_text, next);
-            }
-        }
-
-        // What the cells hold once the mark has its half: letter and word spacing too, but not the grid's padding, which is
-        // half in the lead, otherwise the trim, and half in the last spacing.
-        float width = _m.Width(start, end) - (2 * _m.LeadAt(start)) - half;
-        return (EastAsianSpacing.Cells(width, step) - EastAsianSpacing.Cells(width - half, step)) * step;
-    }
-
-    private bool SharesCells(int index) =>
-        !InUnit(index) && _paragraph.Runs[_m.RunOf[index]].Kind == RunKind.Text
-            && EastAsianSpacing.SharesCells(TextSegmenter.CodePointAt(_text, index, out _));
 
     /// <summary>Whether the mark at <paramref name="start"/> was trimmed against the character before it
     /// (<see cref="TextSpacingTrim.TrimAdjacent"/>).</summary>
@@ -703,7 +650,7 @@ internal sealed partial class LineBuilder
                 break;
             }
 
-            float w = Measure(start, point) + HyphenWidth(point);
+            float w = Measure(start, point) + HyphenWidth(point) + AtLineStart(start, point);
             if (w <= width + Epsilon)
             {
                 return point;
@@ -712,7 +659,7 @@ internal sealed partial class LineBuilder
             if (shrink)
             {
                 int before = p > 0 && points[p - 1] > start ? points[p - 1] : previousEnd;
-                float beforeWidth = p > 0 && points[p - 1] > start ? Measure(start, before) + HyphenWidth(before) : previousWidth;
+                float beforeWidth = p > 0 && points[p - 1] > start ? Measure(start, before) + HyphenWidth(before) + AtLineStart(start, before) : previousWidth;
                 if (FitsShrunk(start, point, w, width, before, beforeWidth))
                 {
                     return point;
@@ -1681,7 +1628,6 @@ internal sealed partial class LineBuilder
     private float TrimEdges(List<DraftRun> pieces, int start, int contentEnd, float optional, float content, out float mark)
     {
         float head = StartTrim(start, contentEnd);
-        float shift = _startShift;
         int last = ClusterBefore(contentEnd);
         mark = EndTrim(start, contentEnd, TextSpacingTrim.TrimEnd);
         float tail = mark + (_m.Autospace is { } a ? a[last] : 0);
@@ -1691,7 +1637,7 @@ internal sealed partial class LineBuilder
             mark += optional;
         }
 
-        if (shift != 0)
+        if (head != 0)
         {
             foreach (DraftRun piece in pieces)
             {
@@ -1705,16 +1651,10 @@ internal sealed partial class LineBuilder
                 {
                     // Right to left the line starts at the cluster's right side, after its visually last glyph.
                     g = Array.LastIndexOf(piece.Clusters, start);
-
-                    // On a character grid a mark given its half back moves to the middle of its cells.
-                    if (shift != head)
-                    {
-                        piece.Offsets[g] = piece.Offsets[g] with { X = piece.Offsets[g].X + shift - head };
-                    }
                 }
                 else
                 {
-                    piece.Offsets[g] = piece.Upright ? piece.Offsets[g] with { Y = piece.Offsets[g].Y + shift } : piece.Offsets[g] with { X = piece.Offsets[g].X - shift };
+                    piece.Offsets[g] = piece.Upright ? piece.Offsets[g] with { Y = piece.Offsets[g].Y + head } : piece.Offsets[g] with { X = piece.Offsets[g].X - head };
                 }
 
                 piece.Advances[g] -= head;
@@ -1723,56 +1663,12 @@ internal sealed partial class LineBuilder
             }
         }
 
-        // Where the mark shares its cells with narrow text, that text moves as far as the mark does, and the rest of what the
-        // cells grew by follows it.
-        int sharesTo = Math.Min(_startSharesTo, last);
-        if (sharesTo > start && shift != head)
-        {
-            MoveShared(pieces, start, sharesTo, head - shift);
-        }
-
         if (tail > 0)
         {
             AddAfterCluster(pieces, 0, pieces.Count - 1, last, contentEnd, -tail);
         }
 
         return head + tail;
-    }
-
-    /// <summary>Moves the clusters after <paramref name="start"/>, up to the one at <paramref name="to"/>, forward by
-    /// <paramref name="gap"/> without changing the line's width.</summary>
-    private void MoveShared(List<DraftRun> pieces, int start, int to, float gap)
-    {
-        bool rightToLeft = false, mixed = false;
-        foreach (DraftRun piece in pieces)
-        {
-            bool odd = (piece.Level & 1) != 0;
-            if (start >= piece.Start && start < piece.Start + piece.Length)
-            {
-                rightToLeft = odd;
-            }
-
-            mixed |= odd && piece.Start <= to && piece.Start + piece.Length > start;
-        }
-
-        if (!mixed)
-        {
-            AddAfterCluster(pieces, 0, pieces.Count - 1, start, TextSegmenter.NextGraphemeBoundary(_text, start), gap);
-            AddAfterCluster(pieces, 0, pieces.Count - 1, to, TextSegmenter.NextGraphemeBoundary(_text, to), -gap);
-            return;
-        }
-
-        // Where a run goes right to left the advances lie the other way round, so the glyphs themselves move.
-        foreach (DraftRun piece in pieces)
-        {
-            for (int g = 0; g < piece.Clusters.Length; g++)
-            {
-                if (piece.Clusters[g] > start && piece.Clusters[g] <= to)
-                {
-                    piece.Offsets[g] = piece.Offsets[g] with { X = piece.Offsets[g].X + (rightToLeft ? -gap : gap) };
-                }
-            }
-        }
     }
 
     /// <summary>The ruby boxes wholly inside <c>[start, contentEnd)</c>, or null for none; each box's text takes the level of its
@@ -3273,7 +3169,7 @@ internal sealed partial class LineBuilder
 
         int styleIndex = _paragraph.RichText.SpanAt(Math.Max(line.Start, cut - 1)) + 1;
         float room = _paragraph.Ellipses![styleIndex].Glyphs.Advance;
-        if (cut > line.Start && float.IsFinite(width) && Measure(line.Start, cut) + room > width + Epsilon)
+        if (cut > line.Start && float.IsFinite(width) && Measure(line.Start, cut) + AtLineStart(line.Start, cut) + room > width + Epsilon)
         {
             // The boundaries are found once; text far wider than the width is passed over without measuring it.
             List<int> bounds = [];
@@ -3283,7 +3179,7 @@ internal sealed partial class LineBuilder
             }
 
             int at = bounds.Count - 1;
-            while (at > 0 && (_m.Width(line.Start, bounds[at]) > (2 * width) + 100 || Measure(line.Start, bounds[at]) + room > width + Epsilon))
+            while (at > 0 && (_m.Width(line.Start, bounds[at]) > (2 * width) + 100 || Measure(line.Start, bounds[at]) + AtLineStart(line.Start, bounds[at]) + room > width + Epsilon))
             {
                 at--;
             }
@@ -3308,7 +3204,7 @@ internal sealed partial class LineBuilder
             End = line.End,
             HardBreak = false,
             Runs = runs,
-            ContentWidth = Measure(line.Start, content) + ellipsis.Advance,
+            ContentWidth = Measure(line.Start, content) + AtLineStart(line.Start, content) + ellipsis.Advance,
             HangWidth = 0,
             Ascent = stepped.Ascent,
             Descent = stepped.Descent,

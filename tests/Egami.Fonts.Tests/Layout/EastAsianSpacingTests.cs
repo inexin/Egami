@@ -30,88 +30,74 @@ public sealed class EastAsianSpacingTests
     private static float FirstGlyph(TextLine line) => line.Runs[0].X + line.Runs[0].Glyphs!.Positions[0].X;
 
     [Theory]
-    [InlineData(TextSpacingTrim.TrimAdjacent, 20)]
-    [InlineData(TextSpacingTrim.Normal, 20)]
-    [InlineData(TextSpacingTrim.TrimAdjacent, 10)]
-    public void AMarkAtALineStartKeepsToTheCharacterGrid(TextSpacingTrim trim, float step)
+    [InlineData(TextSpacingTrim.TrimAdjacent, 20, 0)]
+    [InlineData(TextSpacingTrim.Normal, 20, 0)]
+    [InlineData(TextSpacingTrim.TrimAdjacent, 10, 0)]
+    [InlineData(TextSpacingTrim.Normal, 20, 5)]
+    [InlineData(TextSpacingTrim.Normal, 20, 0, "\u201Cab")]
+    public void AMarkAtALineStartKeepsToTheCharacterGrid(TextSpacingTrim trim, float step, float spacing, string starting = "\u300C\u5927\u5927")
     {
-        ParagraphStyle grid = Cjk with { SpacingTrim = trim, CharacterStep = step };
-        // The opening mark is trimmed against the closing one and starts the second line, in the one cell it would have anyway.
-        TextLayout layout = Layout("\u5927\u5927\u300D\u300C\u5927\u5927", grid, 3 * Size);
-        TextLine second = layout.Lines[1];
-        Assert.Equal(0, second.Start - layout.Lines[0].Length);
-        Assert.Equal(3 * Size, second.Width, 2);
-        Assert.Equal(FirstGlyph(Layout("\u300C\u5927\u5927", grid).Lines[0]), FirstGlyph(second), 2);
+        ParagraphStyle grid = Cjk with { SpacingTrim = trim, CharacterStep = step, DefaultStyle = Cjk.DefaultStyle with { LetterSpacing = spacing }, LineBreaking = new LineBreakOptions { Strictness = LineBreakStrictness.Anywhere } };
+        string text = "\u5927\u5927\u300D" + starting;
+
+        // The opening mark, trimmed against the closing one, starts the second line and stands in its cells as it did there.
+        TextLine whole = Layout(text, grid).Lines[0];
+        TextLayout layout = Layout(text, grid, Layout(text[..3], grid).Lines[0].Width);
+        TextLine second = layout.Lines.Single(line => line.Start == 3);
+
+        Assert.Equal(0, second.Width % step, 2);
+        Assert.Equal(GlyphAt(whole, 4) - GlyphAt(whole, 3), GlyphAt(second, 1) - GlyphAt(second, 0), 2);
+        Assert.Equal(whole.Width - Layout(text[..3], grid).Lines[0].Width, second.Width, 2);
+
+        static float GlyphAt(TextLine line, int index) =>
+            line.Runs.SelectMany(run => run.Glyphs!.Positions.ToArray()).ElementAt(index).X;
     }
 
     [Theory]
-    [InlineData(TextSpacingTrim.TrimAdjacent, false)]
-    [InlineData(TextSpacingTrim.Normal, false)]
-    [InlineData(TextSpacingTrim.TrimAdjacent, true)]
-    [InlineData(TextSpacingTrim.Normal, true)]
-    public void ASpacedMarkAtALineStartTakesTheCellsItWouldUntrimmed(TextSpacingTrim trim, bool rightToLeft)
+    [InlineData(TextSpacingTrim.TrimAdjacent, "\u201C")]
+    [InlineData(TextSpacingTrim.Normal, "\u201C")]
+    [InlineData(TextSpacingTrim.Normal, "\u2018")]
+    public void ALineThatStartsWithAQuoteOnAGridIsAsWideAsItsGlyphs(TextSpacingTrim trim, string quote)
     {
-        ParagraphStyle grid = Cjk with { SpacingTrim = trim, CharacterStep = Size, DefaultStyle = Cjk.DefaultStyle with { LetterSpacing = Size / 4 } };
-        string over = rightToLeft ? "\u202E" : "";
+        // The quote shares cells with the narrow text after it, which may go on to the next line.
+        ParagraphStyle grid = Cjk with { SpacingTrim = trim, CharacterStep = Size, LineBreaking = new LineBreakOptions { Strictness = LineBreakStrictness.Anywhere } };
 
-        // The mark and its spacing are wider than one cell, and take one only where the mark is trimmed.
-        TextLayout layout = Layout(over + "\u5927\u5927\u300D\u300C\u5927\u5927", grid, 6 * Size);
-        // The line the mark starts; the override, where there is one, takes room on the lines before.
-        TextLine second = layout.Lines.Single(line => line.Start == over.Length + 3);
-        TextLine alone = Layout("\u300C\u5927\u5927", grid, 6 * Size).Lines[0];
-        Assert.Equal(alone.Width, second.Width, 2);
+        for (int letters = 1; letters <= 12; letters++)
+        {
+            TextLayout layout = Layout("\u5927\u5927\u300D" + quote + "abcdefghijkl"[..letters], grid, 3 * Size);
 
-        // The mark's glyph stands as far in from the edge the line starts at; right to left that is measured to its left side.
-        float inset = FirstGlyph(alone) - alone.Runs[0].X;
-        if (rightToLeft)
-        {
-            LayoutRun run = second.Runs[^1];
-            Assert.Equal(inset + Size, run.Advance - run.Glyphs!.Positions[^1].X, 2);
-        }
-        else
-        {
-            Assert.Equal(inset, FirstGlyph(second) - second.Runs[0].X, 2);
+            Assert.Equal(3, layout.Lines[1].Start);
+            Assert.All(layout.Lines, line => Assert.Equal(line.Runs.Sum(run => run.Advance), line.Width, 2));
         }
     }
 
     [Theory]
-    [InlineData(TextSpacingTrim.TrimAdjacent, "\u201C", "a", TextAlign.Left)]
-    [InlineData(TextSpacingTrim.Normal, "\u201C", "a", TextAlign.Center)]
-    [InlineData(TextSpacingTrim.Normal, "\u201C", "ab", TextAlign.Right)]
-    [InlineData(TextSpacingTrim.Normal, "\u201C", "abc", TextAlign.Left)]
-    [InlineData(TextSpacingTrim.Normal, "\u2018", "a", TextAlign.Left)]
-    public void AQuoteAtALineStartThatSharesCellsWithNarrowTextIsSetAsUntrimmed(
-        TextSpacingTrim trim, string quote, string narrow, TextAlign alignment)
+    [InlineData(TextSpacingTrim.TrimAdjacent, "")]
+    [InlineData(TextSpacingTrim.Normal, "")]
+    [InlineData(TextSpacingTrim.Normal, "\u202E")]
+    public void AMarkAtAColumnsStartStaysInTheMiddleOfItsColumn(TextSpacingTrim trim, string over)
     {
-        // A fullwidth quote is not a wide character: the grid rounds it up together with the narrow text after it.
-        ParagraphStyle grid = Cjk with { SpacingTrim = trim, CharacterStep = Size, LineBreaking = new LineBreakOptions { Strictness = LineBreakStrictness.Anywhere }, Align = alignment };
-        string starting = quote + narrow + "\u5927";
+        ParagraphStyle grid = Cjk with { SpacingTrim = trim, CharacterStep = Size, WritingMode = WritingMode.VerticalRl };
+        string text = over + "\u5927\u5927\u300D\u300C\u5927\u5927";
 
-        TextLayout layout = Layout("\u5927\u5927\u300D" + starting, grid, 3 * Size);
-        TextLine second = layout.Lines[1];
-        TextLine alone = Layout(starting, grid, 3 * Size).Lines[0];
+        TextLine whole = Layout(text, grid).Lines[0];
+        TextLine second = Layout(text, grid, 3 * Size).Lines.Single(line => line.Start == over.Length + 3);
 
-        Assert.Equal(3, second.Start);
-        Assert.Equal(alone.Length, second.Length);
-        Assert.Equal(alone.Width, second.Width, 2);
-        Assert.Equal(Places(alone), Places(second));
+        Assert.Equal(Across(whole, over.Length + 3), Across(second, over.Length + 3), 2);
 
-        static float[] Places(TextLine line) =>
-            [.. line.Runs.SelectMany(run => run.Glyphs!.Positions.ToArray().Select(at => MathF.Round(at.X, 2)))];
-    }
+        static float Across(TextLine line, int cluster)
+        {
+            foreach (LayoutRun run in line.Runs)
+            {
+                int at = run.Glyphs!.Clusters.IndexOf(cluster);
+                if (at >= 0)
+                {
+                    return run.Glyphs.Positions[at].X;
+                }
+            }
 
-    [Fact]
-    public void AQuoteThatStartsALineInsideNarrowTextGetsItsHalfBack()
-    {
-        // The bracket and the quote after it share cells, and the line ends between them.
-        ParagraphStyle grid = Cjk with { SpacingTrim = TextSpacingTrim.Normal, CharacterStep = Size, LineBreaking = new LineBreakOptions { Strictness = LineBreakStrictness.Anywhere } };
-
-        TextLayout layout = Layout("\u5927\u5927(\u201Ca\u5927", grid, 3 * Size);
-        TextLine second = layout.Lines[1];
-
-        Assert.Equal(3, second.Start);
-        Assert.Equal(0, second.Runs[0].X, 2);
-        Assert.True(FirstGlyph(second) >= 0);
+            throw new InvalidOperationException("No glyph for the mark.");
+        }
     }
 
     [Theory]
@@ -123,6 +109,51 @@ public sealed class EastAsianSpacingTests
         const string text = "\u5927\u300D\u300C\u5927\u3002";
         float narrowest = Layout(text, style).MinIntrinsicWidth;
         Assert.All(Layout(text, style, narrowest).Lines, line => Assert.True(line.Width <= narrowest + 0.01f, $"{line.Width} > {narrowest}"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALineBrokenInsideAWordHoldsAMarkGivenItsHalfBack(bool hyphenated)
+    {
+        ParagraphStyle latin = AutoHyphenTests.Style(hyphens: hyphenated ? Hyphens.Auto : Hyphens.Manual);
+        ParagraphStyle style = latin with
+        {
+            DefaultStyle = latin.DefaultStyle with { FontFamilies = [.. latin.DefaultStyle.FontFamilies!, .. Cjk.DefaultStyle.FontFamilies!] },
+            LineBreaking = new LineBreakOptions { OverflowWrap = hyphenated ? OverflowWrap.Normal : OverflowWrap.Anywhere },
+            SpacingTrim = TextSpacingTrim.TrimAdjacent,
+        };
+        const string text = "\u5927\u300D\u300Chyphenation";
+
+        // The line the mark starts breaks the word where it would if the text began there, untrimmed.
+        for (int width = 20; width <= 120; width++)
+        {
+            TextLayout layout = Layout(text, style, width);
+            TextLine alone = Layout(text[2..], style, width).Lines[0];
+
+            TextLine? started = layout.Lines.SingleOrDefault(line => line.Start == 2);
+            if (started is not null)
+            {
+                Assert.True(started.Length == alone.Length, $"At {width}: {started.Length} for {alone.Length}");
+                Assert.Equal(alone.Width, started.Width, 2);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(EllipsisPosition.End)]
+    [InlineData(EllipsisPosition.Middle)]
+    [InlineData(EllipsisPosition.Start)]
+    public void AnEllipsizedLineHoldsAMarkGivenItsHalfBack(EllipsisPosition position)
+    {
+        ParagraphStyle style = Cjk with { SpacingTrim = TextSpacingTrim.TrimAdjacent, MaxLines = 2, EllipsisPosition = position };
+        for (float width = 40; width <= 90; width += 1)
+        {
+            TextLayout layout = Layout("\u5927\u5927\u300D\u300C\u5927\u5927\u5927\u5927\u5927", style, width);
+
+            Assert.All(layout.Lines, line => Assert.True(line.Width <= width + 0.01f, $"{line.Width} > {width}"));
+            Assert.All(layout.Lines, line => Assert.Equal(line.Runs.Sum(run => run.Advance), line.Width, 2));
+        }
     }
 
     [Fact]

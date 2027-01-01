@@ -121,7 +121,7 @@ internal static class EastAsianSpacing
         {
             bool end = i == clusters.Count;
             int cp = end ? -1 : clusters[i].Cp;
-            bool narrow = !end && SharesCells(cp);
+            bool narrow = !end && cp >= 0 && cp is not ('\t' or '\n' or '\r' or 0x2028 or 0x2029) && !IsWide(cp);
             if (narrow)
             {
                 Cluster c = clusters[i];
@@ -148,10 +148,6 @@ internal static class EastAsianSpacing
             }
         }
     }
-
-    /// <summary>Whether a character grid rounds a code point's width up together with its neighbours' of the same kind: text
-    /// that is not wide, a tab or a line break.</summary>
-    public static bool SharesCells(int cp) => cp >= 0 && cp is not ('\t' or '\n' or '\r' or 0x2028 or 0x2029) && !IsWide(cp);
 
     /// <summary>A grapheme cluster, or a whole tate-chu-yoko unit: where it starts, where its last cluster starts, its first
     /// code point (-1 outside text), size, advance, whether it stands upright in a vertical line, and its unit or -1.</summary>

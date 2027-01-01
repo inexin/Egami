@@ -462,7 +462,8 @@ public enum TextSpacingTrim
 
     /// <summary>Punctuation next to more punctuation is trimmed as CSS collapses it: an opening mark after an opening mark,
     /// middle dot, ideographic space or closing mark, and a closing mark before a closing mark, middle dot or ideographic space
-    /// (<c>trim-adjacent</c>).</summary>
+    /// (<c>trim-adjacent</c>). An opening mark trimmed against the line before gets its half back where it starts a line, except
+    /// on a <see cref="ParagraphStyle.CharacterStep"/> grid, where it keeps the trim and so its cells.</summary>
     TrimAdjacent = 4,
 
     /// <summary>Closing punctuation at a line's end is trimmed (<c>trim-end</c>).</summary>
