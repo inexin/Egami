@@ -159,7 +159,15 @@ internal static class Surface
             for (int x = 0; x < source.Length; x++)
             {
                 uint v = source[x];
-                if (v == old[x] && v >> 24 != 255 && GdiPixels.Read(frame.Format, row, x0 + x, frame.Palette) != (alpha ? Unpremultiply(v) : v | 0xFF000000))
+                if (v >= 0xFF000000)
+                {
+                    // An opaque pixel is never in doubt, and a run of them is passed over many at a time.
+                    int run = source[x..].IndexOfAnyExceptInRange(0xFF000000u, uint.MaxValue);
+                    x += (run < 0 ? source.Length - x : run) - 1;
+                    continue;
+                }
+
+                if (v == old[x] && GdiPixels.Read(frame.Format, row, x0 + x, frame.Palette) != (alpha ? Unpremultiply(v) : v | 0xFF000000))
                 {
                     (unsure ??= new(shadow.Width * shadow.Height))[(y * shadow.Width) + x] = true;
                 }
