@@ -334,8 +334,6 @@ internal sealed class KritaReader : IFormatReader
                 KritaNode element = elements[i];
                 LayeredLayerKind kind = KindOf(element);
                 List<LayeredFilter> own = Filters(element);
-                Note(element, kind, own);
-                CountTables(element, kind, own);
                 (var mode, var formula) = KritaModes.Of(element.CompositeOp, document.ColorSpace.OutputDepth == 32);
                 LayeredLayerInfo info = new(element.Name, element.Opacity, mode, element.CompositeOp, element.IsVisible, kind)
                 {
@@ -349,6 +347,8 @@ internal sealed class KritaReader : IFormatReader
                 LayeredMask? mask = null;
                 try
                 {
+                    Note(element, kind, own);
+                    CountTables(kind, own);
                     if (kind == LayeredLayerKind.Group)
                     {
                         inside = Layers(element.Children, layers);
@@ -474,14 +474,14 @@ internal sealed class KritaReader : IFormatReader
         }
 
         /// <summary>
-        /// Makes the filters a flatten of the layers would, so the tables it then holds are counted by the load: the warnings
-        /// make only as many as they ask about.
+        /// Makes every filter a flatten of the layers can, a hidden layer's too since a caller can show it, so the tables
+        /// then held are counted by the load: the warnings make only as many as they ask about.
         /// </summary>
-        private void CountTables(KritaNode element, LayeredLayerKind kind, List<LayeredFilter> filters)
+        private void CountTables(LayeredLayerKind kind, List<LayeredFilter> filters)
         {
             foreach (LayeredFilter filter in kind == LayeredLayerKind.Filter ? filters.Take(1) : filters)
             {
-                if (element.IsVisible && filter.IsVisible)
+                if (filter.IsVisible)
                 {
                     Filter(filter);
                 }

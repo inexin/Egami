@@ -184,18 +184,19 @@ public class LayeredLimitTests
     public void KritaCurveTablesCountAgainstTheByteLimit()
     {
         // Five curves are 5 tables of 4,097 values, 82 KB a filter: 8 MB for 100 that differ, 82 KB for 100 alike.
-        static byte[] Curves(Func<int, string> file, string? name = null)
+        static byte[] Curves(Func<int, string> file, string? name = null, string layer = "", params (string, byte[])[] more)
         {
             string masks = KraFile.Masks(Enumerable.Range(0, 100).Select(i => KraFile.Mask(file(i), "filtermask", "filtername=\"perchannel\"")
                 .Replace($" name=\"{file(i)}\"", $" name=\"{name ?? file(i)}\"", StringComparison.Ordinal)).ToArray());
             return KraFile.Create(
                 1,
                 1,
-                KraFile.Layer("p", content: masks),
+                KraFile.Layer("p", attributes: layer, content: masks),
                 [
                     .. KraFile.Paint("p", 1, 1, 4, (_, _) => [10, 100, 200, 255]),
                     .. Enumerable.Range(0, 100).Select(file).Distinct().Select((name, n) => (KraFile.Path(name + ".filterconfig"), Encoding.UTF8.GetBytes(
                         $"""<params version="1">{string.Concat(Enumerable.Range(0, 5).Select(c => $"<param name=\"curve{c}\">0,0;0.5,0.{n + 100};1,1;</param>"))}</params>"""))),
+                    .. more,
                 ]);
         }
 
@@ -210,6 +211,16 @@ public class LayeredLimitTests
         // Masks of one name are counted too.
         e = Assert.Throws<LimitExceededException>(() => LayeredImage.ReadLayers(new MemoryStream(Curves(i => $"m{i}", "m")), context: EgamiContext.Default.WithExtendedFormats() with { Limits = limits }).Dispose());
         Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
+
+        // A hidden layer's too: a caller can show it and flatten.
+        e = Assert.Throws<LimitExceededException>(() => LayeredImage.ReadLayers(new MemoryStream(Curves(i => $"m{i}", layer: "visible=\"0\"")), context: EgamiContext.Default.WithExtendedFormats() with { Limits = limits }).Dispose());
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
+
+        // A mask's selection, already read when the tables pass the limit, is released.
+        WatchedMemory memory = new();
+        byte[] selected = Curves(i => $"m{i}", more: [(KraFile.Path("m0.pixelselection"), KraFile.Tiles(1, [])), (KraFile.Path("m0.pixelselection.defaultpixel"), [0])]);
+        Assert.Throws<LimitExceededException>(() => LayeredImage.ReadLayers(new MemoryStream(selected), context: EgamiContext.Default.WithExtendedFormats() with { Limits = limits, Memory = memory }).Dispose());
+        Assert.Equal(0, memory.Held);
 
         Load(different, SafetyLimits.Default);
         Load(Curves(_ => "m"), limits);
