@@ -493,6 +493,9 @@ internal static class ColorKernels
         return tables;
     }
 
+    // The most stages whose columns are kept on the stack.
+    private const int MaxStackStages = 64;
+
     /// <summary>
     /// Applies the stages to 4-byte pixels, four pixels per step in two 256-bit vectors. With <paramref name="prefixTables"/>,
     /// each byte first maps through its channel's float table (the chain's leading per-channel stages) instead of dividing by 255.
@@ -503,7 +506,9 @@ internal static class ColorKernels
         if (Vector256.IsHardwareAccelerated && source.Length >= 16)
         {
             // Each channel is broadcast within its pixel's half, so every lane adds its five terms in the scalar order.
-            Span<Vector256<float>> w = stackalloc Vector256<float>[stages.Length * 5];
+            // A long chain is too much for a worker's stack: its columns are borrowed.
+            Vector256<float>[]? borrowed = stages.Length > MaxStackStages ? ArrayPool<Vector256<float>>.Shared.Rent(stages.Length * 5) : null;
+            Span<Vector256<float>> w = borrowed is null ? stackalloc Vector256<float>[stages.Length * 5] : borrowed.AsSpan(0, stages.Length * 5);
             for (int s = 0; s < stages.Length; s++)
             {
                 for (int k = 0; k < 5; k++)
@@ -541,6 +546,11 @@ internal static class ColorKernels
                 Vector256<int> rb = Vector256.ConvertToInt32(Transform(fb, w));
                 Vector256<ushort> words = Vector256.Narrow(ra.AsUInt32(), rb.AsUInt32());
                 Vector256.Narrow(words, words).GetLower().StoreUnsafe(ref dst, (nuint)i);
+            }
+
+            if (borrowed is not null)
+            {
+                ArrayPool<Vector256<float>>.Shared.Return(borrowed);
             }
         }
 
