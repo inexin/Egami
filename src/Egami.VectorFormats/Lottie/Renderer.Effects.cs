@@ -355,8 +355,16 @@ internal sealed partial class Renderer
         bounds.SetMatrix(canvas.Matrix);
 
         _measuring = true;
-        DrawEffects(bounds, layer, count, frame, world);
-        _measuring = false;
+        try
+        {
+            DrawEffects(bounds, layer, count, frame, world);
+        }
+        finally
+        {
+            // A limit thrown here unwinds through the canvas drawn on, which still draws its mattes.
+            _measuring = false;
+        }
+
         return bounds.Extent;
     }
 
