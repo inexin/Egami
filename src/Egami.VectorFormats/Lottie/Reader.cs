@@ -498,30 +498,48 @@ internal sealed partial class Reader
         // A slot gives another picture; the box keeps the asset's size where the slot names none.
         JsonElement source = asset;
         ReadOnlyMemory<byte>? picture = null;
+        (float Width, float Height) named = (float.NaN, float.NaN);
+
+        // The slot that gives the picture, which every asset of it then shares.
+        string? givenBy = null;
         if (Text(asset, "sid") is string sid)
         {
-            if (_slots.TryGetValue(sid, out JsonElement slot) && KindOf(slot) == SlotKind.Picture)
+            if (_slots.TryGetValue(sid, out JsonElement slot) && KindOfSlot(sid, slot) == SlotKind.Picture)
             {
                 source = slot;
+                givenBy = sid;
                 _taken.Add(sid);
+                if (!_slotBoxes.TryGetValue(sid, out named))
+                {
+                    _slotBoxes[sid] = named = (Number(slot, "w", float.NaN), Number(slot, "h", float.NaN));
+                }
             }
 
             if (_pictures.TryGetValue(sid, out ReadOnlyMemory<byte> given))
             {
                 picture = given;
+                givenBy = sid;
                 _takenPictures.Add(sid);
             }
         }
 
         if (!_images.TryGetValue(id, out Raster<Rgba8>? image))
         {
-            image = picture is ReadOnlyMemory<byte> bytes ? Decode(bytes.ToArray()) : LoadImage(source);
+            if (givenBy is null || !_slotImages.TryGetValue(givenBy, out image))
+            {
+                image = picture is ReadOnlyMemory<byte> bytes ? Decode(bytes.ToArray()) : LoadImage(source);
+                if (givenBy is not null)
+                {
+                    _slotImages[givenBy] = image;
+                }
+            }
+
             _images[id] = image;
         }
 
         layer.Image = image;
-        layer.Width = Math.Max(0, Number(source, "w", Number(asset, "w", image?.Width ?? 0)));
-        layer.Height = Math.Max(0, Number(source, "h", Number(asset, "h", image?.Height ?? 0)));
+        layer.Width = Math.Max(0, float.IsNaN(named.Width) ? Number(asset, "w", image?.Width ?? 0) : named.Width);
+        layer.Height = Math.Max(0, float.IsNaN(named.Height) ? Number(asset, "h", image?.Height ?? 0) : named.Height);
     }
 
     private Raster<Rgba8>? LoadImage(JsonElement asset)

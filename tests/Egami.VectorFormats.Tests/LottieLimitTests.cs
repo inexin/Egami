@@ -90,6 +90,29 @@ public class LottieLimitTests
         Assert.True(Allocated(() => Load(json)) < 8_000_000);
     }
 
+    [Fact]
+    public void LayersOfOnePictureSlotDoNotReadItAgain()
+    {
+        // 500 layers of one picture, which a slot names in 1 million characters.
+        string slot = "\"slots\":{\"a\":{\"p\":{\"p\":\"data:;base64," + new string('A', 1_000_000) + "\",\"w\":10,\"h\":10}}},\"assets\":[{\"id\":\"i\",\"sid\":\"a\"}]";
+        string json = Anim(List(500, _ => """{"ty":2,"refId":"i","ip":0,"op":100,"ks":{}}"""), slot);
+        Load(json);
+
+        Assert.True(Allocated(() => Load(json)) < 40_000_000);
+    }
+
+    [Fact]
+    [Trait("Category", "Timing")]
+    public void LayersOfOneTextSlotDoNotLookThroughItAgain()
+    {
+        // 5,000 text layers of a slot with 200,000 members.
+        string slot = "\"slots\":{\"a\":{\"p\":{\"k\":[{\"t\":0,\"s\":{\"t\":\"x\",\"s\":10}}]," + List(200_000, i => $"\"m{i}\":0") + "}}}";
+        string json = Anim(List(5000, _ => """{"ty":5,"ip":0,"op":100,"ks":{},"t":{"d":{"sid":"a"}}}"""), slot);
+        Stopwatch watch = Stopwatch.StartNew();
+        Load(json);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"{watch.Elapsed}");
+    }
+
     [Theory]
     [InlineData("""{"sid":"a"}""", true)]
     [InlineData("""{"p":2,"k":{"sid":"a"}}""", true)]

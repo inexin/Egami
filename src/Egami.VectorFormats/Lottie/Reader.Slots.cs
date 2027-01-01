@@ -1,6 +1,8 @@
 using System.Buffers;
 using System.Text.Json;
 
+using Egami.Pixels;
+
 namespace Egami.VectorFormats.Lottie;
 
 // The values slots are given from outside the animation: a package's theme, then the app's own.
@@ -23,6 +25,10 @@ internal sealed partial class Reader
     private readonly Dictionary<(string Id, SlotRoute Route), GradientColors> _slotColors = [];
     private readonly Dictionary<(string Id, bool? Closed, bool Absolute), (AnimatablePath Path, string? Script)> _slotPaths = [];
     private readonly Dictionary<string, TextDocument[]> _slotText = new(StringComparer.Ordinal);
+    // What the layers ask of a slot beside its values: its kind, and of a picture the box it names and the picture it gives.
+    private readonly Dictionary<string, SlotKind> _slotKinds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (float Width, float Height)> _slotBoxes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Raster<Rgba8>?> _slotImages = new(StringComparer.Ordinal);
     private readonly HashSet<IReadOnlyList<Keyframe>> _scaled = [];
     private int _merges;
     private long _mergedLength;
@@ -173,7 +179,8 @@ internal sealed partial class Reader
 
         if (!value.TryGetProperty("k", out JsonElement k))
         {
-            return Text(value, "p") is null ? SlotKind.Numbers : SlotKind.Picture;
+            // That it names a picture is enough: the name, which may hold the picture itself, is read where it is loaded.
+            return value.TryGetProperty("p", out JsonElement p) && p.ValueKind == JsonValueKind.String ? SlotKind.Picture : SlotKind.Numbers;
         }
 
         if (k.ValueKind == JsonValueKind.Object)
@@ -185,16 +192,28 @@ internal sealed partial class Reader
             && k[0].TryGetProperty("s", out JsonElement s) && s.ValueKind == JsonValueKind.Object ? SlotKind.Text : SlotKind.Numbers;
     }
 
+    // The kind of a slot's value, looked for once.
+    private SlotKind KindOfSlot(string id, JsonElement value)
+    {
+        if (!_slotKinds.TryGetValue(id, out SlotKind kind))
+        {
+            _slotKinds[id] = kind = KindOf(value);
+        }
+
+        return kind;
+    }
+
     // Sets a slot's value unless the file's holds something else: text, a gradient or a picture. A slot of numbers takes a
     // gradient too, as a gradient's colours are numbers.
     private bool Give(string id, JsonElement value)
     {
-        if (_slots.TryGetValue(id, out JsonElement own) && KindOf(own) is SlotKind kind && kind != SlotKind.Numbers && kind != KindOf(value))
+        if (_slots.TryGetValue(id, out JsonElement own) && KindOfSlot(id, own) is SlotKind kind && kind != SlotKind.Numbers && kind != KindOf(value))
         {
             return false;
         }
 
         _slots[id] = value;
+        _slotKinds.Remove(id);
         return true;
     }
 
@@ -436,7 +455,7 @@ internal sealed partial class Reader
         string? id = Text(data, "sid");
         List<(float Time, JsonElement Document)> documents = [];
         // A slot no file declares may have been given numbers: the text stays the layer's own.
-        bool other = id is not null && _slots.TryGetValue(id, out JsonElement slot) && KindOf(slot) != SlotKind.Text;
+        bool other = id is not null && _slots.TryGetValue(id, out JsonElement slot) && KindOfSlot(id, slot) != SlotKind.Text;
         foreach (JsonElement key in Items(other ? data : Resolve(data), "k"))
         {
             if (key.TryGetProperty("s", out JsonElement s) && s.ValueKind == JsonValueKind.Object)
