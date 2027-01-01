@@ -45,6 +45,36 @@ public sealed class EastAsianSpacingTests
     }
 
     [Theory]
+    [InlineData(TextSpacingTrim.TrimAdjacent, false)]
+    [InlineData(TextSpacingTrim.Normal, false)]
+    [InlineData(TextSpacingTrim.TrimAdjacent, true)]
+    [InlineData(TextSpacingTrim.Normal, true)]
+    public void ASpacedMarkAtALineStartTakesTheCellsItWouldUntrimmed(TextSpacingTrim trim, bool rightToLeft)
+    {
+        ParagraphStyle grid = Cjk with { SpacingTrim = trim, CharacterStep = Size, DefaultStyle = Cjk.DefaultStyle with { LetterSpacing = Size / 4 } };
+        string over = rightToLeft ? "\u202E" : "";
+
+        // The mark and its spacing are wider than one cell, and take one only where the mark is trimmed.
+        TextLayout layout = Layout(over + "\u5927\u5927\u300D\u300C\u5927\u5927", grid, 6 * Size);
+        // The line the mark starts; the override, where there is one, takes room on the lines before.
+        TextLine second = layout.Lines.Single(line => line.Start == over.Length + 3);
+        TextLine alone = Layout("\u300C\u5927\u5927", grid, 6 * Size).Lines[0];
+        Assert.Equal(alone.Width, second.Width, 2);
+
+        // The mark's glyph stands as far in from the edge the line starts at; right to left that is measured to its left side.
+        float inset = FirstGlyph(alone) - alone.Runs[0].X;
+        if (rightToLeft)
+        {
+            LayoutRun run = second.Runs[^1];
+            Assert.Equal(inset + Size, run.Advance - run.Glyphs!.Positions[^1].X, 2);
+        }
+        else
+        {
+            Assert.Equal(inset, FirstGlyph(second) - second.Runs[0].X, 2);
+        }
+    }
+
+    [Theory]
     [InlineData(TextSpacingTrim.TrimAdjacent)]
     [InlineData(TextSpacingTrim.Normal)]
     public void TheMinContentWidthHoldsAMarkGivenItsHalfBackAtALineStart(TextSpacingTrim trim)

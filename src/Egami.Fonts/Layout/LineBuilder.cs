@@ -528,7 +528,7 @@ internal sealed partial class LineBuilder
                 return 0;
             }
 
-            float given = GivenBack(_m.Advance[start], half);
+            float given = GivenBack(start, half);
             _startShift = -(half + given) / 2;
             return -given;
         }
@@ -538,14 +538,17 @@ internal sealed partial class LineBuilder
 
     /// <summary>What a trimmed mark gets back at a line's start: the half, or on a character grid the cells the trim saved it,
     /// none where its one cell holds the whole mark anyway.</summary>
-    private float GivenBack(float advance, float half)
+    private float GivenBack(int start, float half)
     {
         if (_paragraph.Style.CharacterStep is not float step)
         {
             return half;
         }
 
-        return (EastAsianSpacing.Cells(advance, step) - EastAsianSpacing.Cells(advance - half, step)) * step;
+        // The grid's padding is half in the spacing and half in the lead, which is the trim otherwise: the spacing less the
+        // padding's half leaves the letter and word spacing, which the mark's cells hold too.
+        float width = _m.Advance[start] + _m.Spacing[start] - (_m.LeadAt(start) + half);
+        return (EastAsianSpacing.Cells(width, step) - EastAsianSpacing.Cells(width - half, step)) * step;
     }
 
     /// <summary>Whether the mark at <paramref name="start"/> was trimmed against the character before it
@@ -1677,6 +1680,12 @@ internal sealed partial class LineBuilder
                 {
                     // Right to left the line starts at the cluster's right side, after its visually last glyph.
                     g = Array.LastIndexOf(piece.Clusters, start);
+
+                    // On a character grid a mark given its half back moves to the middle of its cells.
+                    if (shift != head)
+                    {
+                        piece.Offsets[g] = piece.Offsets[g] with { X = piece.Offsets[g].X + shift - head };
+                    }
                 }
                 else
                 {
