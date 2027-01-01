@@ -180,6 +180,7 @@ public sealed class PrintingTests : IDisposable
         document.Print();
 
         Assert.Equal((10f, 30f, true, "Margins"), seen);
+        Assert.Equal("Margins", _writer.Job!.PageSettings.PrinterSettings.PrinterName);
         Assert.Equal(PrinterRegistry.PdfPrinterName, page.PrinterSettings.PrinterName); // the application's object is as it was
     }
 

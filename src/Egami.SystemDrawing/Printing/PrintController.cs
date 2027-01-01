@@ -94,7 +94,7 @@ public abstract class PrintController
 
     // A page is laid out for the printer it goes to: settings bound to another one, such as assigned ones from before
     // PrinterSettings was replaced, are copied and bound to the document's. Their own choices stay.
-    private static PageSettings ForPrinter(PageSettings settings, PrintDocument document)
+    private protected static PageSettings ForPrinter(PageSettings settings, PrintDocument document)
     {
         if (ReferenceEquals(settings.PrinterSettings, document.PrinterSettings))
         {
@@ -191,7 +191,7 @@ public class StandardPrintController : PrintController
         }
 
         _printer = printer;
-        _job = new PrintJob(document.DocumentName, settings.PrinterName, file, settings, document.DefaultPageSettings);
+        _job = new PrintJob(document.DocumentName, settings.PrinterName, file, settings, ForPrinter(document.DefaultPageSettings, document));
         _writer = null;
         _pending = null;
     }
