@@ -204,8 +204,8 @@ and a hard binding (the C2PA data hash, or for HEIF files the BMFF hash) covers 
   first picture of a file with Ultra HDR or other pictures, whose offsets Egami corrects), PNG as a `caBX` chunk before the
   image data, TIFF and DNG as the tag 0xCD41 in the last directory, GIF as an application extension before the first image,
   WebP as a `C2PA` chunk at the end of the RIFF, JPEG XL as a `jumb` box, and HEIF, HEIC and AVIF as a `uuid` box after
-  `ftyp`. A HEIF file's boxes move, so the offsets in `iloc`, `stco` and `co64` are changed with them; the BMFF hash holds each
-  box with its offset in the signed file. A box hash (`c2pa.hash.boxes`) is not written. The new store takes the place of every
+  `ftyp`. A HEIF file's boxes move, so the offsets in `iloc`, `stco` and `co64` are changed with them,
+  as are those of a Canon CR3's `CTBO` box; the BMFF hash holds each box with its offset in the signed file. A box hash (`c2pa.hash.boxes`) is not written. The new store takes the place of every
   one the file had.
 
   [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-formats)]

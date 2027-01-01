@@ -7,8 +7,9 @@ namespace Egami.Formats.Jxl;
 
 /// <summary>
 /// Rewrites a JPEG XL file's Exif and xml boxes (ISO/IEC 18181-2). The codestream and every other box are copied byte for byte,
-/// also the xml boxes after the first when the XMP is changed (removing it removes them too); a bare codestream that gains metadata is wrapped in a container, unchanged, in a jxlc box. The color profile and the
-/// orientation are part of the codestream, which is not re-encoded.
+/// also the xml boxes after the first when the XMP is changed (removing it removes them too); a bare codestream that gains
+/// metadata is wrapped in a container, unchanged, in a jxlc box. The color profile and the orientation are part of the
+/// codestream, which is not re-encoded.
 /// </summary>
 internal sealed class JxlRewrite : RangeRewrite
 {
