@@ -412,6 +412,37 @@ public class LottieBoundsTests
         Assert.Throws<LimitExceededException>(() => animation.Draw(recorder, new RectF(0, 0, 100, 100)));
     }
 
+    [Fact]
+    public void ARecordingCountsAMaskWithinTheClipAsADirectDrawDoes()
+    {
+        // A small composition with a matte, in a large frame: its masks' layers are as small as the clip.
+        string source = $$$$"""{"ty":4,"ip":0,"op":100,"st":0,"ks":{"o":{{{{Value("50")}}}}},"td":1,"shapes":[{{{{Box}}}},{"ty":"fl","c":{{{{Value("[0,0,0,1]")}}}},"o":{{{{Value("100")}}}}}]}""";
+        string pair = source + "," + Solid("", width: 64, height: 64, more: ",\"tt\":1");
+        string precomposed = """{"ty":0,"ip":0,"op":100,"st":0,"ks":{},"refId":"a","w":64,"h":64}""";
+        LottieLoadOptions options = new() { Context = new EgamiContext { Limits = SafetyLimits.Default with { MaxTotalBytes = 24 << 20 } } };
+        LottieAnimation animation = LottieAnimation.Load(Encoding.UTF8.GetBytes(Anim(precomposed, Compositions(("a", pair)), 1920, 1080)), options);
+
+        using Raster<Rgba8> raster = animation.Rasterize<Rgba8>(TimeSpan.Zero);
+        using PictureRecorder recorder = new(new RectF(0, 0, 1920, 1080));
+        animation.Draw(recorder, new RectF(0, 0, 1920, 1080));
+    }
+
+    [Fact]
+    public void AFrameThatFailsLeavesTheCanvasAsItWas()
+    {
+        string copies = """{"ty":"rp","c":{"a":0,"k":100},"tr":{}}""";
+        string shapes = $$$$"""{{{{Box}}}},{"ty":"fl","c":{{{{Value("[0,0,0,1]")}}}},"o":{{{{Value("100")}}}}},{{{{copies}}}},{{{{copies}}}},{{{{copies}}}},{{{{copies}}}}""";
+        string mask = $$$$"""{"mode":"a","o":{{{{Value("50")}}}},"pt":{"a":0,"k":{"c":true,"v":[[0,0],[50,0],[50,50]],"i":[[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0]]}}}""";
+        string layer = $$$$"""{"ty":4,"ip":0,"op":100,"st":0,"ks":{},"masksProperties":[{{{{mask}}}}],"shapes":[{{{{shapes}}}}]}""";
+        LottieAnimation animation = Load(Anim(layer));
+
+        using Raster<Rgba8> raster = Raster.Create<Rgba8>(100, 100);
+        using RasterCanvas<Rgba8> canvas = raster.CreateCanvas();
+        int saved = canvas.SaveCount;
+        Assert.Throws<LimitExceededException>(() => animation.Draw(canvas, new RectF(0, 0, 100, 100)));
+        Assert.Equal(saved, canvas.SaveCount);
+    }
+
     private static string Compositions(params (string Id, string Layers)[] all) =>
         ",\"assets\":[" + string.Join(",", all.Select(c => $$$$"""{"id":"{{{{c.Id}}}}","layers":[{{{{c.Layers}}}}]}""")) + "]";
 

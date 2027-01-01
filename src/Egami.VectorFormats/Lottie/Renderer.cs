@@ -79,6 +79,9 @@ internal sealed partial class Renderer(Document document)
     private List<Action>? _pending;
     private bool _defers;
 
+    // Whether the frame failed: what is still open is then restored without drawing its masks.
+    private bool _failed;
+
     /// <summary>
     /// Draws the frame onto a canvas whose layers take <paramref name="pixelBytes"/> a pixel; the layers open at once may take
     /// <paramref name="mostBytes"/> together.
@@ -90,14 +93,24 @@ internal sealed partial class Renderer(Document document)
         _mostLayerPixels = Math.Max(MaxLayerPixels, (long)(1024.0 * canvas.Width * canvas.Height));
         _defers = !(canvas is InkCanvas || (canvas.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(RasterCanvas<>)));
 
-        // A frame that fails leaves _drawn unset: the masks the unwinding still draws count on what is spent here.
-        DrawComposition(canvas, document.Root, frame);
-        for (int i = 0; i < _pending?.Count; i++)
+        try
         {
-            _pending[i]();
+            DrawComposition(canvas, document.Root, frame);
+            for (int i = 0; i < _pending?.Count; i++)
+            {
+                _pending[i]();
+            }
+        }
+        catch
+        {
+            _failed = true;
+            throw;
+        }
+        finally
+        {
+            _pending = null;
         }
 
-        _pending = null;
         _drawn = true;
         Debug.Assert(_held == default, "Every layer counted is taken off where it is restored.");
     }
@@ -206,14 +219,15 @@ internal sealed partial class Renderer(Document document)
         SoftMask mask = new(
             to =>
             {
+                if (_failed)
+                {
+                    return;
+                }
+
                 if (!_drawn)
                 {
-                    lock (this)
-                    {
-                        ran = true;
-                        Run(this, to);
-                    }
-
+                    ran = true;
+                    Run(this, to);
                     return;
                 }
 
@@ -229,6 +243,7 @@ internal sealed partial class Renderer(Document document)
         open = _held;
         Matrix3x2 matrix = canvas.Matrix;
         float width = canvas.Width, height = canvas.Height;
+        RectF clip = canvas.DeviceClipBounds;
         int count = canvas.SaveLayer(options with { Mask = mask });
         if (_defers && !_measuring && !_drawn)
         {
@@ -239,8 +254,9 @@ internal sealed partial class Renderer(Document document)
                     return;
                 }
 
-                // Runs the mask's drawing without pixels, for what it counts.
+                // Runs the mask's drawing without pixels, for what it counts, within the clip it has when drawn.
                 using BoundsCanvas bounds = new(width, height);
+                bounds.ClipRect(clip, antialias: false);
                 bounds.SetMatrix(matrix);
                 (int was, int repeating) = (_mattes, _repeaters);
                 (_mattes, _repeaters) = (mattes, repeaters);
