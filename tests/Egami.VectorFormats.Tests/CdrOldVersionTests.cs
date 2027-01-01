@@ -1,7 +1,9 @@
+using System.Buffers;
 using System.Text;
 
 using Egami.Fonts.Substitutes;
 using Egami.Formats.Bmp;
+using Egami.Formats.Gif;
 using Egami.Pixels;
 using Egami.VectorFormats.Cdr;
 
@@ -77,6 +79,57 @@ public class CdrOldVersionTests
         byte[] bitmap = OldCdr.Object(w.Bitmap(7), w.Trfd(tx: -1, ty: -1));
         using Raster<Rgba8> raster = CdrDrawTests.Draw(w.Document(10, 5, [image], [Layer([bitmap])]));
         CdrDrawTests.AssertRedSquare(raster);
+    }
+
+    [Theory]
+    [InlineData(300)]
+    [InlineData(400)]
+    public void AnOldBitmapOfAnAnimationTakesItsFirstFrameOnly(int version)
+    {
+        byte[] gif;
+        using (Raster<Rgba8> frames = Raster.Create<Rgba8>(100, 100))
+        {
+            for (int i = 1; i < 20; i++)
+            {
+                using Raster<Rgba8> next = Raster.Create<Rgba8>(100, 100);
+                for (int y = 0; y < 100; y++)
+                {
+                    next.Row(y).Fill(new Rgba8((byte)(i * 12), 0, 0, 255));
+                }
+
+                frames.Frames.Add(next.Frames[0]);
+            }
+
+            using MemoryStream saved = new();
+            frames.Save(saved, GifFormat.Info);
+            gif = saved.ToArray();
+        }
+
+        OldCdr w = new(version);
+        byte[] file = w.Document(10, 5, [Chunk("bmp ", [.. U16(7), .. gif])], [Layer([OldCdr.Object(w.Bitmap(7), w.Trfd(tx: -1, ty: -1))])]);
+        Counting memory = new();
+        VectorDrawing drawing = VectorDrawing.Load(file, new VectorLoadOptions { Context = EgamiContext.Default with { Memory = memory } });
+
+        Assert.Empty(drawing.Warnings);
+
+        // One frame is 40,000 bytes; all twenty are 800,000.
+        Assert.True(memory.Taken < 400_000, $"{memory.Taken}");
+    }
+
+    // The pixel memory a load asks for, in bytes, all rents together.
+    private sealed class Counting : IPixelMemorySource
+    {
+        private long _taken;
+
+        public long Taken => Interlocked.Read(ref _taken);
+
+        public int MaxBlockBytes => PooledPixelMemorySource.Shared.MaxBlockBytes;
+
+        public IMemoryOwner<byte> Allocate(int byteLength, ClearMode clear)
+        {
+            Interlocked.Add(ref _taken, byteLength);
+            return PooledPixelMemorySource.Shared.Allocate(byteLength, clear);
+        }
     }
 
     [Theory]

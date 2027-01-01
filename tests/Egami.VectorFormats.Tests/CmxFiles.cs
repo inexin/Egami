@@ -195,7 +195,7 @@ internal sealed class CmxFiles(bool wide = true, bool big = false)
     /// A drawing: the colours, pens, line styles, outlines and patterns of its tables, then its pages of commands, each a list
     /// of commands from Begin Page to End Page.
     /// </summary>
-    public byte[] Document(byte[][] colors, byte[][][] pages, byte[][]? pens = null, byte[][]? lineStyles = null, byte[][]? outlines = null, byte[][]? patterns = null)
+    public byte[] Document(byte[][] colors, byte[][][] pages, byte[][]? pens = null, byte[][]? lineStyles = null, byte[][]? outlines = null, byte[][]? patterns = null, byte[][]? dashes = null)
     {
         List<byte> body = [];
         Dictionary<int, int> index = [];
@@ -224,6 +224,11 @@ internal sealed class CmxFiles(bool wide = true, bool big = false)
         if (outlines is not null)
         {
             index[15] = Add(Chunk("rotl", Table(outlines)));
+        }
+
+        if (dashes is not null)
+        {
+            index[20] = Add(Chunk("rdot", Table(dashes)));
         }
 
         if (patterns is not null)

@@ -244,6 +244,110 @@ public class CdrLimitTests
     }
 
     [Fact]
+    public void ObjectsWithOneOutlineShareItsArrowheadAndDashes()
+    {
+        CdrFiles w = new(V);
+        byte[][] resources =
+        [
+            w.Outline(10, 0.1, Rgb(0, 0, 0), flags: 6, dashes: [2, 1], start: 100),
+            Arrow(100, (0, 0, 0), (-3, 1, 0x40), (-3, -1, 0x48)),
+        ];
+        byte[] line = Object(Loda(3, Curve((0, 0, 0), (4, 0, 0x40)), outline: 10), w.Trfd());
+        List<OdgShape> shapes = Shapes(Read(OnePage(w, resources, line, line), new OdgReport()).Pages[0].Items);
+        Assert.Equal(2, shapes.Count);
+        Assert.NotNull(shapes[0].Stroke!.Start);
+        Assert.NotNull(shapes[0].Stroke!.Dash);
+        Assert.Same(shapes[0].Stroke!.Start, shapes[1].Stroke!.Start);
+        Assert.Same(shapes[0].Stroke!.Dash, shapes[1].Stroke!.Dash);
+    }
+
+    [Fact]
+    public void ObjectsWithOneFountainShareItsStops()
+    {
+        CdrFiles w = new(V);
+        byte[][] resources = [w.Fountain(3, 1, 0, [(0, s_red), (100, Rgb(0, 0, 255))])];
+        byte[] square = Object(Loda(1, w.Rect(1, 1), fill: 3), w.Trfd());
+        List<OdgShape> shapes = Shapes(Read(OnePage(w, resources, square, square), new OdgReport()).Pages[0].Items);
+        Assert.Equal(2, shapes.Count);
+        Assert.Same(((OdgGradientFill)shapes[0].Fill!.Fill).Gradient.Stops, ((OdgGradientFill)shapes[1].Fill!.Fill).Gradient.Stops);
+    }
+
+    [Fact]
+    public void ShapesWithOneCmxOutlineShareItsDashes()
+    {
+        CmxFiles c = new();
+        byte[] rectangle = c.Rectangle(c.Attributes(outline: 1), 2, 2, 1, 1);
+        byte[] file = c.Document(
+            [c.Rgb(0, 0, 0)],
+            [[c.BeginPage(0, 0, 10, 5), rectangle, rectangle, c.EndPage()]],
+            pens: [c.Pen(0.02)],
+            lineStyles: [c.LineStyle(0x04)],
+            outlines: [c.Outline(1, 1, 1, dash: 1)],
+            dashes: [c.Record([.. c.U16(2), .. c.U16(4), .. c.U16(2)])]);
+        List<OdgShape> shapes = Shapes(CmxReader.Read(file, EgamiContext.Default, new OdgReport()).Pages[0].Items);
+        Assert.Equal(2, shapes.Count);
+        Assert.NotNull(shapes[0].Stroke!.Dash);
+        Assert.Same(shapes[0].Stroke!.Dash, shapes[1].Stroke!.Dash);
+    }
+
+    [Fact]
+    public void APatternReadBeforeCountsTheLevelsItNests()
+    {
+        // Pattern 1 is a square filled with a colour, each later one a square of the one before, and the page uses them in order.
+        CdrFiles w = new(V);
+        const int levels = 20;
+        List<byte[]> resources = [w.Uniform(1, s_red)];
+        List<byte[]> objects = [];
+        for (uint i = 1; i <= levels; i++)
+        {
+            resources.Add(w.VectorFill(100 + i, i));
+            byte[] tile = Object(Loda(1, w.Rect(1, 1), fill: i == 1 ? 1 : 99 + i), w.Trfd());
+            resources.Add(List("vect", Chunk("spnd", U32(i)), Chunk("bbox", [.. Coord(0), .. Coord(1), .. Coord(1), .. Coord(0)]), Group(tile)));
+            objects.Add(Object(Loda(1, w.Rect(1, 1), fill: 100 + i), w.Trfd()));
+        }
+
+        VectorDrawing drawing = VectorDrawing.Load(OnePage(w, [.. resources], [.. objects]));
+        Assert.Contains(drawing.Warnings, d => d.Id == "Cdr.PatternSkipped");
+        using Raster<Rgba8> raster = drawing.Pages[0].Rasterize<Rgba8>(CdrDrawTests.Tenth);
+    }
+
+    [Fact]
+    public void TextCountsWhatIsKeptOfItAgainstTheLimit()
+    {
+        // 100,000 characters, each in another run than the one before.
+        CdrFiles w = new(V);
+        string text = new('a', 100_000);
+        int[] runs = [.. Enumerable.Range(0, text.Length).Select(i => i % 2)];
+        byte[] body = Txsm(V, [1], [Paragraph(V, 0, [Run(V), Run(V)], text, runs)]);
+        AssertPastTotalBytes(OnePage(w, [body], TextObject(w, 1, w.Trfd())), 6_000_000);
+    }
+
+    [Fact]
+    public void PatternListsThatRunOnAreReadWithoutCopyingTheFile()
+    {
+        // 200 lists that each claim to run to the end of a file of 2 MB.
+        CmxFiles c = new();
+        byte[][] patterns = [.. Enumerable.Range(0, 200).Select(_ => new byte[4])];
+        byte[] drawing = c.Document([c.Rgb(255, 0, 0)], [[c.BeginPage(0, 0, 10, 5), c.EndPage()]], patterns: patterns);
+        byte[] file = [.. drawing, .. new byte[2_000_000]];
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(4), (uint)(file.Length - 8));
+        int lists = 0;
+        for (int at = 0; at + 20 <= drawing.Length; at++)
+        {
+            if (file.AsSpan(at, 4).SequenceEqual("LIST"u8) && file.AsSpan(at + 8, 4).SequenceEqual("imag"u8))
+            {
+                BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(at + 4), int.MaxValue);
+                BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(at + 16), int.MaxValue);
+                lists++;
+            }
+        }
+
+        Assert.Equal(200, lists);
+        VectorDrawing.Load(file);
+        Assert.True(Allocated(() => VectorDrawing.Load(file)) < 20_000_000);
+    }
+
+    [Fact]
     public void EntriesNamingOnePictureShareIt()
     {
         CmxFiles c = new();

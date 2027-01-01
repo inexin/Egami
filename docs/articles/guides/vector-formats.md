@@ -21,7 +21,8 @@ Loading is lenient. Anything the reader leaves out or draws differently is a war
 a form control. A file that is not a drawing or is broken past reading throws an `EgamiException`, and a file of any size or
 shape finishes: `VectorLoadOptions.Context` sets the limits (the package's size, what its parts inflate to) and the diagnostics
 handler. A package whose entries' headers claim more than `MaxTotalBytes` together is refused before any is read; the same
-goes for the ZIP files of CorelDRAW. An OpenDocument drawing's XML nodes, style properties, path points, text and pictures are also limited as a whole, the
+goes for the ZIP files of CorelDRAW. What a CorelDRAW or CMX load keeps (what it inflates, its pictures and text, and the
+arrowheads, dashes and gradient stops it makes for its shapes) counts against `MaxTotalBytes` too. An OpenDocument drawing's XML nodes, style properties, path points, text and pictures are also limited as a whole, the
 first four in proportion to `MaxTotalBytes`: past a limit `Load` throws a `LimitExceededException`, except that further
 pictures are left out with an `Odg.PictureSkipped` warning.
 
