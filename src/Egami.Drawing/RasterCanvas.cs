@@ -268,6 +268,10 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         _layers.Push(new Layer(parent, layer, options, merge));
         _target = layer;
         _clip = new ClipState(area, null);
+        if (area != merge)
+        {
+            WidenClipBounds(new RectF(area.X, area.Y, area.Width, area.Height));
+        }
     }
 
     /// <inheritdoc/>

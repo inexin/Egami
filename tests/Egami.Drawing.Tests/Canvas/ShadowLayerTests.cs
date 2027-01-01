@@ -1,3 +1,7 @@
+using System.Numerics;
+
+using Egami.Fonts;
+using Egami.Fonts.Layout;
 using Egami.Operations;
 using Egami.Pixels;
 
@@ -50,6 +54,84 @@ public class ShadowLayerTests
             canvas.FillRect(new RectF(x + margin, y + margin, 40, 40), new SolidPaint(new Rgba8(255, 0, 0, 255)));
             canvas.Restore();
             return image;
+        }
+    }
+
+    [Theory]
+    [InlineData("text", false)]
+    [InlineData("text", true)]
+    [InlineData("bevel", false)]
+    [InlineData("atlas", false)]
+    [InlineData("atlas", true)]
+    [InlineData("asked", false)]
+    [InlineData("asked", true)]
+    public void WhatAsksWhereTheClipIsCastsItsShadowFromOutsideIt(string drawn, bool recorded)
+    {
+        FontCollection fonts = new();
+        fonts.Add(Typeface.FromFile(TextTests.FontPath("derived/Twemoji-COLRv0-subset.ttf")));
+        TextLayout layout = Paragraph.Create("\U0001F600", new ParagraphStyle { DefaultStyle = new() { FontFamilies = [fonts.Families[0]], Size = 30 } }).Layout(60);
+
+        // A picture keeps the sprite by reference.
+        using Raster<Rgba8> sprite = Raster.Create(30, 30, Black);
+        using Raster<Rgba8> clipped = Draw(new RectF(0, 0, 50, 100));
+        using Raster<Rgba8> whole = Draw(new RectF(0, 0, 160, 100));
+
+        bool shadow = false;
+        for (int py = 0; py < 100; py++)
+        {
+            for (int px = 0; px < 50; px++)
+            {
+                Assert.Equal(whole.GetPixel(px, py), clipped.GetPixel(px, py));
+                shadow |= clipped.GetPixel(px, py) != White;
+            }
+        }
+
+        Assert.True(shadow, "no shadow");
+
+        Raster<Rgba8> Draw(RectF clip)
+        {
+            Raster<Rgba8> image = Raster.Create(160, 100, White);
+            using RasterCanvas<Rgba8> canvas = image.CreateCanvas();
+            if (!recorded)
+            {
+                Layer(canvas, clip);
+                return image;
+            }
+
+            PictureRecorder recorder = new(new RectF(0, 0, 160, 100));
+            Layer(recorder, clip);
+            recorder.Finish().Playback(canvas);
+            return image;
+        }
+
+        // Everything is drawn right of the narrow clip, and its shadow falls 80 to the left.
+        void Layer(Egami.Drawing.Canvas canvas, RectF clip)
+        {
+            canvas.ClipRect(clip);
+            canvas.SaveLayer(new LayerOptions { Filter = o => o.DropShadow(-80, 0, 0, Black, new DropShadowOptions { Expand = false }) });
+            switch (drawn)
+            {
+                case "text":
+                    canvas.DrawTextLayout(layout, new Vector2(90, 20));
+                    break;
+                case "bevel":
+                    canvas.DrawBevel(Path.Rect(new RectF(90, 20, 30, 30)), new Bevel());
+                    break;
+                case "atlas":
+                    canvas.DrawAtlas(sprite, [new SpriteTransform(1, 0, 90, 20)], [new RectF(0, 0, 30, 30)], cull: new RectF(90, 20, 30, 30));
+
+                    break;
+                default:
+                    RectF there = new(90, 20, 30, 30);
+                    if (!canvas.QuickReject(there))
+                    {
+                        canvas.FillRect(there, new SolidPaint(Black));
+                    }
+
+                    break;
+            }
+
+            canvas.Restore();
         }
     }
 

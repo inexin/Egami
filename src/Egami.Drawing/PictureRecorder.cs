@@ -65,7 +65,16 @@ public sealed class PictureRecorder : Canvas
     protected override void OnRestore() => _calls.Add(RestoreCall.Instance);
 
     /// <inheritdoc/>
-    protected override void OnSaveLayer(LayerOptions options) => _calls.Add(new SaveLayerCall(options));
+    protected override void OnSaveLayer(LayerOptions options)
+    {
+        _calls.Add(new SaveLayerCall(options));
+
+        // How far the filter reaches is in the pixels of the canvas that replays, so a filtered layer keeps all of the picture.
+        if (options.Filter is not null)
+        {
+            WidenClipBounds(options.Bounds is RectF held ? _bounds.Intersect(MapRect(held, Matrix)) : _bounds);
+        }
+    }
 
     /// <inheritdoc/>
     protected override void OnRestoreLayer() => _calls.Add(RestoreCall.Instance);

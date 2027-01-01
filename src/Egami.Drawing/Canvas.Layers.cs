@@ -52,6 +52,20 @@ public abstract partial class Canvas
         return count;
     }
 
+    /// <summary>
+    /// Widens the clip bounds to <paramref name="held"/> until the layer just started is restored: a filtered layer holds what is
+    /// drawn that far outside the clip, so what asks where the clip is must not leave it out.
+    /// </summary>
+    private protected void WidenClipBounds(RectF held)
+    {
+        RectF clip = _state.ClipBounds;
+        _state = _state with
+        {
+            ClipBounds = clip.IsEmpty ? held : RectF.FromEdges(
+                MathF.Min(clip.Left, held.Left), MathF.Min(clip.Top, held.Top), MathF.Max(clip.Right, held.Right), MathF.Max(clip.Bottom, held.Bottom)),
+        };
+    }
+
     /// <summary>Starts a layer merged with an opacity: group opacity, the most common layer.</summary>
     /// <param name="opacity">The opacity the layer is merged with, 0 to 1.</param>
     /// <returns>The save count before this call.</returns>
