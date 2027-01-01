@@ -1,3 +1,4 @@
+using Egami.Formats;
 using Egami.Pixels;
 
 namespace Egami.VectorFormats.Cdr;
@@ -80,7 +81,18 @@ internal sealed class CdrImage
             Raster<Rgba8> bmp;
             try
             {
-                bmp = Egami.Raster.Load<Rgba8>(data.Bytes(data.Remaining).ToArray(), context with { Diagnostics = null });
+                // One picture, its first frame, counted before it is decoded.
+                byte[] file = data.Bytes(data.Remaining).ToArray();
+                EgamiContext quiet = context with { Diagnostics = null };
+                RasterInfo info = Egami.Raster.Probe(file, quiet);
+                long pixels = (long)info.Width * info.Height;
+                CheckSize(nameof(SafetyLimits.MaxWidth), context.Limits.MaxWidth, info.Width);
+                CheckSize(nameof(SafetyLimits.MaxHeight), context.Limits.MaxHeight, info.Height);
+                CheckSize(nameof(SafetyLimits.MaxPixels), context.Limits.MaxPixels, pixels);
+
+                budget.Charge(4 * pixels);
+                bmp = Egami.Raster.Load<Rgba8>(file, quiet, new ReaderOptions { Frames = ..1 });
+                budget.Charge(Math.Max(0, (4L * bmp.Width * bmp.Height) - (4 * pixels)));
             }
             catch (EgamiException e) when (e is CorruptDataException or UnsupportedFormatException)
             {
@@ -88,13 +100,20 @@ internal sealed class CdrImage
                 throw new NotSupportedException("its picture could not be read: " + e.Message, e);
             }
 
-            budget.Charge(4L * bmp.Width * bmp.Height);
             return (small, new CdrImage(bmp.Width, bmp.Height) { Raster = bmp });
         }
 
         uint id = data.U32();
         data.Skip(data.Version >= 700 ? 36 : 32);
         return (id, ReadBlock(ref data, colors, context, budget));
+    }
+
+    private static void CheckSize(string limit, long most, long size)
+    {
+        if (size > most)
+        {
+            throw new LimitExceededException(limit, most, size);
+        }
     }
 
     /// <summary>

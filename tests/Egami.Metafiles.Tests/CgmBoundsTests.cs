@@ -119,6 +119,20 @@ public class CgmBoundsTests
         Assert.Empty(Drawn(Recoloured(60, change: false)));
     }
 
+    [Theory]
+    [InlineData(5000, true)]
+    [InlineData(50, false)]
+    public void ALargeGeometricPatternIsMadeAgainForNewColoursOnlySoOften(int size, bool refused)
+    {
+        StringBuilder body = new($"begseg 1; rect 0 0 50 50; endseg; geopatdef 1 1 0 0 100 100; intstyle geopat; patindex 1; patsize 0 {size} {size} 0; ");
+        for (int i = 0; i < 6; i++)
+        {
+            body.Append(CultureInfo.InvariantCulture, $"colrtable 1 {40 * i} 0 0; rect 0 0 10 10; ");
+        }
+
+        Assert.Equal(refused, Drawn(Text(body.ToString(), mode: "indexed")).Any(w => w.Id == NotApplied && w.Message.Contains("colours", StringComparison.Ordinal)));
+    }
+
     private static string Protected(int regions, string body)
     {
         StringBuilder text = new();

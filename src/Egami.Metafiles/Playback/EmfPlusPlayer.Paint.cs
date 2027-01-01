@@ -116,7 +116,11 @@ internal sealed partial class EmfPlusPlayer
         float scale = MathF.Sqrt(MathF.Abs((full.M11 * full.M22) - (full.M12 * full.M21)));
         float unit = pen.Unit is 0 or 2 or 1 ? 1 : UnitScale(pen.Unit) / UnitScale(_state.PageUnit) / _state.PageScale;
         float width = GdiPlusPens.DeviceWidth(pen.Width * unit * MathF.Sqrt(MathF.Abs((pen.Transform.M11 * pen.Transform.M22) - (pen.Transform.M12 * pen.Transform.M21))), scale);
-        GdiPlusPenOutline outline = GdiPlusPens.Outline(world, pen, width);
+        GdiPlusPenOutline outline = GdiPlusPens.Outline(world, pen, width, GdiPlusPens.FlatteningScale(full), _report.Pens);
+        if (outline.Whole)
+        {
+            WarnOnce("Metafile.BadRecord", "A compound pen too costly to work out on its path was drawn as one line.", "costly-pen");
+        }
 
         PlusFill fill = BrushPaint(plus.Brush);
         Paint paint = fill.Paint ?? Solid(plus.Brush.Color);

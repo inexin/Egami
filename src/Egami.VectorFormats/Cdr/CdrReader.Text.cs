@@ -20,9 +20,9 @@ internal sealed partial class CdrReader
     /// <summary>Reads a text body (<c>txsm</c>) into the texts by frame id; the last frame of a body gets its paragraphs (9.4).</summary>
     private void ReadTextBody(CdrNode node)
     {
-        // Many records may point at the same bytes, so each body is counted by what it reads to.
+        // Many records may point at the same bytes, so each body is counted by its length, and what is kept of it as it is read.
         _budget.Charge(node.Data.Length);
-        (List<uint> frames, List<CdrTextParagraph> paragraphs) = CdrText.Read(node.Data.Span, _version);
+        (List<uint> frames, List<CdrTextParagraph> paragraphs) = CdrText.Read(node.Data.Span, _version, _budget);
         if (frames.Count > 0 && paragraphs.Count > 0)
         {
             uint frame = frames[^1];

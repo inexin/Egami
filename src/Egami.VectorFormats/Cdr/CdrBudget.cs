@@ -9,6 +9,9 @@ internal sealed class CdrBudget(long limit)
     /// <summary>What one object's shape counts, over its records.</summary>
     public const long ObjectBytes = 512;
 
+    /// <summary>What one thing kept to be shared counts, over its data.</summary>
+    public const long CacheEntryBytes = 128;
+
     private long _spent;
 
     /// <summary>Gets a value indicating whether the load has passed the limit, so the failure must reach the caller.</summary>

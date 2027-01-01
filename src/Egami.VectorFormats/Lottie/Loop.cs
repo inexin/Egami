@@ -30,7 +30,7 @@ internal readonly record struct LoopSample(double At, double From = 0, double To
 internal sealed class Loop
 {
     /// <summary>Scripts longer than this are not one of the two calls.</summary>
-    private const int MaxLength = 500;
+    internal const int MaxLength = 500;
 
     // One of the two calls, or its Duration form, with the kind of loop and the length.
     private static readonly Regex Call = new(

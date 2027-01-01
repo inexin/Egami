@@ -512,7 +512,7 @@ internal sealed class CmxReader
             int at = (int)Math.Min(offset, int.MaxValue);
             if (!_patternsAt.TryGetValue(at, out (int Width, int Height, byte[] Bits)? bits))
             {
-                bits = Image(at) is { } bytes ? Bmp(bytes) : null;
+                bits = Image(at) is { } bytes ? Bmp(bytes.Span) : null;
                 _budget.Charge(bits?.Bits.Length ?? 0);
                 _patternsAt[at] = bits;
             }
@@ -558,8 +558,8 @@ internal sealed class CmxReader
             _budget.Charge(bytes.Length);
             try
             {
-                CdrData block = new(bytes, _version, _big);
-                if (bytes.Length >= 2 && bytes[0] == 'R' && bytes[1] == 'I')
+                CdrData block = new(bytes.Span, _version, _big);
+                if (bytes.Span is [(byte)'R', (byte)'I', ..])
                 {
                     _looks.Images[(uint)i] = _imagesAt[at] = CdrImage.ReadBlock(ref block, _looks.Colors, _context, _budget);
                 }
@@ -576,7 +576,7 @@ internal sealed class CmxReader
     }
 
     /// <summary>The image bytes of a <c>LIST imag</c> (7): its <c>data</c> chunk, through tag 2 for a 32-bit image of type 0x10.</summary>
-    private byte[]? Image(int offset)
+    private ReadOnlyMemory<byte>? Image(int offset)
     {
         if (offset > _data.Length - 12 || !_data.AsSpan(offset, 4).SequenceEqual("LIST"u8) || !_data.AsSpan(offset + 8, 4).SequenceEqual("imag"u8))
         {
@@ -614,7 +614,7 @@ internal sealed class CmxReader
                         int next = (int)Math.Min(stop, p + (long)Math.Max(5, size));
                         if (tag == 2)
                         {
-                            return _data[(p + 5)..next];
+                            return _data.AsMemory()[(p + 5)..next];
                         }
 
                         p = next;
@@ -623,7 +623,7 @@ internal sealed class CmxReader
                     return null;
                 }
 
-                return _data[start..stop];
+                return _data.AsMemory()[start..stop];
             }
 
             position = stop + (int)(length & 1);
@@ -633,7 +633,7 @@ internal sealed class CmxReader
     }
 
     /// <summary>A 1-bit BMP (7.2) as pattern bits, top row first, one byte a pixel (1 for a set bit); null when it is not one.</summary>
-    private static (int Width, int Height, byte[] Bits)? Bmp(byte[] bytes)
+    private static (int Width, int Height, byte[] Bits)? Bmp(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length < 54 || bytes[0] != 'B' || bytes[1] != 'M')
         {

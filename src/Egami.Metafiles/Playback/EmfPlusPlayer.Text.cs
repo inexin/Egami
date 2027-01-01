@@ -26,10 +26,18 @@ internal sealed partial class EmfPlusPlayer
     private float EmWorld(PlusFont font) =>
         font.Unit is 0 ? font.EmSize : font.EmSize * UnitScale(font.Unit) / UnitScale(_state.PageUnit) / _state.PageScale;
 
-    private Paint TextPaint(ushort flags, uint brush)
+    /// <summary>
+    /// The paint of text drawn under <paramref name="drawn"/>. A brush is placed as for shapes, which are drawn already
+    /// transformed, so the matrix the canvas applies to the text is taken off it again.
+    /// </summary>
+    private Paint TextPaint(ushort flags, uint brush, Matrix3x2 drawn)
     {
         PlusFill fill = BrushPaint(flags, brush);
         Paint paint = fill.Paint ?? Solid(new Rgba8(0, 0, 0, 255));
+        if (paint is not SolidPaint && Matrix3x2.Invert(drawn, out Matrix3x2 inverse))
+        {
+            paint = paint with { LocalMatrix = paint.LocalMatrix * inverse };
+        }
 
         // TextRenderingHint SingleBitPerPixel (1, 2) draws aliased text; the others antialias.
         return paint with { Antialias = _state.TextHint is not (1 or 2) };
@@ -93,7 +101,7 @@ internal sealed partial class EmfPlusPlayer
                 FontFamilies = [family],
                 Size = em,
                 FontStyle = new FontStyle((font.Style & 1) != 0 ? 700 : 400, 5, (font.Style & 2) != 0 ? FontSlant.Italic : FontSlant.Upright),
-                Paint = TextPaint(flags, brush),
+                Paint = TextPaint(flags, brush, turn * Full),
                 Decoration = decoration,
             },
             Align = format.Alignment switch { GdiPlusStringFormat.AlignCenter => TextAlign.Center, GdiPlusStringFormat.AlignFar => TextAlign.End, _ => TextAlign.Start },
@@ -181,9 +189,11 @@ internal sealed partial class EmfPlusPlayer
             int count = _canvas.Save();
             try
             {
-                _canvas.Concat(Matrix3x2.CreateTranslation(0, sum - (2 * top) - line.Height));
-                _canvas.ClipRect(band, ClipOp.Intersect, antialias: Smooth);
-                _canvas.DrawTextLayout(laid, origin, band);
+                // The line is moved, not the canvas: a brush stays where it is.
+                Vector2 move = new(0, sum - (2 * top) - line.Height);
+                RectF moved = band with { Y = band.Y + move.Y };
+                _canvas.ClipRect(moved, ClipOp.Intersect, antialias: Smooth);
+                _canvas.DrawTextLayout(laid, origin + move, moved);
             }
             finally
             {
@@ -263,7 +273,7 @@ internal sealed partial class EmfPlusPlayer
         try
         {
             _canvas.Concat(transform * Full);
-            Paint paint = TextPaint(flags, brush);
+            Paint paint = TextPaint(flags, brush, transform * Full);
             if (_options.TextAsPaths)
             {
                 _canvas.FillPath(run.ToPath(Vector2.Zero), paint);

@@ -91,6 +91,59 @@ public class LottieLimitTests
     }
 
     [Fact]
+    public void LayersOfOnePictureSlotDoNotReadItAgain()
+    {
+        // 500 layers of one picture, which a slot names in 1 million characters.
+        string slot = "\"slots\":{\"a\":{\"p\":{\"p\":\"data:;base64," + new string('A', 1_000_000) + "\",\"w\":10,\"h\":10}}},\"assets\":[{\"id\":\"i\",\"sid\":\"a\"}]";
+        string json = Anim(List(500, _ => """{"ty":2,"refId":"i","ip":0,"op":100,"ks":{}}"""), slot);
+        Load(json);
+
+        Assert.True(Allocated(() => Load(json)) < 40_000_000);
+    }
+
+    [Fact]
+    [Trait("Category", "Timing")]
+    public void LayersOfOneTextSlotDoNotLookThroughItAgain()
+    {
+        // 5,000 text layers of a slot with 200,000 members.
+        string slot = "\"slots\":{\"a\":{\"p\":{\"k\":[{\"t\":0,\"s\":{\"t\":\"x\",\"s\":10}}]," + List(200_000, i => $"\"m{i}\":0") + "}}}";
+        string json = Anim(List(5000, _ => """{"ty":5,"ip":0,"op":100,"ks":{},"t":{"d":{"sid":"a"}}}"""), slot);
+        Stopwatch watch = Stopwatch.StartNew();
+        Load(json);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"{watch.Elapsed}");
+    }
+
+    [Theory]
+    [InlineData("""{"sid":"a"}""", true)]
+    [InlineData("""{"p":2,"k":{"sid":"a"}}""", true)]
+    [InlineData("""{"sid":"a"}""", false)]
+    [InlineData("""{"p":2,"k":{"sid":"a"}}""", false)]
+    public void GradientsNamingOneSlotShareWhatIsReadOfIt(string named, bool animated)
+    {
+        // 200 gradients of one slot: 5,000 keyframes, or 100,000 numbers that stand still.
+        string keys = animated
+            ? "{\"a\":1,\"k\":[" + List(5000, i => $$"""{"t":{{i}},"s":[0,1,0,0,1,0,0,1]}""") + "]}"
+            : Value("[" + List(100_000, _ => "0") + "]");
+        string slot = "\"slots\":{\"a\":{\"p\":{\"p\":" + (animated ? 2 : 25000) + ",\"k\":" + keys + "}}}";
+        string gradient = $$"""{"ty":"gf","o":{{Value("100")}},"s":{{Value("[0,0]")}},"e":{{Value("[100,0]")}},"g":{{named}}}""";
+        string json = Anim(Shapes(Rect + "," + List(200, _ => gradient)), slot);
+        Load(json);
+
+        Assert.True(Allocated(() => Load(json)) < 40_000_000);
+    }
+
+    [Fact]
+    public void ASlotThatGivesNoValueIsReadOnce()
+    {
+        // 100,000 keyframes of nothing, named by 200 shapes.
+        string slot = "\"slots\":{\"a\":{\"p\":{\"k\":[" + List(100_000, _ => "{}") + "]}}}";
+        string json = Anim(Shapes(Rect + "," + List(200, _ => """{"ty":"rd","r":{"sid":"a"}}""")), slot);
+        Load(json);
+
+        Assert.True(Allocated(() => Load(json)) < 60_000_000);
+    }
+
+    [Fact]
     public void LayersNamingOnePathSlotShareItsPath()
     {
         string points = List(2000, i => $"[{i % 7},{i % 5}]");

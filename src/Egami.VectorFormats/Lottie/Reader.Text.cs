@@ -144,7 +144,7 @@ internal sealed partial class Reader
         }
 
         // Layers of one text slot share its documents, read and set once.
-        string? sid = Text(d, "sid") is string named && _slots.TryGetValue(named, out JsonElement slot) && KindOf(slot) == SlotKind.Text ? named : null;
+        string? sid = Text(d, "sid") is string named && _slots.TryGetValue(named, out JsonElement slot) && KindOfSlot(named, slot) == SlotKind.Text ? named : null;
         if (sid is null || !_slotText.TryGetValue(sid, out TextDocument[]? documents))
         {
             // Text does not loop; any other expression is warned of as the property is read.

@@ -481,19 +481,40 @@ internal sealed partial class CdrReader
             points = 0;
         }
         DashPattern? dash = null;
-        if ((outline.Flags & 0x04) != 0 && outline.Dashes.Length > 0 && outline.Dashes.Any(d => d > 0))
+        if ((outline.Flags & 0x04) != 0 && outline.Dashes.Length > 0)
         {
-            float unit = Math.Max(points, 1);
-            float[] intervals = outline.Dashes.Length % 2 == 0
-                ? [.. outline.Dashes.Select(d => d * unit)]
-                : [.. outline.Dashes.Concat(outline.Dashes).Select(d => d * unit)];
-            dash = new DashPattern(intervals);
+            dash = Dashes(outline.Dashes, Math.Max(points, 1));
         }
 
         LineCap cap = outline.Cap switch { 1 => LineCap.Round, 2 => LineCap.Square, _ => LineCap.Butt };
         LineJoin join = outline.Join switch { 1 => LineJoin.Round, 2 => LineJoin.Bevel, _ => LineJoin.Miter };
         double arrowUnit = Math.Max(2 * points, MinArrowUnit * 72);
         return new OdgStroke(_colors.ToRgb(outline.Color), points, cap, join, dash, Arrow(outline.StartArrow, arrowUnit), Arrow(outline.EndArrow, arrowUnit));
+    }
+
+    /// <summary>A dash list in units of <paramref name="unit"/> points, or null when every length is zero.</summary>
+    private DashPattern? Dashes(ushort[] dashes, float unit)
+    {
+        if (!_dashPatterns.TryGetValue((dashes, unit), out DashPattern? pattern))
+        {
+            // An odd list is taken twice.
+            int length = dashes.Length % 2 == 0 ? dashes.Length : dashes.Length * 2;
+            _budget.Charge(CacheEntryBytes + (sizeof(float) * (long)length));
+            if (dashes.Any(d => d > 0))
+            {
+                float[] intervals = new float[length];
+                for (int i = 0; i < length; i++)
+                {
+                    intervals[i] = dashes[i % dashes.Length] * unit;
+                }
+
+                pattern = new DashPattern(intervals);
+            }
+
+            _dashPatterns[(dashes, unit)] = pattern;
+        }
+
+        return pattern;
     }
 
     /// <summary>
@@ -507,12 +528,19 @@ internal sealed partial class CdrReader
             return null;
         }
 
+        if (_markers.TryGetValue((id, unit), out OdgMarker? made))
+        {
+            return made;
+        }
+
+        _budget.Charge(CacheEntryBytes + (12L * shape.Points.Length));
+
         // The arrowhead's y axis is up and its tip at its largest x; turned without mirroring, the tip goes to (0, 0).
         RectF bounds = shape.Bounds;
         Matrix3x2 turn = Matrix3x2.CreateTranslation(-bounds.Right, 0) * new Matrix3x2(0, -1, -1, 0, 0, 0) * Matrix3x2.CreateScale((float)unit);
         Path marker = shape.Transform(turn);
         RectF size = marker.Bounds;
-        return new OdgMarker(marker, size.Width, size.Height, Center: false);
+        return _markers[(id, unit)] = new OdgMarker(marker, size.Width, size.Height, Center: false);
     }
 
     /// <summary>A fill as an ODF-like fill look over the object's bounds on the page (points).</summary>
@@ -551,19 +579,7 @@ internal sealed partial class CdrReader
             return null;
         }
 
-        List<GradientStop> stops = [.. fountain.Stops.Select(s => new GradientStop(s.Position, _colors.ToRgb(s.Color)))];
-        stops.Sort((a, b) => a.Offset.CompareTo(b.Offset));
-        if (stops.Count == 2 && fountain.Midpoint is > 0 and < 100 and not 50)
-        {
-            RgbaF32 a = stops[0].Color, b = stops[1].Color;
-            float at = stops[0].Offset + ((stops[1].Offset - stops[0].Offset) * fountain.Midpoint / 100f);
-            stops.Insert(1, new GradientStop(at, new RgbaF32((a.R + b.R) / 2, (a.G + b.G) / 2, (a.B + b.B) / 2, (a.A + b.A) / 2)));
-        }
-
-        if (stops.Count == 1)
-        {
-            stops.Add(new GradientStop(1, stops[0].Color));
-        }
+        GradientStop[] stops = Stops(fountain);
 
         // From CorelDRAW 6 the angle is in the object's own space (5.3): turned with the object onto the page.
         double angle = fountain.Angle;
@@ -581,13 +597,39 @@ internal sealed partial class CdrReader
         float cx = 0.5f + (fountain.CenterX / 200f), cy = 0.5f - (fountain.CenterY / 200f);
         OdgGradient gradient = fountain.Kind switch
         {
-            2 => new OdgGradient("radial", [.. stops], 0, Math.Min(pad * 2, 1), cx, cy, 0),
-            3 => new OdgGradient("conical", [.. stops], degrees, 0, cx, cy, 0),
-            4 => new OdgGradient("square", [.. stops], degrees, Math.Min(pad * 2, 1), cx, cy, 0),
-            _ => new OdgGradient("linear", [.. stops], degrees + 90, pad, 0.5f, 0.5f, 0),
+            2 => new OdgGradient("radial", stops, 0, Math.Min(pad * 2, 1), cx, cy, 0),
+            3 => new OdgGradient("conical", stops, degrees, 0, cx, cy, 0),
+            4 => new OdgGradient("square", stops, degrees, Math.Min(pad * 2, 1), cx, cy, 0),
+            _ => new OdgGradient("linear", stops, degrees + 90, pad, 0.5f, 0.5f, 0),
         };
 
         return new OdgGradientFill(gradient);
+    }
+
+    /// <summary>A fountain's colour stops in order, with its midpoint as an extra one: the same array for every object it fills.</summary>
+    private GradientStop[] Stops(CdrFountain fountain)
+    {
+        if (_fountainStops.TryGetValue(fountain, out GradientStop[]? made))
+        {
+            return made;
+        }
+
+        _budget.Charge(CacheEntryBytes + (24L * (fountain.Stops.Length + 1)));
+        List<GradientStop> stops = [.. fountain.Stops.Select(s => new GradientStop(s.Position, _colors.ToRgb(s.Color)))];
+        stops.Sort((a, b) => a.Offset.CompareTo(b.Offset));
+        if (stops.Count == 2 && fountain.Midpoint is > 0 and < 100 and not 50)
+        {
+            RgbaF32 a = stops[0].Color, b = stops[1].Color;
+            float at = stops[0].Offset + ((stops[1].Offset - stops[0].Offset) * fountain.Midpoint / 100f);
+            stops.Insert(1, new GradientStop(at, new RgbaF32((a.R + b.R) / 2, (a.G + b.G) / 2, (a.B + b.B) / 2, (a.A + b.A) / 2)));
+        }
+
+        if (stops.Count == 1)
+        {
+            stops.Add(new GradientStop(1, stops[0].Color));
+        }
+
+        return _fountainStops[fountain] = [.. stops];
     }
 
     /// <summary>The tile's size in points on the page, and where tiles start.</summary>
@@ -711,7 +753,9 @@ internal sealed partial class CdrReader
     /// </summary>
     private OdgPicture? VectorPattern(CdrImagePattern pattern)
     {
-        if (_patternDepth >= MaxPatternDepth)
+        // A pattern read before is as many levels as it uses; drawing it here nests them all.
+        int height = _vectorHeights.GetValueOrDefault(pattern.Image, 1);
+        if (_patternDepth + height > MaxPatternDepth)
         {
             _report.Warn("Cdr.PatternSkipped", $"Patterns nested deeper than {MaxPatternDepth} levels are left out.");
             return null;
@@ -719,7 +763,12 @@ internal sealed partial class CdrReader
 
         if (_vectorPictures.TryGetValue(pattern.Image, out OdgPicture? made))
         {
-            return made is null || Nest(_vectorCosts.GetValueOrDefault(pattern.Image)) ? made : null;
+            if (made is not null && !Nest(_vectorCosts.GetValueOrDefault(pattern.Image), height))
+            {
+                return null;
+            }
+
+            return made;
         }
 
         _vectorPictures[pattern.Image] = null;
@@ -756,20 +805,23 @@ internal sealed partial class CdrReader
         Matrix3x2 place = Matrix3x2.CreateTranslation((float)-left, (float)-top) * Matrix3x2.CreateScale(72, -72);
         List<OdgItem> items = [];
         long outer = _nestedShapes;
-        _nestedShapes = 0;
+        int outerHeight = _nestedHeight;
+        (_nestedShapes, _nestedHeight) = (0, 0);
         _patternDepth++;
         ReadItems(list, place, items, 1);
         _patternDepth--;
         long cost = Math.Min(CountShapes(items) + _nestedShapes, int.MaxValue);
-        _nestedShapes = outer;
+        height = 1 + _nestedHeight;
+        (_nestedShapes, _nestedHeight) = (outer, outerHeight);
         _vectorCosts[pattern.Image] = cost;
+        _vectorHeights[pattern.Image] = height;
         OdgPicture picture = OdgPicture.FromItems(items, new RectF(0, 0, (float)((right - left) * 72), (float)((top - bottom) * 72)));
         _vectorPictures[pattern.Image] = picture;
-        return Nest(cost) ? picture : null;
+        return Nest(cost, height) ? picture : null;
     }
 
     /// <summary>Adds a pattern's shapes to the pattern that uses it; false, with a warning, when they are too many.</summary>
-    private bool Nest(long cost)
+    private bool Nest(long cost, int height)
     {
         if (_patternDepth == 0)
         {
@@ -783,6 +835,7 @@ internal sealed partial class CdrReader
         }
 
         _nestedShapes += cost;
+        _nestedHeight = Math.Max(_nestedHeight, height);
         return true;
     }
 

@@ -25,6 +25,8 @@ internal sealed partial class CdrReader
     /// <summary>The most shapes of the patterns it uses that one tile of a vector pattern may draw.</summary>
     private const int MaxNestedShapes = 10_000;
 
+    private const long CacheEntryBytes = CdrBudget.CacheEntryBytes;
+
     /// <summary>A US Letter page, CorelDRAW's default, when the file gives no page size.</summary>
     private static readonly Vector2 DefaultPage = new(8.5f, 11f);
 
@@ -41,8 +43,17 @@ internal sealed partial class CdrReader
     private readonly Dictionary<uint, OdgPicture?> _vectorPictures = [];
     private readonly Dictionary<(uint Pattern, Rgba8 Fore, Rgba8 Back), OdgPicture> _patternPictures = [];
     private readonly CdrBudget _budget;
+
+    // What objects share of an outline or a fill: made once for each size it is drawn at, and counted then.
+    private readonly Dictionary<(uint Id, double Unit), OdgMarker> _markers = [];
+    private readonly Dictionary<(ushort[] Dashes, float Unit), DashPattern?> _dashPatterns = [];
+    private readonly Dictionary<CdrFountain, GradientStop[]> _fountainStops = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<uint, long> _vectorCosts = [];
+    private readonly Dictionary<uint, int> _vectorHeights = [];
     private int _patternDepth;
+
+    // How many levels of patterns the one being read uses.
+    private int _nestedHeight;
     private long _nestedShapes;
     private CdrStyles _styles = new();
     private int _version;

@@ -479,7 +479,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Metafile.BadChecksum` | Warning | A placeable WMF header's checksum does not match; the header is used anyway, as Windows does (Egami.Metafiles) |
 | `Metafile.BadHeader` | Warning | A header field cannot be used (0 units per inch, a description outside the header); a default is used or the field ignored (Egami.Metafiles) |
 | `Metafile.BadObject` | Warning | An EMF+ object split over several records is broken (no size, interrupted, larger than the file); it is skipped (Egami.Metafiles) |
-| `Metafile.BadRecord` | Warning | A record's fields do not fit its size, or describe geometry that cannot be drawn, or clip outlines cross too often to combine; that record is skipped, or the clip applied a part at a time, and playback goes on (Egami.Metafiles) |
+| `Metafile.BadRecord` | Warning | A record's fields do not fit its size, or describe geometry that cannot be drawn, or clip outlines cross too often to combine; that record is skipped, or the clip applied a part at a time, or a compound pen too costly for its path is drawn as one line, and playback goes on (Egami.Metafiles) |
 | `Metafile.CgmApplicationData` | Warning | A CGM holds application data, which draws nothing (Egami.Metafiles) |
 | `Metafile.CgmCorruptElement` | Warning | A CGM element is broken (it ends before its parameters do); it is left out (Egami.Metafiles) |
 | `Metafile.CgmElementNotDrawn` | Warning | A CGM element this version does not draw or apply, such as a symbol of a library or a generalized drawing primitive; it is left out, and the warning names it once (Egami.Metafiles) |

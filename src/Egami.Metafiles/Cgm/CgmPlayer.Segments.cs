@@ -606,18 +606,6 @@ internal sealed partial class CgmPlayer
             return false;
         }
 
-        // Taken before the segment is drawn: the area is in a path the segment's primitives would reuse.
-        Drawing.Path outline = area.ToPath(FillRule.EvenOdd);
-        // Recorded again after a colour changes, while segments may still be copied.
-        bool made = _patternPictures.TryGetValue(index, out (int Colours, Picture Picture) cached);
-        if (!made || (cached.Colours != _colourChanges && _replayBudget > 0 && _replayBytes > 0))
-        {
-            cached = (_colourChanges, RecordSegment(segment, tile));
-            _patternPictures[index] = cached;
-        }
-
-        Picture picture = cached.Picture;
-
         (CgmPoint origin, CgmPoint width, CgmPoint height) = PatternBox();
         Vector2 corner = Map(origin), across = Map(origin + width) - corner, up = Map(origin + height) - corner;
         Vector2 ex = lowerRight - lowerLeft, ey = upperLeft - lowerLeft;
@@ -629,11 +617,37 @@ internal sealed partial class CgmPlayer
         }
 
         Matrix3x2 local = inverse * to;
-        if (!IsFinite(local) || !ChargePattern(index, tile, local))
+        if (!IsFinite(local))
         {
             return false;
         }
 
+        // Taken before the segment is drawn: the area is in a path the segment's primitives would reuse.
+        Drawing.Path outline = area.ToPath(FillRule.EvenOdd);
+
+        // Recorded again after a colour changes, while segments may still be copied and the new tile can be afforded. A new
+        // recording is rendered anew at every size, so none of its sizes has been paid for.
+        bool made = _patternPictures.TryGetValue(index, out (int Colours, Picture Picture) cached);
+        bool stale = made && cached.Colours != _colourChanges && _replayBudget > 0 && _replayBytes > 0;
+        if (stale && PatternCost(PatternSize(tile, local)) > MaximumPatternPixels - _patternPixels)
+        {
+            NotApplied("a geometric pattern whose colours change this often keeps the ones it has");
+            stale = false;
+        }
+
+        if (!made || stale)
+        {
+            cached = (_colourChanges, RecordSegment(segment, tile));
+            _patternPictures[index] = cached;
+            _patternSizes.Remove(index);
+        }
+
+        if (!ChargePattern(index, PatternSize(tile, local)))
+        {
+            return false;
+        }
+
+        Picture picture = cached.Picture;
         EnsureClip();
         if (!_a.Transparent)
         {
@@ -649,11 +663,21 @@ internal sealed partial class CgmPlayer
         return true;
     }
 
-    /// <summary>Counts the pixels a raster backend renders a pattern's tile at, once for each size it has to make.</summary>
-    private bool ChargePattern(int index, RectF tile, Matrix3x2 local)
+    /// <summary>The size a raster backend renders a pattern's tile at under the canvas's transform.</summary>
+    private (int Width, int Height) PatternSize(RectF tile, Matrix3x2 local)
     {
         Matrix3x2 device = local * _canvas!.Matrix;
-        (int, int) size = (Side(tile.Width, device.M11, device.M12), Side(tile.Height, device.M21, device.M22));
+        return (Side(tile.Width, device.M11, device.M12), Side(tile.Height, device.M21, device.M22));
+
+        static int Side(float length, float x, float y) =>
+            (int)Math.Clamp(Math.Ceiling(length * (double)new Vector2(x, y).Length()), 1, 4096);
+    }
+
+    private static long PatternCost((int Width, int Height) size) => Math.Max((long)size.Width * size.Height, SmallestPatternCost);
+
+    /// <summary>Counts the pixels a raster backend renders a pattern's tile at, once for each size it has to make.</summary>
+    private bool ChargePattern(int index, (int, int) size)
+    {
         if (!_patternSizes.TryGetValue(index, out HashSet<(int, int)>? sizes))
         {
             _patternSizes[index] = sizes = [];
@@ -664,7 +688,7 @@ internal sealed partial class CgmPlayer
             return true;
         }
 
-        long cost = Math.Max((long)size.Item1 * size.Item2, SmallestPatternCost);
+        long cost = PatternCost(size);
         if (cost > MaximumPatternPixels - _patternPixels)
         {
             NotApplied("geometric patterns drawn at this many sizes are left out");
@@ -679,9 +703,6 @@ internal sealed partial class CgmPlayer
 
         sizes.Add(size);
         return true;
-
-        static int Side(float length, float x, float y) =>
-            (int)Math.Clamp(Math.Ceiling(length * (double)new Vector2(x, y).Length()), 1, 4096);
     }
 
     /// <summary>Draws a segment on its own, clipped to <paramref name="tile"/>, into a picture.</summary>
