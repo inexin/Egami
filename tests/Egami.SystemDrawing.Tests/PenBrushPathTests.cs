@@ -276,6 +276,23 @@ public class PenBrushPathTests
     }
 
     [Fact]
+    public void ACompoundPenThinnerThanAThousandthOfAUnitKeepsItsGap()
+    {
+        // A pen 8 pixels wide that is 0.002 units wide: its middle half, 0.001 units, is left open.
+        using Bitmap b = new(100, 100);
+        using Graphics g = Graphics.FromImage(b);
+        g.Clear(Color.White);
+        g.ScaleTransform(4000, 4000);
+        using Pen pen = new(Color.Black, 0.002f);
+        pen.CompoundArray = [0, 0.25f, 0.75f, 1];
+        g.DrawLine(pen, 0.0025f, 0.0125f, 0.0225f, 0.0125f);
+
+        Assert.Equal(255, b.GetPixel(50, 50).R);
+        Assert.Equal(0, b.GetPixel(50, 47).R);
+        Assert.Equal(0, b.GetPixel(50, 52).R);
+    }
+
+    [Fact]
     public void TextureBrushWithAttributesIsDrawnOnce()
     {
         using Bitmap tile = new(4, 3);

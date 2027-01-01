@@ -135,6 +135,17 @@ internal sealed class GdiPlusCustomCap
 /// <param name="Whole">Whether a compound pen is drawn as one line, its strips being too costly to work out.</param>
 internal readonly record struct GdiPlusPenOutline(Path Outline, Path? Clip, IReadOnlyList<Path> Caps, bool Whole = false);
 
+/// <summary>
+/// What the compound pens of one playback may still cost, in the segments of their strips' outlines and the units of
+/// <see cref="GdiPlusPathCost"/> (a few seconds in all): past it they are drawn as one line.
+/// </summary>
+internal sealed class GdiPlusPenBudget
+{
+    public long Left { get; set; } = 1 << 25;
+
+    public void Spend(long work) => Left -= work;
+}
+
 /// <summary>GDI+ pen semantics in world space: dash patterns scaled by the width, dash caps, compound lines, inset alignment and caps.</summary>
 internal static class GdiPlusPens
 {
@@ -160,6 +171,9 @@ internal static class GdiPlusPens
 
     // Path operations' own tolerance, in device pixels.
     private const float OperationTolerance = 0.05f;
+
+    /// <summary>The shortest dash and the thinnest strip, in device pixels.</summary>
+    public const float MinLength = 1e-3f;
 
     /// <summary>The dash pattern in multiples of the width, an odd custom pattern repeated to an even length; null when solid.</summary>
     public static float[]? DashArray(GdiPlusPen pen)
@@ -194,7 +208,7 @@ internal static class GdiPlusPens
         (EndShape(pen.StartCap) != EndShape(pen.EndCap) || EndShape(pen.StartCap) == GdiPlusPen.CapTriangle) && DashArray(pen) is null;
 
     /// <summary>The Egami stroke for a pen at a width in world units.</summary>
-    public static Stroke ToStroke(GdiPlusPen pen, float width)
+    public static Stroke ToStroke(GdiPlusPen pen, float width, float scale = 1)
     {
         float[]? dashes = DashArray(pen);
         LineCap cap = EndShape(dashes is not null ? pen.DashCap : pen.StartCap) switch
@@ -208,15 +222,15 @@ internal static class GdiPlusPens
             Cap = cap,
             Join = pen.Join switch { GdiPlusPen.JoinBevel => LineJoin.Bevel, GdiPlusPen.JoinRound => LineJoin.Round, _ => LineJoin.Miter },
             MiterLimit = Math.Max(1, pen.MiterLimit),
-            Dash = dashes is null ? null : new DashPattern([.. dashes.Select((v, i) => DashLength(v * width, i, cap, width))], pen.DashOffset * width),
+            Dash = dashes is null ? null : new DashPattern([.. dashes.Select((v, i) => DashLength(v * width, i, cap, width, MinLength / scale))], pen.DashOffset * width),
         };
     }
 
     /// <summary>GDI+ keeps a round or square dash cap inside the dash, so the dash shortens and the gap after it grows by the width.</summary>
-    private static float DashLength(float length, int index, LineCap cap, float width)
+    private static float DashLength(float length, int index, LineCap cap, float width, float least)
     {
         float extra = cap == LineCap.Butt ? 0 : width;
-        return Math.Max(index % 2 == 0 ? length - extra : length + extra, 1e-3f);
+        return Math.Max(index % 2 == 0 ? length - extra : length + extra, least);
     }
 
     /// <summary>
@@ -224,14 +238,14 @@ internal static class GdiPlusPens
     /// figure as twice the width clipped to the figure, else the plain stroke; and the anchor and custom caps at the open ends.
     /// Curves are cut for a drawing <paramref name="scale"/> times as large (<see cref="FlatteningScale"/>).
     /// </summary>
-    public static GdiPlusPenOutline Outline(Path world, GdiPlusPen pen, float width, float scale = 1)
+    public static GdiPlusPenOutline Outline(Path world, GdiPlusPen pen, float width, float scale = 1, GdiPlusPenBudget? budget = null)
     {
-        Stroke stroke = ToStroke(pen, width);
+        Stroke stroke = ToStroke(pen, width, scale);
         bool closed = world.Verbs.Contains(PathVerb.Close);
         Path outline;
         Path? clip = null;
         bool compounded = pen.Compound is { Length: >= 2 };
-        if (compounded && Affordable(pen.Compound!, world) && Compound(world, stroke, pen.Compound!, scale) is Path strips)
+        if (compounded && budget is not { Left: <= 0 } && Affordable(pen.Compound!, world) && Compound(world, stroke, pen.Compound!, scale, budget) is Path strips)
         {
             outline = strips;
             compounded = false;
@@ -260,6 +274,9 @@ internal static class GdiPlusPens
     // The most strips of a compound pen, and the most strips times path points: each strip is a stroke of the whole path.
     private const int MaxStrips = 64, MaxStripPoints = 1 << 20;
 
+    // The most segments the outlines of one stroke's strips may have together, once their curves are cut into lines.
+    private const int MaxStripSegments = 1 << 19;
+
     private static bool Affordable(float[] compound, Path world) =>
         compound.Length / 2 <= MaxStrips && (long)(compound.Length / 2) * world.Points.Length <= MaxStripPoints;
 
@@ -268,19 +285,41 @@ internal static class GdiPlusPens
     /// operation on them is past the path solver's budget (<see cref="GdiPlusPathCost"/>), as for a path that crosses itself
     /// over and over.
     /// </summary>
-    private static Path? Compound(Path world, Stroke stroke, float[] positions, float scale)
+    private static Path? Compound(Path world, Stroke stroke, float[] positions, float scale, GdiPlusPenBudget? budget)
     {
-        float tolerance = OperationTolerance / scale;
+        // Counted as the outlines are made, and no more are made once they pass what one stroke may have.
+        long segments = 0;
+        Path Outlined(Stroke with)
+        {
+            Path outline = with.ToPath(world, scale);
+            segments += outline.Verbs.Length;
+            budget?.Spend(outline.Verbs.Length);
+            return outline;
+        }
+
+        bool Affords(params ReadOnlySpan<Path> paths)
+        {
+            bool fits = GdiPlusPathCost.FitsTogether(out long work, paths);
+            budget?.Spend(work);
+            return fits;
+        }
+
+        float tolerance = OperationTolerance / scale, least = MinLength / scale;
         List<Path> strips = [];
         for (int i = 0; i + 1 < positions.Length; i += 2)
         {
             float a = (positions[i] - 0.5f) * stroke.Width, b = (positions[i + 1] - 0.5f) * stroke.Width;
             float outer = Math.Max(Math.Abs(a), Math.Abs(b)) * 2, inner = a < 0 && b > 0 ? 0 : Math.Min(Math.Abs(a), Math.Abs(b)) * 2;
-            Path strip = (stroke with { Width = Math.Max(outer, 1e-3f), Dash = null }).ToPath(world, scale);
-            if (inner > 1e-3f)
+            Path strip = Outlined(stroke with { Width = Math.Max(outer, least), Dash = null });
+            if (segments > MaxStripSegments)
             {
-                Path hole = (stroke with { Width = inner, Dash = null }).ToPath(world, scale);
-                if (!GdiPlusPathCost.Fits(strip, hole))
+                return null;
+            }
+
+            if (inner > least)
+            {
+                Path hole = Outlined(stroke with { Width = inner, Dash = null });
+                if (segments > MaxStripSegments || !Affords(strip, hole))
                 {
                     return null;
                 }
@@ -294,7 +333,7 @@ internal static class GdiPlusPens
         Path lines = strips[0];
         if (strips.Count > 1)
         {
-            if (!GdiPlusPathCost.FitsTogether(CollectionsMarshal.AsSpan(strips)))
+            if (!Affords(CollectionsMarshal.AsSpan(strips)))
             {
                 return null;
             }
@@ -308,8 +347,8 @@ internal static class GdiPlusPens
             return lines;
         }
 
-        Path dashes = stroke.ToPath(world, scale);
-        return GdiPlusPathCost.Fits(lines, dashes) ? lines.Intersect(dashes, tolerance) : null;
+        Path dashes = Outlined(stroke);
+        return segments <= MaxStripSegments && Affords(lines, dashes) ? lines.Intersect(dashes, tolerance) : null;
     }
 
     // The square, round and triangle caps of each open figure's two ends, for a pen whose ends differ.

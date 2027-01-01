@@ -47,8 +47,12 @@ internal static class GdiPlusPathCost
     public static bool Fits(Path path) => FitsTogether([path]);
 
     /// <summary>The same for one operation on several paths, as the union of them all is.</summary>
-    public static bool FitsTogether(params ReadOnlySpan<Path> paths)
+    public static bool FitsTogether(params ReadOnlySpan<Path> paths) => FitsTogether(out _, paths);
+
+    /// <summary>The same, with the work estimated: as far as it was added up when the budget was passed.</summary>
+    public static bool FitsTogether(out long work, params ReadOnlySpan<Path> paths)
     {
+        work = 0;
         int most = 1;
         foreach (Path path in paths)
         {
@@ -111,7 +115,8 @@ internal static class GdiPlusPathCost
             CloseContour(boxes, ref n, last, start);
 
             // The solver also casts a ray for each separate piece, so many contours cost about their square.
-            long limit = Budget + (BudgetPerSegment * n), work = (long)contours * contours / 16;
+            long limit = Budget + (BudgetPerSegment * n);
+            work = (long)contours * contours / 16;
             if (work > limit)
             {
                 return false;
