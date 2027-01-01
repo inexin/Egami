@@ -5,7 +5,7 @@
   pr-review next PART        the next unread page of a part: a diff with 20 lines around each change, ending with a code
   pr-review done PART CODE   notes that this page was read in full
   pr-review old PATH A B     lines A to B of a file as it was before the change
-  pr-review threads          Claude's open review threads on the pull request, one JSON object each
+  pr-review threads          Claude's review threads, one JSON object each: the open ones, and the closed ones whose answer is not a fix
   pr-review resolve ID       resolves one of them
   pr-review finish BUGS      posts the summary comment; refused while a page is unread
   pr-review finish BUGS --incomplete   the same, and the comment says what was not read
@@ -13,7 +13,7 @@
 
 The environment gives PR_REVIEW_DIR (a folder for its notes), PR_NUMBER and GITHUB_REPOSITORY. The checkout is GitHub's merge
 commit of the pull request, so the change is HEAD^1..HEAD. After a push, only what changed since the last finished review is
-handed out: the summary comment names the commit that review read.
+handed out, with the lines around it: the summary comment names the commit that review read.
 """
 import fnmatch, hashlib, json, os, re, subprocess, sys
 
@@ -105,30 +105,62 @@ def hunks(old, new, context, path=None):
         yield name, lines
 
 
+def since(lines, added, gone):
+    """Cuts a hunk down to what is new since the last review: yields runs of lines with CONTEXT lines around each new one, and the
+    new ones of the run. A line of the pull request's own that the last push removed is in no diff against the target branch, so
+    it is put back in as a removed line: code that went is part of the change too."""
+    first = lines[0][1]
+    gone = [line for line in gone if line[1] >= first]
+    shown, new = [], []
+    for line in lines:
+        while gone and line[0] != "-" and gone[0][1] <= line[1]:
+            new.append(len(shown))
+            shown.append(gone.pop(0))
+        if line[0] != " " and line in added:
+            new.append(len(shown))
+        shown.append(line)
+    start = 0
+    for at, index in enumerate(new):
+        if at + 1 == len(new) or new[at + 1] - index > 2 * CONTEXT:
+            low = max(0, new[start] - CONTEXT)
+            yield shown[low:index + CONTEXT + 1], {shown[i] for i in new[start:at + 1]}
+            start = at + 1
+
+
 def pieces(skipped=None):
-    """Each piece of the change that has something unread: (kind, path, lines, new since the last review)."""
+    """Each piece of the change that has to be read: (kind, path, lines, the lines that are new since the last review)."""
     last = last_read()
     fresh = {}
     if last:
         for path, lines in hunks(last, "HEAD", 0):
-            fresh.setdefault(path, set()).update((sign, number) for sign, number, _ in lines)
-    found = []
+            fresh.setdefault(path, []).extend(lines)
+    found, olds = [], {}
     for path, lines in hunks("HEAD^1", "HEAD", CONTEXT):
         if matches(path, SKIP):
             if skipped is not None and path not in skipped:
                 skipped.append(path)
             continue
-        new = fresh.get(path, set())
-        for start in range(0, len(lines), PIECE_LINES):
-            piece = lines[start:start + PIECE_LINES]
-            unread = [line for line in piece if line[0] != " " and (not last or line[:2] in new)]
-            if unread:
-                found.append(("light" if matches(path, LIGHT) else "code", path, piece, new if last else None))
+        runs = [(lines, None)]
+        if last:
+            if path not in olds:
+                olds[path] = set(run("git", "show", f"HEAD^1:{path}", check=False).replace("\r", "").split("\n"))
+            changed = fresh.get(path, [])
+            runs = since(lines, set(changed), [line for line in changed if line[0] == "-" and line[2] not in olds[path]])
+        for lines, new in runs:
+            for start in range(0, len(lines), PIECE_LINES):
+                piece = ("light" if matches(path, LIGHT) else "code", path, lines[start:start + PIECE_LINES], new)
+                if changes(piece):
+                    found.append(piece)
     if skipped is not None:
         for line in run("git", "diff", "--numstat", "HEAD^1", "HEAD").splitlines():
             if line.startswith("-\t-\t"):
                 skipped.append(line.split("\t")[2] + " (binary)")
     return found
+
+
+def changes(piece):
+    """How many lines of a piece have to be read: the changed ones, or after a push the new ones."""
+    return sum(line in piece[3] if piece[3] is not None else line[0] != " " for line in piece[2])
 
 
 def parts(skipped=None):
@@ -142,12 +174,12 @@ def parts(skipped=None):
                 files.setdefault(piece[1], []).append(piece)
         groups, size = [[]], 0
         for path in sorted(files):
-            changed = sum(line[0] != " " for piece in files[path] for line in piece[2])
+            changed = sum(changes(piece) for piece in files[path])
             if size and size + changed > limit:
                 groups.append([])
                 size = 0
             for piece in files[path]:
-                own = sum(line[0] != " " for line in piece[2])
+                own = changes(piece)
                 if size and size + own > limit * 1.3:
                     groups.append([])
                     size = 0
@@ -169,8 +201,9 @@ def parts(skipped=None):
 def render(piece):
     _, path, lines, new = piece
     out = [f"=== {path}"]
-    for sign, number, text in lines:
-        mark = "*" if new and sign != " " and (sign, number) in new else " "
+    for line in lines:
+        sign, number, text = line
+        mark = "*" if new and line in new else " "
         shown = text if len(text) <= 400 else text[:400] + " [... line cut]"
         out.append(f"{mark}{sign}{'' if sign == '-' else number:>6} {shown}")
     return "\n".join(out) + "\n\n"
@@ -186,7 +219,7 @@ def unread(split):
 
 
 def count(pages):
-    return sum(line[0] != " " for page in pages for piece in page for line in piece[2])
+    return sum(changes(piece) for page in pages for piece in page)
 
 
 def show_parts():
@@ -220,7 +253,8 @@ def show_next(part):
         print(f"{part} is FINISHED: every page is read.")
         return
     index = left[0]
-    print(f"{part}, page {index + 1} of {len(split[part])}" + (". Lines marked * are new since the last review." if last_read() else "") + "\n")
+    print(f"{part}, page {index + 1} of {len(split[part])}" + (". Lines marked * are new since the last review, which read the rest: "
+                                                             "look for bugs that the marked lines make or leave." if last_read() else "") + "\n")
     print("".join(render(piece) for piece in split[part][index]), end="")
     print(f"End of the page. When you have read all of it: pr-review done {part} {code(part, index)}")
 
@@ -243,20 +277,33 @@ def old(path, first, last):
 
 
 def threads():
+    """Claude's threads. A closed one is left out when it got no answer or the answer says that the bug is fixed."""
     owner, repo = os.environ["GITHUB_REPOSITORY"].split("/")
-    query = """query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$pr){
-      reviewThreads(first:100){nodes{id isResolved comments(first:20){nodes{author{login} path line body}}}}}}}"""
-    data = json.loads(run("gh", "api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"repo={repo}",
-                          "-F", f"pr={os.environ['PR_NUMBER']}"))
-    for thread in data["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]:
-        first, *replies = thread["comments"]["nodes"]
-        if not thread["isResolved"] and first["author"] and first["author"]["login"] == "claude":
-            yield {"id": thread["id"], "path": first["path"], "line": first["line"], "body": first["body"],
-                   "replies": [reply["body"] for reply in replies]}
+    query = """query($owner:String!,$repo:String!,$pr:Int!,$after:String){repository(owner:$owner,name:$repo){pullRequest(number:$pr){
+      reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}
+      nodes{id isResolved comments(first:20){nodes{author{login} path line body}}}}}}}"""
+    after = []
+    while True:
+        data = json.loads(run("gh", "api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"repo={repo}",
+                              "-F", f"pr={os.environ['PR_NUMBER']}", *after))
+        found = data["data"]["repository"]["pullRequest"]["reviewThreads"]
+        for thread in found["nodes"]:
+            first, *replies = thread["comments"]["nodes"]
+            if not first["author"] or first["author"]["login"] != "claude":
+                continue
+            answers = [reply["body"].split("\n\n---")[0].strip() for reply in replies]
+            if not thread["isResolved"]:
+                yield {"id": thread["id"], "state": "open", "path": first["path"], "line": first["line"], "body": first["body"],
+                       "replies": answers}
+            elif answers and not any(answer.lower().startswith("fixed") for answer in answers):
+                yield {"state": "closed", "path": first["path"], "body": first["body"][:400], "replies": [a[:300] for a in answers]}
+        if not found["pageInfo"]["hasNextPage"]:
+            return
+        after = ["-f", f"after={found['pageInfo']['endCursor']}"]
 
 
 def resolve(thread):
-    if thread not in [found["id"] for found in threads()]:
+    if thread not in [found.get("id") for found in threads()]:
         sys.exit(f"{thread} is not an unresolved Claude thread on this pull request")
     run("gh", "api", "graphql", "-f", "query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}",
         "-f", f"id={thread}")
@@ -330,7 +377,7 @@ def main(args):
         case ["old", path, a, b] if a.isdigit() and b.isdigit(): old(path, int(a), int(b))
         case ["threads"]:
             found = [json.dumps(thread) for thread in threads()]
-            print("\n".join(found) or "No open threads.")
+            print("\n".join(found) or "No threads.")
         case ["resolve", thread]: resolve(thread)
         case ["finish", bugs] if bugs.isdigit(): finish(int(bugs), False)
         case ["finish", bugs, "--incomplete"] if bugs.isdigit(): finish(int(bugs), True)
