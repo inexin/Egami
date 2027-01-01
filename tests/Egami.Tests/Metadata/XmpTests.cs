@@ -196,6 +196,61 @@ public class XmpTests
     }
 
     [Fact]
+    public void SeveralThreadsReadingOnePacketFindEveryProperty()
+    {
+        const int Rounds = 2000, Properties = 40;
+        XmpName[] names = [.. Enumerable.Range(0, Properties).Select(i => new XmpName(XmpNamespaces.XmpBasic, "P" + i.ToString(CultureInfo.InvariantCulture)))];
+        XmpData[] packets = new XmpData[Rounds];
+        for (int r = 0; r < Rounds; r++)
+        {
+            XmpData xmp = new();
+            foreach (XmpName name in names)
+            {
+                xmp.Set(name, "v");
+            }
+
+            // A removal drops the name index, so the next read builds it again.
+            xmp.Set(new XmpName(XmpNamespaces.XmpBasic, "Gone"), "v");
+            xmp.Remove(new XmpName(XmpNamespaces.XmpBasic, "Gone"));
+            packets[r] = xmp;
+        }
+
+        using Barrier both = new(2);
+        int missed = 0;
+        Exception? failure = null;
+        void Read()
+        {
+            try
+            {
+                foreach (XmpData xmp in packets)
+                {
+                    both.SignalAndWait();
+                    foreach (XmpName name in names)
+                    {
+                        if (xmp.Find(name) is null)
+                        {
+                            Interlocked.Increment(ref missed);
+                        }
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                failure = e;
+                both.RemoveParticipant();
+            }
+        }
+
+        Thread other = new(Read);
+        other.Start();
+        Read();
+        other.Join();
+
+        Assert.Null(failure);
+        Assert.Equal(0, missed);
+    }
+
+    [Fact]
     public void QualifiersSurviveAnEdit()
     {
         const string Packet = """
