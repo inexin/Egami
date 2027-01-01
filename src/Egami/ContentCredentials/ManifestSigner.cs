@@ -68,6 +68,9 @@ internal sealed class SigningRequest
     /// <summary>Gets the labels of the manifests an update box the file has holds, which the new update box holds again.</summary>
     internal IReadOnlyCollection<string> UpdateLabels { get; init; } = [];
 
+    /// <summary>Gets the boxes of the update box that is written again which it has to keep (11.5.3.4).</summary>
+    internal IReadOnlyList<ReadOnlyMemory<byte>> UpdateKeptBoxes { get; init; } = [];
+
     /// <summary>Gets a JPEG of the signed file for the claim thumbnail, or <see langword="null"/> for none.</summary>
     internal byte[]? ClaimThumbnail { get; init; }
 
@@ -502,9 +505,10 @@ internal sealed class ManifestSigner
     {
         byte[] assertionStore = JumbfWriter.Super(Jumbf.AssertionStore, "c2pa.assertions", [.. assertions.Select(a => (ReadOnlyMemory<byte>)a.Box)]);
         byte[] manifest = JumbfWriter.Super(_request.Update ? Jumbf.UpdateManifest : Jumbf.StandardManifest, ManifestLabel, assertionStore, claim, signature);
-        // 11.5.3.4: the boxes of the file's own store that have to be maintained go with the manifests copied from it.
+        // 11.5.3.4: the boxes that have to be maintained go with the manifests copied from their store. Those of the file's own
+        // store stay there when an update box is written.
         IEnumerable<ReadOnlyMemory<byte>> before = _copied.Select(c => (ReadOnlyMemory<byte>)c)
-            .Concat(_request.UpdateBox ? [] : _request.Parent?.Store.KeptBoxes ?? []);
+            .Concat(_request.UpdateBox ? _request.UpdateKeptBoxes : _request.Parent?.Store.KeptBoxes ?? []);
         ReadOnlyMemory<byte>[] parts = _room >= 8
             ? [.. before, manifest, JumbfWriter.Box(Jumbf.Free, new byte[_room - 8])]
             : [.. before, manifest];

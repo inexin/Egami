@@ -193,7 +193,7 @@ internal sealed class Certificate
     }
 
     // AsnReader decodes no TeletexString: its bytes are taken as Latin-1, as other libraries take them.
-    private static string ReadText(AsnReader reader, UniversalTagNumber type)
+    internal static string ReadText(AsnReader reader, UniversalTagNumber type)
     {
         if (type != UniversalTagNumber.T61String)
         {
@@ -473,9 +473,31 @@ internal sealed class NameConstraints
                 AsnReader attribute = set.ReadSequence();
                 if (attribute.ReadObjectIdentifier() == "1.2.840.113549.1.9.1")
                 {
-                    names.Add(new GeneralName(GeneralName.Email, GeneralName.Read(attribute).Value));
+                    names.Add(new GeneralName(GeneralName.Email, MailAddress(attribute)));
                 }
             }
+        }
+    }
+
+    // The address in ASCII, as the constraints have theirs; empty when it is no string that can be read as that.
+    private static ReadOnlyMemory<byte> MailAddress(AsnReader attribute)
+    {
+        Asn1Tag tag = attribute.PeekTag();
+        if (tag.TagClass != TagClass.Universal || (UniversalTagNumber)tag.TagValue
+            is not (UniversalTagNumber.IA5String or UniversalTagNumber.UTF8String or UniversalTagNumber.PrintableString
+            or UniversalTagNumber.BMPString or UniversalTagNumber.T61String or UniversalTagNumber.VisibleString))
+        {
+            return default;
+        }
+
+        try
+        {
+            string address = Certificate.ReadText(attribute, (UniversalTagNumber)tag.TagValue);
+            return Ascii.IsValid(address) ? Encoding.ASCII.GetBytes(address) : default;
+        }
+        catch (AsnContentException)
+        {
+            return default;
         }
     }
 
@@ -484,6 +506,8 @@ internal sealed class NameConstraints
     {
         switch (name.Type)
         {
+            case GeneralName.Email when name.Value.IsEmpty:
+                return null;
             case GeneralName.Directory:
                 return Certificate.Canonical(name.Value) is string full && Certificate.Canonical(subtree.Value) is string prefix
                     ? full.StartsWith(prefix, StringComparison.Ordinal)

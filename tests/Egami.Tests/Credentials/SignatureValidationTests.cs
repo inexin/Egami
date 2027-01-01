@@ -396,6 +396,49 @@ public class SignatureValidationTests
             trusted ? "signingCredential.trusted" : "signingCredential.untrusted", Verified(ByLeaf(leaf, chain: [leaf, authority])));
     }
 
+    [Theory]
+    [InlineData("a@bad.com", false)]
+    [InlineData("a@good.com", true)]
+    [InlineData("\u00e9@good.com", false)]
+    public void ASubjectMailAddressIsReadByItsStringType(string address, bool trusted)
+    {
+        System.Formats.Asn1.AsnWriter constraints = new(System.Formats.Asn1.AsnEncodingRules.DER);
+        using (constraints.PushSequence())
+        using (constraints.PushSequence(new System.Formats.Asn1.Asn1Tag(System.Formats.Asn1.TagClass.ContextSpecific, 1, true)))
+        using (constraints.PushSequence())
+        {
+            constraints.WriteCharacterString(
+                System.Formats.Asn1.UniversalTagNumber.IA5String, "bad.com",
+                new System.Formats.Asn1.Asn1Tag(System.Formats.Asn1.TagClass.ContextSpecific, 1));
+        }
+
+        System.Formats.Asn1.AsnWriter subject = new(System.Formats.Asn1.AsnEncodingRules.DER);
+        using (subject.PushSequence())
+        {
+            foreach ((string oid, System.Formats.Asn1.UniversalTagNumber type, string value) in new[]
+            {
+                ("2.5.4.3", System.Formats.Asn1.UniversalTagNumber.UTF8String, "Mail"),
+                ("2.5.4.10", System.Formats.Asn1.UniversalTagNumber.UTF8String, "Egami Tests"),
+                ("1.2.840.113549.1.9.1", System.Formats.Asn1.UniversalTagNumber.BMPString, address),
+            })
+            {
+                using (subject.PushSetOf())
+                using (subject.PushSequence())
+                {
+                    subject.WriteObjectIdentifier(oid);
+                    subject.WriteCharacterString(type, value);
+                }
+            }
+        }
+
+        TestCertificate authority = Pki.Issue(
+            "Constrained", Root, CertificateShape.Ca with { Extra = new X509Extension("2.5.29.30", constraints.Encode(), true) });
+        TestCertificate leaf = Pki.Issue("Mail", authority, new CertificateShape { Subject = new X500DistinguishedName(subject.Encode()) });
+
+        Assert.Contains(
+            trusted ? "signingCredential.trusted" : "signingCredential.untrusted", Verified(ByLeaf(leaf, chain: [leaf, authority])));
+    }
+
     [Fact]
     public void WithoutATimeStampTheCertificateMustBeValidNow()
     {
