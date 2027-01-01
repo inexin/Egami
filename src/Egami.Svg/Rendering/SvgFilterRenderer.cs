@@ -125,13 +125,30 @@ internal static class SvgFilterRenderer
 
             int count = canvas.Save();
             canvas.Scale(1 / sx, 1 / sy);
-            canvas.DrawImage(current, new RectF(frame.X, frame.Y, frame.Width, frame.Height));
+            canvas.DrawImage(DrawsAtOnce(canvas) ? current : Kept(current), new RectF(frame.X, frame.Y, frame.Width, frame.Height));
             canvas.RestoreToCount(count);
         }
         finally
         {
             current.Dispose();
         }
+    }
+
+    // A raster or ink canvas has drawn an image when the call returns. Any other may keep it: a recording does, and so does an
+    // SVG or metafile canvas while a layer is open.
+    private static bool DrawsAtOnce(Canvas canvas) =>
+        canvas is InkCanvas || (canvas.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(RasterCanvas<>));
+
+    // A copy in managed memory, which lives as long as what keeps it without being disposed.
+    private static Raster<RgbaF32> Kept(Raster<RgbaF32> image)
+    {
+        RgbaF32[] pixels = GC.AllocateUninitializedArray<RgbaF32>(image.Width * image.Height);
+        for (int y = 0; y < image.Height; y++)
+        {
+            image.Row(y).CopyTo(pixels.AsSpan(y * image.Width, image.Width));
+        }
+
+        return Raster.Wrap<RgbaF32>(pixels.AsMemory(), image.Width, image.Height);
     }
 
     /// <summary>A region's size in raster pixels; a side takes at least one, however thin the region.</summary>
