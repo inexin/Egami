@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 
 using Egami.Drawing;
@@ -43,9 +44,8 @@ internal sealed partial class Renderer(Document document)
     private long _work;
     private long _layerPixels;
 
-    // The pixels of the layers open now, and those of a layer with effects that the layers inside it are as large as.
+    // The pixels of the layers open now, each by its own size: added where one starts and taken off where it is restored.
     private long _held;
-    private double _layerArea;
 
     // The device rectangle of the innermost layer with effects that reaches past the clip, as a blurred one or one with a drop
     // shadow does: its filters read all of it, so what is drawn inside is sized to it, not to the clip's bounds, which stay at
@@ -65,6 +65,7 @@ internal sealed partial class Renderer(Document document)
         _mostHeld = Math.Max(MaxHeldPixels, (long)(32.0 * canvas.Width * canvas.Height));
         _mostLayerPixels = Math.Max(MaxLayerPixels, (long)(1024.0 * canvas.Width * canvas.Height));
         DrawComposition(canvas, document.Root, frame);
+        Debug.Assert(_held == 0, "Every layer counted is taken off where it is restored.");
     }
 
     private void Count(long work)
@@ -85,7 +86,7 @@ internal sealed partial class Renderer(Document document)
 
         RectF shown = Shown(canvas);
         double pixels = (double)shown.Width * shown.Height;
-        Hold(Math.Max(pixels, _layerArea));
+        Hold(pixels);
         CountPixels(pixels >= LeastLayerPixels ? (long)Math.Min(pixels, int.MaxValue) : LeastLayerPixels);
     }
 
@@ -106,7 +107,7 @@ internal sealed partial class Renderer(Document document)
         Vector2.Transform(new Vector2(rect.Right, rect.Bottom), matrix), Vector2.Transform(new Vector2(rect.X, rect.Bottom), matrix),
     ]);
 
-    // Adds a layer to those open now; the caller takes _held back to what it was once the layer is restored.
+    // Adds a layer to those open now; Restore takes it off again.
     private void Hold(double pixels)
     {
         _held += pixels >= LeastLayerPixels ? (long)Math.Min(pixels, long.MaxValue / 64) : LeastLayerPixels;
@@ -121,15 +122,37 @@ internal sealed partial class Renderer(Document document)
         }
     }
 
-    // A mask is drawn on a canvas of its own, where the layers open around it say nothing of places or sizes.
-    private (RectF? Window, double Area) LeaveLayers()
+    // Saves the canvas and notes what is held open, which the layers started until Restore add to.
+    private (int Count, long Held) Save(Canvas canvas) => (canvas.Save(), _held);
+
+    // Restores the canvas, which closes the layers started since, and takes them off what is held.
+    private void Restore(Canvas canvas, (int Count, long Held) saved)
     {
-        (RectF?, double) left = (_window, _layerArea);
-        (_window, _layerArea) = (null, 0);
-        return left;
+        canvas.RestoreToCount(saved.Count);
+        _held = saved.Held;
     }
 
-    private void Rejoin((RectF? Window, double Area) left) => (_window, _layerArea) = left;
+    // Starts a layer with a soft mask and counts it; returns what to restore to. The mask is drawn as the layer is restored, when
+    // the layers started inside it are gone, so what is open then is what was open at its start. It is drawn on a canvas of its
+    // own, where the layers around say nothing of places or sizes.
+    private (int Count, long Held) SaveMasked(Canvas canvas, LayerOptions options, Action<Canvas> draw, SoftMaskKind kind, Func<float, float>? transfer = null)
+    {
+        long held = _held, open = 0;
+        SoftMask mask = new(
+            to =>
+            {
+                (long now, RectF? window) = (_held, _window);
+                (_held, _window) = (open, null);
+                draw(to);
+                Debug.Assert(_held == open, "Every layer of a mask is taken off where it is restored.");
+                (_held, _window) = (now, window);
+            },
+            kind,
+            transfer: transfer);
+        CountLayer(canvas);
+        open = _held;
+        return (canvas.SaveLayer(options with { Mask = mask }), held);
+    }
 
     private static bool InTime(Layer layer, double frame) => frame >= layer.InPoint && frame < layer.OutPoint;
 
@@ -142,9 +165,7 @@ internal sealed partial class Renderer(Document document)
             Count(1);
             if (!layer.Hidden && !layer.IsMatteSource && InTime(layer, frame))
             {
-                long held = _held;
                 DrawLayer(canvas, layer, frame);
-                _held = held;
             }
         }
     }
@@ -166,16 +187,19 @@ internal sealed partial class Renderer(Document document)
                 return;
             }
 
+            long held = _held;
             CountLayer(canvas);
             int blended = canvas.SaveLayer(new LayerOptions { BlendMode = layer.Blend });
             DrawContent(canvas, layer, frame, opacity);
-            canvas.RestoreToCount(blended);
+            Restore(canvas, (blended, held));
             return;
         }
 
         SoftMaskKind kind = layer.MatteMode is MatteMode.Alpha or MatteMode.InvertedAlpha ? SoftMaskKind.Alpha : SoftMaskKind.Luminosity;
         Func<float, float>? transfer = layer.MatteMode is MatteMode.InvertedAlpha or MatteMode.InvertedLuma ? static v => 1 - v : null;
-        SoftMask mask = new(
+        (int Count, long Held) matted = SaveMasked(
+            canvas,
+            new LayerOptions { BlendMode = layer.Blend },
             to =>
             {
                 // A hidden layer still shapes a matte.
@@ -189,20 +213,16 @@ internal sealed partial class Renderer(Document document)
 
                     _mattes++;
                     long held = _held;
-                    var left = LeaveLayers();
                     CountLayer(to);
                     DrawLayer(to, source, frame);
-                    Rejoin(left);
                     _held = held;
                     _mattes--;
                 }
             },
             kind,
-            transfer: transfer);
-        CountLayer(canvas);
-        int count = canvas.SaveLayer(new LayerOptions { Mask = mask, BlendMode = layer.Blend });
+            transfer);
         DrawContent(canvas, layer, frame, opacity);
-        canvas.RestoreToCount(count);
+        Restore(canvas, matted);
     }
 
     private Matrix3x2 World(Layer layer, double frame)
@@ -233,7 +253,7 @@ internal sealed partial class Renderer(Document document)
         // which After Effects draws at their final size before the effects.
         bool effects = layer.Effects.Length > 0;
         bool own = layer.Kind is LayerKind.Solid or LayerKind.Image or LayerKind.Precomposition;
-        int count = canvas.Save();
+        (int Count, long Held) saved = Save(canvas);
         if (!effects || own)
         {
             canvas.Concat(world);
@@ -255,7 +275,7 @@ internal sealed partial class Renderer(Document document)
             DrawBody(canvas, layer, frame, direct ? opacity : 1);
         }
 
-        canvas.RestoreToCount(count);
+        Restore(canvas, saved);
     }
 
     // The layer itself with its masks; the opacity is what a solid or a picture is painted with.
@@ -334,8 +354,7 @@ internal sealed partial class Renderer(Document document)
             }
 
             Count(PaintWork + outline.Points.Length);
-            long held = _held;
-            int saved = canvas.Save();
+            (int Count, long Held) saved = Save(canvas);
             canvas.Concat(look.Matrix);
             if (look.Opacity < 1)
             {
@@ -358,8 +377,7 @@ internal sealed partial class Renderer(Document document)
                 StrokeLetter(canvas, outline, look);
             }
 
-            canvas.RestoreToCount(saved);
-            _held = held;
+            Restore(canvas, saved);
         }
     }
 
@@ -410,16 +428,8 @@ internal sealed partial class Renderer(Document document)
             return;
         }
 
-        CountLayer(canvas);
-        SoftMask soft = new(
-            to =>
-            {
-                var left = LeaveLayers();
-                DrawMasks(to, layer.Masks, frame);
-                Rejoin(left);
-            },
-            SoftMaskKind.Alpha);
-        canvas.SaveLayer(new LayerOptions { Mask = soft });
+        // The caller's restore closes the layer.
+        SaveMasked(canvas, new LayerOptions(), to => DrawMasks(to, layer.Masks, frame), SoftMaskKind.Alpha);
     }
 
     private Path MaskPath(Mask mask, double frame)
@@ -486,8 +496,7 @@ internal sealed partial class Renderer(Document document)
                 CountLayer(canvas);
                 int count = canvas.SaveLayer(IntersectLayer);
                 canvas.FillPath(path, paint);
-                canvas.RestoreToCount(count);
-                _held = held;
+                Restore(canvas, (count, held));
             }
         }
     }
@@ -529,8 +538,7 @@ internal sealed partial class Renderer(Document document)
                             changed = false;
                         }
 
-                        long held = _held;
-                        int saved = canvas.Save();
+                        (int Count, long Held) saved = Save(canvas);
                         canvas.Concat(matrix);
                         if (opacity < 1 || item.Blend != Operations.BlendMode.SourceOver)
                         {
@@ -539,8 +547,7 @@ internal sealed partial class Renderer(Document document)
                         }
 
                         DrawGroup(canvas, item.Items, item.Items.Length, frame, inherited);
-                        canvas.RestoreToCount(saved);
-                        _held = held;
+                        Restore(canvas, saved);
                         break;
                     }
 
@@ -629,8 +636,7 @@ internal sealed partial class Renderer(Document document)
                 continue;
             }
 
-            long held = _held;
-            int saved = canvas.Save();
+            (int Count, long Held) saved = Save(canvas);
             canvas.Concat(matrix);
             if (opacity < 1)
             {
@@ -639,8 +645,7 @@ internal sealed partial class Renderer(Document document)
             }
 
             DrawGroup(canvas, items, at, frame, modifiers);
-            canvas.RestoreToCount(saved);
-            _held = held;
+            Restore(canvas, saved);
         }
 
         _repeaters--;

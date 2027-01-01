@@ -525,4 +525,36 @@ public class LottieBoundsTests
 
         Assert.Equal(new Rgba8(255, 0, 0, 255), raster.GetPixel(0, 100));
     }
+
+    [Fact]
+    public void LayersInsideASmallPrecompositionCountTheirOwnSizeUnderAWideBlur()
+    {
+        // The blur's layer holds some 5 million pixels; each precomposition of 10 inside it fades in a layer of that size only.
+        (string, string)[] chain =
+        [
+            .. Enumerable.Range(0, 20).Select(i => ($"c{i}", Nested($"c{i + 1}", 10, 10, opacity: 99))),
+            ("c20", Solid("", width: 10, height: 10)),
+            ("p", Solid("", width: 2200, height: 2200) + "," + Nested("c0", 10, 10, 1100, 1100)),
+        ];
+        using Raster<Rgba8> raster = Draw(Anim(Nested("p", 2200, 2200, -1000, -1000, Blur(1000)), Compositions(chain), 200, 200));
+
+        Assert.Equal(255, raster.GetPixel(100, 100).A);
+    }
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void LayersClosedBeforeAMatteIsDrawnAreNotCounted()
+    {
+        // Each matted layer fades, is masked softly and blends inside, and all of that is merged before its matte is drawn.
+        string square = """{"c":true,"v":[[0,0],[1000,0],[1000,1000],[0,1000]],"i":[[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0]]}""";
+        string mask = $$$$""","hasMask":true,"masksProperties":[{"mode":"a","pt":{{{{Value(square)}}}},"o":{{{{Value("100")}}}},"f":{{{{Value("[1,1]")}}}}}]""";
+        string Link(int i) => $$$$"""{"ty":0,"refId":"m","w":1000,"h":1000,"ip":0,"op":100,"st":0,"ks":{"o":{{{{Value("99")}}}}}{{{{mask}}}}{{{{(i > 0 ? ",\"td\":1" : "")}}}}{{{{(i < 14 ? ",\"tt\":1" : "")}}}}}""";
+        string blended = Solid("", width: 1000, height: 1000, more: ",\"bm\":1");
+
+        // The first of the list is the last of the chain: each layer below it is matted by the one above.
+        string layers = List(15, i => Link(14 - i));
+        using Raster<Rgba8> raster = Draw(Anim(layers, Compositions(("m", blended)), 1000, 1000));
+
+        Assert.InRange(raster.GetPixel(500, 500).A, 100, 255);
+    }
 }

@@ -32,21 +32,20 @@ internal sealed partial class Renderer
                 return;
             }
 
-            int body = canvas.Save();
+            (int Count, long Held) body = Save(canvas);
             if (world is Matrix3x2 matrix)
             {
                 canvas.Concat(matrix);
             }
 
             DrawBody(canvas, layer, frame, 1);
-            canvas.RestoreToCount(body);
+            Restore(canvas, body);
             return;
         }
 
         Effect effect = layer.Effects[count - 1];
         Count(1);
-        long held = _held;
-        int saved = canvas.Save();
+        (int Count, long Held) saved = Save(canvas);
         switch (effect.Kind)
         {
             case EffectKind.Transform:
@@ -83,8 +82,7 @@ internal sealed partial class Renderer
                     int style = (int)MathF.Round(effect.Number(10, frame, 1));
                     if (style == 3)
                     {
-                        CountLayer(canvas);
-                        canvas.SaveLayer(new LayerOptions { Mask = new SoftMask(to => StrokeMasks(to, layer, effect, frame, world), SoftMaskKind.Alpha) });
+                        SaveMasked(canvas, new LayerOptions(), to => StrokeMasks(to, layer, effect, frame, world), SoftMaskKind.Alpha);
                         DrawEffects(canvas, layer, count - 1, frame, world);
                     }
                     else
@@ -126,20 +124,19 @@ internal sealed partial class Renderer
                         }
                     }
 
-                    var around = (_window, _layerArea, _filtered);
+                    var around = (_window, _filtered);
                     if (steps.Count > 0 && !SaveFiltered(canvas, layer, first, count, frame, world, steps))
                     {
                         break;
                     }
 
                     DrawEffects(canvas, layer, first, frame, world);
-                    (_window, _layerArea, _filtered) = around;
+                    (_window, _filtered) = around;
                     break;
                 }
         }
 
-        canvas.RestoreToCount(saved);
-        _held = held;
+        Restore(canvas, saved);
     }
 
     // Starts the layer the effects from first to count run on, no larger than what they can change; false where that is nothing.
@@ -239,9 +236,8 @@ internal sealed partial class Renderer
             }
         }
 
-        _layerArea = whole;
         _filtered = true;
-        Hold(_layerArea);
+        Hold(whole);
 
         // The buffer lives only while the layer is filtered, when the layers inside it are gone again.
         CheckHeld(_held + (long)Math.Min(buffer, long.MaxValue / 64));
@@ -433,8 +429,7 @@ internal sealed partial class Renderer
         if (sigma > 0.05f && float.IsFinite(sigma))
         {
             SolidPaint soft = White with { Blur = new MaskBlur(Math.Min(sigma, MaskBlur.MaxSigma)) };
-            CountLayer(canvas);
-            canvas.SaveLayer(new LayerOptions { Mask = new SoftMask(to => to.FillPath(kept, soft), SoftMaskKind.Alpha) });
+            SaveMasked(canvas, new LayerOptions(), to => to.FillPath(kept, soft), SoftMaskKind.Alpha);
         }
         else
         {
