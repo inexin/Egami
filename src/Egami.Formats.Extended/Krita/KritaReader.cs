@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using System.Xml;
 
@@ -176,7 +177,7 @@ internal sealed class KritaReader : IFormatReader
             OutputDepth = document.ColorSpace.OutputDepth,
             IsGray = document.ColorSpace.IsGray,
             ClipsToBackdrop = true,
-            Apply = filter => Reading.Filter(document, filter),
+            Apply = reading.FilterCache.Filter,
         };
     }
 
@@ -252,6 +253,12 @@ internal sealed class KritaReader : IFormatReader
         private long _bytes;
         private Dictionary<string, string>? _byFile;
 
+        // The settings files read so far: any number of filters can name one.
+        private readonly Dictionary<string, (IReadOnlyDictionary<string, object> Settings, string? Error)> _settings = new(StringComparer.Ordinal);
+
+        /// <summary>Gets the document's filters.</summary>
+        public KritaFilterCache FilterCache { get; } = new(document.ColorSpace.IsGray, document.ColorSpace.OutputDepth == 32);
+
         /// <summary>Gets the masks and selections the stack of <see cref="Nodes"/> draws with, the caller's to dispose.</summary>
         public List<Raster> Held { get; } = [];
 
@@ -283,7 +290,7 @@ internal sealed class KritaReader : IFormatReader
                 List<LayerFilter> filters = [];
                 foreach (LayeredFilter filter in kind == LayeredLayerKind.Filter ? own.Take(1) : own)
                 {
-                    if (element.IsVisible && filter.IsVisible && Filter(document, filter) is LayerFilter made)
+                    if (element.IsVisible && filter.IsVisible && FilterCache.Filter(filter) is LayerFilter made)
                     {
                         made = made with { Region = filter.Region };
                         filters.Add(kind == LayeredLayerKind.Filter ? made with { Opacity = element.Opacity } : made);
@@ -400,7 +407,7 @@ internal sealed class KritaReader : IFormatReader
         {
             if (kind == LayeredLayerKind.Filter)
             {
-                if (element.IsVisible && (!Replaces(element.CompositeOp) || Filter(document, filters[0]) is null))
+                if (element.IsVisible && (!Replaces(element.CompositeOp) || FilterCache.Filter(filters[0]) is null))
                 {
                     warnings.Add("Krita.FiltersNotApplied", $"The filter layer \"{element.Name}\" ({element.FilterName}) was not applied.");
                 }
@@ -414,7 +421,7 @@ internal sealed class KritaReader : IFormatReader
             {
                 if (mask.Type == "filtermask")
                 {
-                    if (filters.Any(f => f.Operation == mask.FilterName && f.Name == mask.Name && Filter(document, f) is not null))
+                    if (filters.Any(f => f.Operation == mask.FilterName && f.Name == mask.Name && FilterCache.Filter(f) is not null))
                     {
                         continue;
                     }
@@ -460,9 +467,6 @@ internal sealed class KritaReader : IFormatReader
         /// <summary>Returns how to apply a filter, or <see langword="null"/> for one Egami does not apply.</summary>
         /// <summary>Returns whether a filter layer's mode puts the filtered picture in place of what is under it.</summary>
         private static bool Replaces(string compositeOp) => compositeOp is "copy" or "normal";
-
-        public static LayerFilter? Filter(KritaDocument document, LayeredFilter filter) =>
-            filter.IsBlended ? null : KritaFilters.Create(filter, document.ColorSpace.IsGray, document.ColorSpace.OutputDepth == 32);
 
         /// <summary>Returns whether a transparency mask is under the lowest filter mask, so the filters see what it leaves.</summary>
         private static bool MaskFirst(KritaNode element)
@@ -516,11 +520,41 @@ internal sealed class KritaReader : IFormatReader
 
         private LayeredFilter Settings(KritaNode node)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            IReadOnlyDictionary<string, object> settings = ReadOnlyDictionary<string, object>.Empty;
+            if (Path(node.FileName + ".filterconfig") is string path)
+            {
+                if (!_settings.TryGetValue(path, out var read))
+                {
+                    _settings.Add(path, read = ReadSettings(path));
+                }
+
+                settings = read.Settings;
+                if (read.Error is string error)
+                {
+                    if (options.Recovery != RecoveryMode.Lenient)
+                    {
+                        throw KritaDocument.Corrupt($"the settings of \"{node.Name}\" cannot be read. {error}");
+                    }
+
+                    warnings.Add("Krita.FilterSettingsSkipped", $"The settings of \"{node.Name}\" cannot be read. {error}");
+                }
+            }
+
+            return new LayeredFilter(node.FilterName, node.Name) { OperationVersion = node.FilterVersion, IsVisible = node.IsVisible, Settings = settings, Region = Region(node) };
+        }
+
+        /// <summary>Returns the <c>param</c> elements of a settings file, and why it could not be read to its end, if so.</summary>
+        private (IReadOnlyDictionary<string, object>, string?) ReadSettings(string path)
+        {
             Dictionary<string, object> settings = new(StringComparer.Ordinal);
+            string? error = null;
+            long length = 0;
             try
             {
-                if (Path(node.FileName + ".filterconfig") is string path && package.Read(path, 1 << 20) is byte[] xml)
+                if (package.Read(path, 1 << 20) is byte[] xml)
                 {
+                    length = xml.Length;
                     using XmlReader reader = XmlReader.Create(new MemoryStream(xml, writable: false), KritaDocument.XmlSettings);
                     reader.MoveToContent();
                     while (!reader.EOF)
@@ -538,15 +572,12 @@ internal sealed class KritaReader : IFormatReader
             }
             catch (Exception e) when (e is XmlException || Skippable(e, options))
             {
-                if (options.Recovery != RecoveryMode.Lenient)
-                {
-                    throw KritaDocument.Corrupt($"the settings of \"{node.Name}\" cannot be read. {e.Message}");
-                }
-
-                warnings.Add("Krita.FilterSettingsSkipped", $"The settings of \"{node.Name}\" cannot be read. {e.Message}");
+                error = e.Message;
             }
 
-            return new LayeredFilter(node.FilterName, node.Name) { OperationVersion = node.FilterVersion, IsVisible = node.IsVisible, Settings = settings, Region = Region(node) };
+            // Kept for the whole load, or as long as the layers are: text takes two bytes a character, and each entry some more.
+            Count((2 * length) + (64L * settings.Count));
+            return (settings.AsReadOnly(), error);
         }
 
         /// <summary>Returns a paint layer's pixels over the canvas with its mask applied, or <see langword="null"/>.</summary>
