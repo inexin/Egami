@@ -187,6 +187,45 @@ public class PlaybackCostTests
         Assert.Contains(warnings, w => w.Contains("region", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory]
+    [InlineData("reset")]
+    [InlineData("restore")]
+    [InlineData("offset")]
+    public void AClipKeptBesideTheOthersIsResetRestoredAndMovedWithThem(string then)
+    {
+        // A clip of the whole picture, then one too costly to combine with it, in its top-left quarter.
+        byte[] path = Squares(300);
+        byte[][] after = then switch
+        {
+            "reset" => [Plus(0x4031, 0)],
+            "restore" => [Plus(0x4026, 0, 7)],
+            _ => [Plus(0x4035, 0, 100f, 100f)],
+        };
+        (Raster<Rgba8> raster, List<string> warnings) = Draw(
+        [
+            Plus(0x4032, 0, 0f, 0f, 200f, 200f),
+            Plus(0x4025, 0, 7),
+            Plus(0x402E, 0, 0.25f, 0.25f),
+            Object(3, 1, path[4..]),
+            Plus(0x4033, (1 << 8) | 1),
+            Plus(0x402B, 0),
+            .. after,
+            Plus(0x400A, 0x8000, Red, 1, 0f, 0f, 200f, 200f),
+        ]);
+        using Raster<Rgba8> drawn = raster;
+        Assert.Contains(warnings, w => w.Contains("cross too often", StringComparison.Ordinal));
+        int Painted(int from) => Enumerable.Range(from, 50).Sum(y => drawn.Row(y)[from..(from + 50)].ToArray().Count(p => p.G < 128));
+        if (then == "offset")
+        {
+            Assert.Equal(0, Painted(0));
+            Assert.InRange(Painted(100), 100, 2500);
+        }
+        else
+        {
+            Assert.Equal(2500, Painted(100));
+        }
+    }
+
     /// <summary>A pen of two strips, 12 wide: the middle third of its width stays empty.</summary>
     private static byte[] Compound(int id) =>
         Object(2, id, 0, 0x400, 0, 12f, 4, 0f, 0.3f, 0.7f, 1f, Version, 0, Black);
