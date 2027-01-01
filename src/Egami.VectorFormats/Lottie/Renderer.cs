@@ -74,6 +74,11 @@ internal sealed partial class Renderer(Document document)
     // Whether the frame has been drawn: a mask that runs after that runs for a playback of a recording of it.
     private bool _drawn;
 
+    // On a canvas that may run masks later, as a recording does: what each has still to count, which is done when the frame
+    // ends, so that all of them together stay within what one frame may.
+    private List<Action>? _pending;
+    private bool _defers;
+
     /// <summary>
     /// Draws the frame onto a canvas whose layers take <paramref name="pixelBytes"/> a pixel; the layers open at once may take
     /// <paramref name="mostBytes"/> together.
@@ -83,15 +88,17 @@ internal sealed partial class Renderer(Document document)
         (_mostBytes, _pixelBytes) = (mostBytes, pixelBytes);
         _mostHeld = Math.Max(MaxHeldPixels, (long)(32.0 * canvas.Width * canvas.Height));
         _mostLayerPixels = Math.Max(MaxLayerPixels, (long)(1024.0 * canvas.Width * canvas.Height));
-        try
+        _defers = !(canvas is InkCanvas || (canvas.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(RasterCanvas<>)));
+
+        // A frame that fails leaves _drawn unset: the masks the unwinding still draws count on what is spent here.
+        DrawComposition(canvas, document.Root, frame);
+        for (int i = 0; i < _pending?.Count; i++)
         {
-            DrawComposition(canvas, document.Root, frame);
-        }
-        finally
-        {
-            _drawn = true;
+            _pending[i]();
         }
 
+        _pending = null;
+        _drawn = true;
         Debug.Assert(_held == default, "Every layer counted is taken off where it is restored.");
     }
 
@@ -184,31 +191,65 @@ internal sealed partial class Renderer(Document document)
         Open held = _held, open = default;
         long pixels = 0, work = _work, layerPixels = _layerPixels;
         int mattes = _mattes, repeaters = _repeaters;
+        bool ran = false;
+        void Run(Renderer on, Canvas to)
+        {
+            (Open now, RectF? window, int bytes) = (on._held, on._window, on._pixelBytes);
+            (on._held, on._window, on._pixelBytes) = (open with { Bytes = Plus(open.Bytes, pixels, MaskBytes) }, null, MaskBytes);
+            on.CheckHeld(on._held);
+            Open start = on._held;
+            draw(on, to);
+            Debug.Assert(on._held == start, "Every layer of a mask is taken off where it is restored.");
+            (on._held, on._window, on._pixelBytes) = (now, window, bytes);
+        }
+
         SoftMask mask = new(
             to =>
             {
-                // A recording is played any number of times, on several threads at once: each run then counts on its own, from
-                // what the frame had counted where the mask was made.
-                Renderer on = _drawn ? new Renderer(document) : this;
-                if (on != this)
+                if (!_drawn)
                 {
-                    (on._work, on._layerPixels, on._mattes, on._repeaters) = (work, layerPixels, mattes, repeaters);
-                    (on._mostBytes, on._mostHeld, on._mostLayerPixels) = (_mostBytes, _mostHeld, _mostLayerPixels);
+                    lock (this)
+                    {
+                        ran = true;
+                        Run(this, to);
+                    }
+
+                    return;
                 }
 
-                (Open now, RectF? window, int bytes) = (on._held, on._window, on._pixelBytes);
-                (on._held, on._window, on._pixelBytes) = (open with { Bytes = Plus(open.Bytes, pixels, MaskBytes) }, null, MaskBytes);
-                on.CheckHeld(on._held);
-                Open start = on._held;
-                draw(on, to);
-                Debug.Assert(on._held == start, "Every layer of a mask is taken off where it is restored.");
-                (on._held, on._window, on._pixelBytes) = (now, window, bytes);
+                // A recording is played any number of times, on several threads at once: each run then counts on its own, from
+                // what the frame had counted where the mask was made.
+                Renderer on = new(document) { _work = work, _layerPixels = layerPixels, _mattes = mattes, _repeaters = repeaters };
+                (on._mostBytes, on._mostHeld, on._mostLayerPixels) = (_mostBytes, _mostHeld, _mostLayerPixels);
+                Run(on, to);
             },
             kind,
             transfer: transfer);
         pixels = CountLayer(canvas, options.BlendMode);
         open = _held;
-        return (canvas.SaveLayer(options with { Mask = mask }), held);
+        Matrix3x2 matrix = canvas.Matrix;
+        float width = canvas.Width, height = canvas.Height;
+        int count = canvas.SaveLayer(options with { Mask = mask });
+        if (_defers && !_measuring && !_drawn)
+        {
+            (_pending ??= []).Add(() =>
+            {
+                if (ran)
+                {
+                    return;
+                }
+
+                // Runs the mask's drawing without pixels, for what it counts.
+                using BoundsCanvas bounds = new(width, height);
+                bounds.SetMatrix(matrix);
+                (int was, int repeating) = (_mattes, _repeaters);
+                (_mattes, _repeaters) = (mattes, repeaters);
+                Run(this, bounds);
+                (_mattes, _repeaters) = (was, repeating);
+            });
+        }
+
+        return (count, held);
     }
 
     private void DrawMatte(Canvas canvas, Layer source, double frame)

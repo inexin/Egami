@@ -97,14 +97,17 @@ internal sealed class Transform
         }
 
         double at = Math.Max(first, Math.Min(frame, last - 0.01));
-        Vector2 from = PositionAt(at), step = PositionAt(at + 0.01) - from;
+
+        // An axis that is past its last keyframes or holds says nothing of where the move goes, unless neither moves: also
+        // not with a jump a step reaches.
+        bool movesX = Moves(x, at), movesY = Moves(y, at);
+        Vector2 moving = movesX == movesY ? Vector2.One : movesX ? Vector2.UnitX : Vector2.UnitY;
+        Vector2 from = PositionAt(at), step = (PositionAt(at + 0.01) - from) * moving;
         float least = 3e-5f * MathF.Max(1, MathF.Max(MathF.Abs(from.X), MathF.Abs(from.Y)));
         if (step.LengthSquared() < least * least)
         {
             // Within the keyframes around the frame only, so that a hold or a pause keeps no direction.
             double start = first, end = last;
-            // An axis that is past its last keyframes or holds says nothing of where the move goes, unless neither moves.
-            bool movesX = Moves(x, at), movesY = Moves(y, at);
             if (movesX || !movesY)
             {
                 Narrow(x, at, ref start, ref end);
@@ -118,7 +121,7 @@ internal sealed class Transform
             for (double span = 0.02; span / 2 < end - start && step.LengthSquared() < least * least; span *= 2)
             {
                 double low = Math.Max(start, Math.Min(at, end - span));
-                step = PositionAt(Math.Min(end, low + span)) - PositionAt(low);
+                step = (PositionAt(Math.Min(end, low + span)) - PositionAt(low)) * moving;
             }
         }
 

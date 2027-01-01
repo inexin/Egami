@@ -341,6 +341,19 @@ public class LottieBoundsTests
     }
 
     [Fact]
+    public void AnAxisThatJumpsAtItsLastKeyframeDoesNotTurnAPositionThatEases()
+    {
+        // Across, slowing to a stop at frame 10, where the other axis jumps from where it held.
+        string x = """{"a":1,"k":[{"t":0,"s":[20],"o":{"x":0,"y":0},"i":{"x":0,"y":1}},{"t":10,"s":[100]}]}""";
+        string y = """{"a":1,"k":[{"t":0,"s":[50],"h":1},{"t":10,"s":[150]}]}""";
+        string solid = $$$$"""{"ty":1,"ip":0,"op":100,"st":0,"sw":30,"sh":4,"sc":"#ff0000","ao":1,"ks":{"a":{{{{Value("[15,2]")}}}},"p":{"s":true,"x":{{{{x}}}},"y":{{{{y}}}}}}}""";
+        using Raster<Rgba8> raster = Draw(Anim(solid, width: 200, height: 200), 10);
+
+        Assert.Equal(255, raster.GetPixel(112, 150).A);
+        Assert.Equal(0, raster.GetPixel(100, 162).A);
+    }
+
+    [Fact]
     public void AOneWayBlurTurnsWithItsLayer()
     {
         // Across the layer, which is turned a quarter: up and down on the picture.
@@ -384,6 +397,20 @@ public class LottieBoundsTests
 
     private static string Nested(string id, int width, int height, int x = 0, int y = 0, string effects = "", int opacity = 100) =>
         $$$$"""{"ty":0,"refId":"{{{{id}}}}","w":{{{{width}}}},"h":{{{{height}}}},"ip":0,"op":100,"st":0,"ks":{"p":{{{{Value($"[{x},{y}]")}}}},"o":{{{{Value($"{opacity}")}}}}},"ef":[{{{{effects}}}}]}""";
+
+    [Fact]
+    public void TheMasksOfARecordingStayWithinWhatOneFrameMay()
+    {
+        // Each matte shape has 10,000 copies; 600 of them together pass a frame's drawing work.
+        string copies = """{"ty":"rp","c":{"a":0,"k":10000},"tr":{}}""";
+        string source = $$$$"""{"ty":4,"ip":0,"op":100,"st":0,"ks":{},"td":1,"shapes":[{{{{Box}}}},{"ty":"fl","c":{{{{Value("[0,0,0,1]")}}}},"o":{{{{Value("100")}}}}},{{{{copies}}}}]}""";
+        string pair = source + "," + Solid("", width: 10, height: 10, more: ",\"tt\":1");
+        LottieAnimation animation = Load(Anim(string.Join(",", Enumerable.Repeat(pair, 600))));
+
+        Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>(TimeSpan.Zero));
+        using PictureRecorder recorder = new(new RectF(0, 0, 100, 100));
+        Assert.Throws<LimitExceededException>(() => animation.Draw(recorder, new RectF(0, 0, 100, 100)));
+    }
 
     private static string Compositions(params (string Id, string Layers)[] all) =>
         ",\"assets\":[" + string.Join(",", all.Select(c => $$$$"""{"id":"{{{{c.Id}}}}","layers":[{{{{c.Layers}}}}]}""")) + "]";
