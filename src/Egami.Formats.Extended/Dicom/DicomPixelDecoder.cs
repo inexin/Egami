@@ -493,6 +493,9 @@ internal sealed class DicomPixelDecoder
         return (long)Int128.Min(values * _info.BitsAllocated, long.MaxValue);
     }
 
+    // The whole bytes that hold the bits; FrameBits may be long.MaxValue, which adding 7 would pass.
+    private static long Bytes(long bits) => (bits / 8) + (bits % 8 == 0 ? 0 : 1);
+
     /// <summary>Returns the bytes all frames take native, or <see cref="long.MaxValue"/> when they are more than that.</summary>
     public long NativeFrameBytes()
     {
@@ -537,7 +540,7 @@ internal sealed class DicomPixelDecoder
         {
             string problem = available <= 0
                 ? $"The pixel data holds no frame at bit {bitOffset}: it is {data.Length} bytes long."
-                : $"The pixel data ends {(needed - available + 7) / 8} bytes into the frame's {(needed + 7) / 8}; the rest is left 0.";
+                : $"The pixel data ends {Bytes(needed - available)} bytes into the frame's {Bytes(needed)}; the rest is left 0.";
             if (_strict)
             {
                 throw _input.Corrupt(offset, problem);
@@ -726,7 +729,7 @@ internal sealed class DicomPixelDecoder
     /// <summary>Inflates a deflated frame (Deflated Image Frame Compression, PS3.5 section 8.2.15) to its native bytes.</summary>
     private byte[] Inflate(ReadOnlyMemory<byte> data)
     {
-        long size = (FrameBits() + 7) / 8;
+        long size = Bytes(FrameBits());
         _input.CheckMemory(size);
         byte[] frame = new byte[size];
         int length = 0;

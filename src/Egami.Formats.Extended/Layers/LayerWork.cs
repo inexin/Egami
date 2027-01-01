@@ -2,7 +2,7 @@ using Egami.Formats.Layers;
 
 namespace Egami.Formats.Extended.Layers;
 
-/// <summary>Counts the pixels one load works through, or their like in cost,, stops past a limit, and stops when cancelled.</summary>
+/// <summary>Counts the pixels one load works through, or their like in cost, stops past a limit, and stops when cancelled.</summary>
 internal sealed class LayerWork(long limit, CancellationToken cancellationToken)
 {
     private long _pixels;

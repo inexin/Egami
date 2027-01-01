@@ -169,7 +169,7 @@ internal static class FitsTiles
             }
 
             // Counted before the tile is worked through, whether it decodes or is left NaN.
-            worked = Add(worked, n + PerTile);
+            worked = Add(worked, (long)n + PerTile);
             if (worked > most)
             {
                 throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), most, worked);
