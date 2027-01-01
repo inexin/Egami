@@ -797,7 +797,7 @@ public abstract partial class Raster
         string target = beside ? TemporaryBeside(path) : path;
 
         // Outside the try: a file that cannot be opened has not been written to, so it must not be deleted.
-        FileStream stream = new(target, beside ? FileMode.CreateNew : FileMode.Create, FileAccess.Write, FileShare.None);
+        FileStream stream = beside ? ReplacementFile.Create(target, path) : new(target, FileMode.Create, FileAccess.Write, FileShare.None);
         try
         {
             using (stream)
@@ -822,7 +822,9 @@ public abstract partial class Raster
     {
         bool beside = options?.ContentCredentials is not null;
         string target = beside ? TemporaryBeside(path) : path;
-        FileStream stream = new(target, beside ? FileMode.CreateNew : FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous);
+        FileStream stream = beside
+            ? ReplacementFile.Create(target, path, options: FileOptions.Asynchronous)
+            : new(target, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous);
         try
         {
             await using (stream.ConfigureAwait(false))
@@ -855,6 +857,7 @@ public abstract partial class Raster
         string full = Path.GetFullPath(path);
         if (File.Exists(full))
         {
+            ReplacementFile.KeepMode(temporary, full);
             File.Replace(temporary, full, null);
         }
         else

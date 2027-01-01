@@ -387,6 +387,42 @@ public class MetadataEditingTests
         }
     }
 
+    // Where files have modes, the copy written beside a private picture is as private, and so is the picture afterwards.
+    [Fact]
+    public void AnEditKeepsAPrivateFilePrivateThroughout()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        string folder = Directory.CreateTempSubdirectory("egami-metadata").FullName;
+        try
+        {
+            string path = Path.Combine(folder, "photo.jpg");
+            File.WriteAllBytes(path, Jpeg());
+            File.SetUnixFileMode(path, Private);
+            UnixFileMode copy = UnixFileMode.None;
+
+            Raster.EditMetadata(path, m =>
+            {
+                copy = OperatingSystem.IsWindows() ? Private : File.GetUnixFileMode(Assert.Single(Directory.GetFiles(folder), f => f != path));
+                m.SetCopyright("c");
+            });
+
+            Assert.Equal(Private, copy);
+            Assert.Equal(Private, File.GetUnixFileMode(path));
+
+            JpegTransform.Apply(path, path, new JpegTransformOptions { Operation = JpegTransformOperation.Rotate180 });
+            Assert.Equal(Private, File.GetUnixFileMode(path));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Fact]
     public void OtherFormatsAreRefused()
     {
