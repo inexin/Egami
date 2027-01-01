@@ -28,7 +28,7 @@ internal static class GdiPlusPathCost
     internal const long BudgetPerSegment = 128;
 
     /// <summary>Whether a path operation on two regions, whose work grows with the crossings of both together, is within the budget.</summary>
-    public static bool Fits(Path left, Path right) => Fits(new PathBuilder().AddPath(left).AddPath(right).ToPath());
+    public static bool Fits(Path left, Path right) => FitsTogether([left, right]);
 
     private const long CrossingLines = 40, Curved = 20, AlikeCurves = 400, SameCurves = 8000;
 
@@ -44,57 +44,67 @@ internal static class GdiPlusPathCost
     /// stops once it is not. A pair of boxes that overlap counts 1; lines that cross, more; pairs with a curve, more again, and
     /// most for two curves that nearly or wholly coincide, which the solver cuts apart thousands of times.
     /// </summary>
-    public static bool Fits(Path path)
+    public static bool Fits(Path path) => FitsTogether([path]);
+
+    /// <summary>The same for one operation on several paths, as the union of them all is.</summary>
+    public static bool FitsTogether(params ReadOnlySpan<Path> paths)
     {
-        ReadOnlySpan<PathVerb> verbs = path.Verbs;
-        ReadOnlySpan<Vector2> points = path.Points;
-        int most = verbs.Length + 1;
-        foreach (PathVerb verb in verbs)
+        int most = 1;
+        foreach (Path path in paths)
         {
-            most += verb == PathVerb.Move ? 1 : 0; // the line that closes a contour left open
+            most += path.Verbs.Length;
+            foreach (PathVerb verb in path.Verbs)
+            {
+                most += verb == PathVerb.Move ? 1 : 0; // the line that closes a contour left open
+            }
         }
 
         Box[] boxes = ArrayPool<Box>.Shared.Rent(most);
         float[] lefts = ArrayPool<float>.Shared.Rent(most);
         try
         {
-            int n = 0, p = 0, contours = 0;
+            int n = 0, contours = 0;
             Vector2 start = default, last = default;
-            foreach (PathVerb verb in verbs)
+            foreach (Path path in paths)
             {
-                switch (verb)
+                ReadOnlySpan<Vector2> points = path.Points;
+                int p = 0;
+                foreach (PathVerb verb in path.Verbs)
                 {
-                    case PathVerb.Move:
-                        CloseContour(boxes, ref n, last, start);
-                        start = last = points[p++];
-                        contours++;
-                        break;
-                    case PathVerb.Line:
-                        Add(boxes, ref n, last, points[p], Vector2.Min(last, points[p]), Vector2.Max(last, points[p]), curve: false);
-                        last = points[p++];
-                        break;
-                    case PathVerb.Quad:
-                        {
-                            Vector2 c = points[p], e = points[p + 1];
-                            Add(boxes, ref n, last, e, Vector2.Min(Vector2.Min(last, c), e), Vector2.Max(Vector2.Max(last, c), e), curve: true);
-                            last = e;
-                            p += 2;
+                    switch (verb)
+                    {
+                        case PathVerb.Move:
+                            CloseContour(boxes, ref n, last, start);
+                            start = last = points[p++];
+                            contours++;
                             break;
-                        }
-
-                    case PathVerb.Cubic:
-                        {
-                            Vector2 c1 = points[p], c2 = points[p + 1], e = points[p + 2];
-                            Add(boxes, ref n, last, e, Vector2.Min(Vector2.Min(last, c1), Vector2.Min(c2, e)), Vector2.Max(Vector2.Max(last, c1), Vector2.Max(c2, e)), curve: true);
-                            last = e;
-                            p += 3;
+                        case PathVerb.Line:
+                            Add(boxes, ref n, last, points[p], Vector2.Min(last, points[p]), Vector2.Max(last, points[p]), curve: false);
+                            last = points[p++];
                             break;
-                        }
+                        case PathVerb.Quad:
+                            {
+                                Vector2 c = points[p], e = points[p + 1];
+                                Add(boxes, ref n, last, e, Vector2.Min(Vector2.Min(last, c), e), Vector2.Max(Vector2.Max(last, c), e), curve: true);
+                                last = e;
+                                p += 2;
+                                break;
+                            }
 
-                    default:
-                        CloseContour(boxes, ref n, last, start);
-                        last = start;
-                        break;
+                        case PathVerb.Cubic:
+                            {
+                                Vector2 c1 = points[p], c2 = points[p + 1], e = points[p + 2];
+                                Add(boxes, ref n, last, e, Vector2.Min(Vector2.Min(last, c1), Vector2.Min(c2, e)), Vector2.Max(Vector2.Max(last, c1), Vector2.Max(c2, e)), curve: true);
+                                last = e;
+                                p += 3;
+                                break;
+                            }
+
+                        default:
+                            CloseContour(boxes, ref n, last, start);
+                            last = start;
+                            break;
+                    }
                 }
             }
 

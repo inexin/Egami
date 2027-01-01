@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 using Egami.Drawing;
 
@@ -293,13 +294,7 @@ internal static class GdiPlusPens
         Path lines = strips[0];
         if (strips.Count > 1)
         {
-            PathBuilder all = new();
-            foreach (Path strip in strips)
-            {
-                all.AddPath(strip);
-            }
-
-            if (!GdiPlusPathCost.Fits(all.ToPath()))
+            if (!GdiPlusPathCost.FitsTogether(CollectionsMarshal.AsSpan(strips)))
             {
                 return null;
             }
