@@ -205,6 +205,7 @@ public abstract partial class Raster
             Operations.Geometry.ExifUpkeep.DropThumbnail(metadata);
             Operations.Geometry.ExifUpkeep.Subject(metadata, null, size);
             metadata.FormatDetails?.PixelsChanged();
+            metadata.FormatDetails?.PixelsMoved();
             Raster<TPixel> canvas = new(plane, metadata, first.Context);
             try
             {

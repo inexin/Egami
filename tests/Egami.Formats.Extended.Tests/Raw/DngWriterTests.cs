@@ -67,6 +67,17 @@ public class DngWriterTests
         Assert.Equal(da.Model, db.Model);
     }
 
+    [Fact]
+    public void AStripOfMosaicsIsNotSavedAsOneColorFilterArray()
+    {
+        using Raster<Gray16> mosaic = Raster.Load<Gray16>(Source().Build(), Context, Mosaic);
+
+        using Raster strip = Raster.Append([mosaic, mosaic], spacing: 1);
+
+        // The areas and the pattern are the first mosaic's, so the strip is written as what it shows, not as a CFA.
+        Assert.True(Assert.IsType<RawDetails>(strip.Metadata.FormatDetails).Moved);
+    }
+
     [Theory]
     [InlineData(DngCompression.LosslessJpeg)]
     [InlineData(DngCompression.None)]

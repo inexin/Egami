@@ -698,6 +698,19 @@ public sealed class RasterDecoder : IDisposable
         }
     }
 
+    // The metadata a raster of TPixel takes: gray pixels converted to another space carry its gray profile.
+    private RasterMetadata MetadataFor<TPixel>()
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        RasterMetadata metadata = Metadata.Copy();
+        if (_options.ConvertColorTo is Colors.ColorProfile target)
+        {
+            Operations.Color.ConvertColorOperation.FitProfile(metadata, target, Colors.ColorTransform.ModelOf<TPixel>());
+        }
+
+        return metadata;
+    }
+
     /// <summary>Returns the frames an asynchronous load filled as one raster, as Load returns it.</summary>
     internal Raster<TPixel> Finish<TPixel>(LoadFrames<TPixel> frames)
         where TPixel : unmanaged, IPixelType<TPixel>
@@ -707,13 +720,7 @@ public sealed class RasterDecoder : IDisposable
             throw new InvalidOperationException("The options select no frame.");
         }
 
-        RasterMetadata metadata = Metadata.Copy();
-        if (_options.ConvertColorTo is Colors.ColorProfile target)
-        {
-            Operations.Color.ConvertColorOperation.FitProfile(metadata, target, Colors.ColorTransform.ModelOf<TPixel>());
-        }
-
-        Raster<TPixel> raster = new([.. frames.Frames], metadata, _context);
+        Raster<TPixel> raster = new([.. frames.Frames], MetadataFor<TPixel>(), _context);
         frames.Frames.Clear();
         return raster;
     }
@@ -1038,12 +1045,12 @@ public sealed class RasterDecoder : IDisposable
         {
             DropPartial();
             PixelPlane<TPixel> plane = Allocate<TPixel>();
-            raster = new([new Frame<TPixel>(plane, FrameOut(_frame))], Metadata.Copy(), _context);
+            raster = new([new Frame<TPixel>(plane, FrameOut(_frame))], MetadataFor<TPixel>(), _context);
         }
         else
         {
             // Metadata that arrived after the raster was made belongs on it too.
-            raster = new([raster.Frames[0]], Metadata.Copy(), _context);
+            raster = new([raster.Frames[0]], MetadataFor<TPixel>(), _context);
         }
 
         _partial = null;
@@ -1261,7 +1268,7 @@ public sealed class RasterDecoder : IDisposable
                 throw new InvalidOperationException("The options select no frame.");
             }
 
-            return new Raster<TPixel>(frames, Metadata.Copy(), _context);
+            return new Raster<TPixel>(frames, MetadataFor<TPixel>(), _context);
         }
         catch
         {
