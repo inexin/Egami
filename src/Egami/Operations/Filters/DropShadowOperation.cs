@@ -45,6 +45,41 @@ internal sealed class DropShadowOperation : IRasterOperation, INeedsNewPlane, IU
 
     public (int X, int Y)? Reach => null;
 
+    /// <summary>
+    /// Gets how far the step reads past a pixel when the size stays, for <see cref="RasterOps.Reach"/>: the offset rounded up plus
+    /// the blur's reach.
+    /// </summary>
+    internal (int X, int Y) ReadReach => ((int)MathF.Ceiling(MathF.Abs(_dx)) + BlurReach(_sigmaX), (int)MathF.Ceiling(MathF.Abs(_dy)) + BlurReach(_sigmaY));
+
+    /// <summary>Gets how far the alpha planes reach past the image on each side when the size stays, and how many there are.</summary>
+    internal (int X, int Y, int Planes) AlphaPlanes
+    {
+        get
+        {
+            (int x, int y) = ReadReach;
+            return (x + 1, y + 1, _fast ? 1 : 2);
+        }
+    }
+
+    /// <summary>
+    /// Gets what the step reads to make the pixels from <paramref name="start"/> up to <paramref name="end"/> on one axis when the
+    /// size stays: the pixels themselves, for the image drawn over its shadow, and those the shadow comes from.
+    /// </summary>
+    private static (long Start, long End) Read(long start, long end, float offset, int blur)
+        => (Math.Min(start, start - (long)MathF.Ceiling(offset) - blur), Math.Max(end, end - (long)MathF.Floor(offset) + blur));
+
+    /// <summary>Gets what the step reads to make a rectangle of pixels when the size stays.</summary>
+    internal (long Left, long Top, long Right, long Bottom) Reads((long Left, long Top, long Right, long Bottom) area)
+    {
+        (long left, long right) = Read(area.Left, area.Right, _dx, BlurReach(_sigmaX));
+        (long top, long bottom) = Read(area.Top, area.Bottom, _dy, BlurReach(_sigmaY));
+        return (left, top, right, bottom);
+    }
+
+    // The fast blur's box passes, or the exact kernel's radius, as Run takes them.
+    private int BlurReach(float sigma)
+        => _fast ? BoxCascade.For(sigma).Reach : sigma > 0 ? Math.Max(1, (int)Math.Ceiling(3 * sigma)) : 0;
+
     /// <summary>Returns how far the canvas grows on each side: 3σ plus the offset where the shadow reaches past the image.</summary>
     internal (int Left, int Top, int Right, int Bottom) Margins()
     {
