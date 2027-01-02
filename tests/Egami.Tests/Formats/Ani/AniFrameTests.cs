@@ -107,9 +107,10 @@ public class AniFrameTests
         builder.Frames.Add(AniBuilder.Cursor(1, default, 32));
         builder.Frames.Add(AniBuilder.Cursor(2, default, 32));
         using CancellationTokenSource source = new();
-        using CancelAtEndStream stream = new(builder.Build(), source);
+        using MemoryStream stream = new(builder.Build());
+        EgamiContext context = EgamiContext.Default with { Memory = new CancelOnAllocation(source) };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => (await Raster.LoadAsync(stream, cancellationToken: source.Token)).Dispose());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => (await Raster.LoadAsync(stream, context, cancellationToken: source.Token)).Dispose());
     }
 
     [Theory]

@@ -29,12 +29,13 @@ public class TgaExtensionPlaceTests
         pixels[494] = 0;
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(data.Length - 26), 18);
         "TRUEVISION-XFILE."u8.CopyTo(data.AsSpan(data.Length - 18));
-        using MemoryStream stream = seekable ? new(data) : new ForwardOnly(data);
+        using Stream stream = seekable ? new MemoryStream(data) : new ForwardOnly(data);
 
         using Raster<Rgba8> raster = Raster.Load<Rgba8>(stream);
 
         Assert.Equal(new Rgba8(30, 20, 10, 77), raster.Row(15)[5]);
         Assert.Empty(raster.Metadata.Text);
+        Assert.Contains(raster.Metadata.Warnings, w => w.Id == "Tga.ExtensionInPixels");
     }
 
     private sealed class ForwardOnly(byte[] data) : MemoryStream(data, writable: false)

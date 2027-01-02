@@ -10,9 +10,10 @@ public class GifInputTests
     public async Task CancellingStopsTheDecode()
     {
         using CancellationTokenSource source = new();
-        using CancelAtEndStream stream = new(GifDamageTests.Build(64, 64, [(0, 0, 64, 64, new byte[64 * 64])]), source);
+        using MemoryStream stream = new(GifDamageTests.Build(64, 64, [(0, 0, 64, 64, new byte[64 * 64])]));
+        EgamiContext context = EgamiContext.Default with { Memory = new CancelOnAllocation(source) };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => (await Raster.LoadAsync(stream, cancellationToken: source.Token)).Dispose());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => (await Raster.LoadAsync(stream, context, cancellationToken: source.Token)).Dispose());
     }
 
     [Fact]
