@@ -528,8 +528,8 @@ internal static class TiffGeo
         {
             if (Unwritable(item.Name) || Unwritable(item.Value) || Unwritable(item.Role) || Unwritable(item.Domain))
             {
-                string name = string.Concat(item.Name.Select(c => char.IsControl(c) ? ' ' : c));
-                throw new ArgumentException($"TIFF: GDAL metadata item '{name}' holds a control character that XML cannot hold.");
+                string name = string.Concat(item.Name.Select(c => char.IsControl(c) || !XmlConvert.IsXmlChar(c) ? ' ' : c));
+                throw new ArgumentException($"TIFF: GDAL metadata item '{name}' holds a character that XML cannot hold.");
             }
 
             xml.Append("  <Item name=\"").Append(Escape(item.Name, true)).Append('"');
@@ -554,7 +554,23 @@ internal static class TiffGeo
         return xml.Append("</GDALMetadata>\n").ToString();
 
         // XML 1.0 has no form, not even a character reference, for the controls below a space but tab and the line breaks.
-        static bool Unwritable(string? text) => text is not null && text.Any(c => c < ' ' && c is not ('\t' or '\n' or '\r'));
+        // XML 1.0 holds tab, line breaks and the characters from U+0020 but U+FFFE, U+FFFF and surrogates that are not in pairs.
+        static bool Unwritable(string? text)
+        {
+            for (int i = 0; i < text?.Length; i++)
+            {
+                if (char.IsSurrogatePair(text, i))
+                {
+                    i++;
+                }
+                else if (!XmlConvert.IsXmlChar(text[i]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         static string Escape(string text, bool attribute)
         {

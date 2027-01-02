@@ -45,6 +45,25 @@ public class TiffCompatibilityTests
     }
 
     [Fact]
+    public void ACmykFileWithoutAnInkSetLoadsAsCmykWhateverItNamesItsInks()
+    {
+        byte[] profile = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "images", "icc", "synthetic", "cmyk-mab-v4.icc"));
+        byte[] names = "C\0M\0Y\0K\0"u8.ToArray();
+        using Builder builder = new();
+        uint data = builder.Data([10, 20, 30, 40]);
+        uint bits = builder.Data([8, 0, 8, 0, 8, 0, 8, 0]);
+        uint inkNames = builder.Data(names);
+        uint icc = builder.Data(profile);
+        uint page = builder.Table(0, [(256, Long, 1, 1), (257, Long, 1, 1), (258, Short, 4, bits), (259, Short, 1, 1), (262, Short, 1, 5),
+            (273, Long, 1, data), (277, Short, 1, 4), (278, Long, 1, 1), (279, Long, 1, 4), (333, 2, (uint)names.Length, inkNames),
+            (34675, Undefined, (uint)profile.Length, icc)]);
+
+        using InkRaster loaded = InkRaster.Load(new MemoryStream(builder.ToArray(page)));
+
+        Assert.Equal(["Cyan", "Magenta", "Yellow", "Black"], loaded.Plates.Select(p => p.Name));
+    }
+
+    [Fact]
     public void BandsDoNotKeepASourceTileLargerThanASaveKeeps()
     {
         using Raster<GrayF32> band = Raster.Create<GrayF32>(8, 8);
@@ -121,7 +140,7 @@ public class TiffCompatibilityTests
     public void GdalMetadataKeepsTabsAndLineBreaks()
     {
         using Raster<Gray8> raster = Raster.Create<Gray8>(2, 2);
-        GdalMetadataItem item = new("a\tb", "one\r\ntwo\rthree", Role: "r\ns", Domain: "d\te");
+        GdalMetadataItem item = new("a\tb", "one\r\ntwo\rthree \U0001F600", Role: "r\ns", Domain: "d\te");
         raster.Metadata.GeoReference = new GeoReference();
         raster.Metadata.GeoReference.GdalMetadata.Add(item);
         using MemoryStream file = new();
@@ -275,6 +294,8 @@ public class TiffCompatibilityTests
     [Theory]
     [InlineData("a\u0001b", "value")]
     [InlineData("name", "a\u001Fb")]
+    [InlineData("name", "a\uFFFEb")]
+    [InlineData("a\uFFFFb", "value")]
     public void SavingGdalMetadataThatXmlCannotHoldNamesTheItem(string name, string value)
     {
         using Raster<Gray8> raster = Raster.Create<Gray8>(2, 2);
@@ -285,6 +306,13 @@ public class TiffCompatibilityTests
 
         Assert.Contains("GDAL metadata item", e.Message);
     }
+
+    // Theory data cannot carry a lone surrogate: xUnit passes it on as U+FFFD.
+    [Theory]
+    [InlineData(0xD800)]
+    [InlineData(0xDC00)]
+    public void SavingGdalMetadataWithAnUnpairedSurrogateNamesTheItem(int surrogate) =>
+        SavingGdalMetadataThatXmlCannotHoldNamesTheItem("name", $"a{(char)surrogate}b");
 
     /// <summary>A stream that cannot seek, over bytes in memory.</summary>
     private sealed class Unseekable(byte[] data) : MemoryStream(data, writable: false)

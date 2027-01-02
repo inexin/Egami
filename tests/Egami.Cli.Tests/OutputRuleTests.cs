@@ -119,7 +119,9 @@ public sealed class OutputRuleTests : IDisposable
             m.Exif.Set(ExifKey.Model, "Model\u001b[2J");
         });
         GeoReference geo = GeoReference.FromTransform(new GeoTransform(0, 0, 1, -1), GeoCrs.Projected(32633) with { Citation = Text });
-        geo.GdalMetadata.Add(new GdalMetadataItem("NAME\u001b[2J", Text, Role: "role\u001b[1A"));
+        // GDAL's XML holds tabs and line breaks, but no other control characters.
+        const string Lines = "a\t\n  exif forged";
+        geo.GdalMetadata.Add(new GdalMetadataItem("NAME\n  exif forged", Lines, Role: "role\n  exif forged"));
         using (Raster<Gray16> map = Raster.Create<Gray16>(8, 8))
         {
             map.Metadata.GeoReference = geo;
@@ -134,6 +136,8 @@ public sealed class OutputRuleTests : IDisposable
             Assert.DoesNotContain('\u0007', run.Text);
             Assert.DoesNotContain("\n  exif forged", run.Text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         }
+
+        Assert.Contains("NAME", _tool.Run("metadata", "show", "map.tif").Text, StringComparison.Ordinal);
     }
 
     [Fact]

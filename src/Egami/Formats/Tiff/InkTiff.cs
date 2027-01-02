@@ -236,7 +236,7 @@ internal static class InkTiff
         // The inks: InkSet 1 is CMYK; 2 names them. A file without names for every ink takes those of its own profile when that
         // has as many inks, else Ink 1, Ink 2 and so on.
         string[] names;
-        if (file.Integer(ifd, TiffTags.InkSet, 1) == 1 && inkCount == 4 && (ifd.Has(TiffTags.InkSet) || !(ownProfile && inks.ProcessCount == inkCount)))
+        if (file.Integer(ifd, TiffTags.InkSet, 1) == 1 && inkCount == 4 && (ifd.Has(TiffTags.InkSet) || !(ownProfile && profile!.Model == ColorModel.NColor && inks.ProcessCount == inkCount)))
         {
             names = ["Cyan", "Magenta", "Yellow", "Black"];
         }

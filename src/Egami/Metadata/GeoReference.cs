@@ -34,7 +34,8 @@ public sealed class GeoReference
 
     /// <summary>
     /// Gets GDAL's metadata items (GDAL_METADATA), in file order. Saving them as TIFF throws <see cref="ArgumentException"/> when a
-    /// name, value, role or domain holds a control character other than tab, line feed and carriage return, which XML cannot hold.
+    /// name, value, role or domain holds a character XML cannot hold: a control character other than tab, line feed and carriage
+    /// return, U+FFFE, U+FFFF or a surrogate that is not in a pair.
     /// </summary>
     public IList<GdalMetadataItem> GdalMetadata { get; } = [];
 
