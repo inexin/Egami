@@ -492,8 +492,39 @@ internal static class RawDemosaic
                 int e = colour[i + 1] == 1 ? 1 : 2, w = colour[i - 1] == 1 ? 1 : 2;
                 int n = colour[i - st] == 1 ? 1 : 2, so = colour[i + st] == 1 ? 1 : 2;
                 float ge = m[i + e], gw = m[i - w], gn = m[i - (n * st)], gs = m[i + (so * st)];
+
+                // Mirroring at the image's edge can break the pattern: a side with no green takes the other side's.
+                if (colour[i + e] != 1)
+                {
+                    (ge, e) = (gw, w);
+                }
+                else if (colour[i - w] != 1)
+                {
+                    (gw, w) = (ge, e);
+                }
+
+                if (colour[i - (n * st)] != 1)
+                {
+                    (gn, n) = (gs, so);
+                }
+                else if (colour[i + (so * st)] != 1)
+                {
+                    (gs, so) = (gn, n);
+                }
+
                 float horizontal = ((ge * w) + (gw * e)) / (e + w);
                 float vertical = ((gn * so) + (gs * n)) / (n + so);
+
+                // An axis with no green at all takes the other axis's.
+                if (colour[i + e] != 1 && colour[i - w] != 1)
+                {
+                    horizontal = vertical;
+                }
+                else if (colour[i - (n * st)] != 1 && colour[i + (so * st)] != 1)
+                {
+                    vertical = horizontal;
+                }
+
                 float dh = Math.Abs(ge - gw) + (Math.Abs(m[i + 2 + e] - m[i + e] + m[i - w] - m[i - 2 - w]) * 0.5f) + Epsilon;
                 float dv = Math.Abs(gn - gs) + (Math.Abs(m[i + ((2 + so) * st)] - gs + gn - m[i - ((2 + n) * st)]) * 0.5f) + Epsilon;
                 g[i] = ((horizontal * dv) + (vertical * dh)) / (dh + dv);

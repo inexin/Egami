@@ -1006,7 +1006,9 @@ internal static class DngWriter
         bool jxl = compression == DngCompression.JpegXl;
         // ColumnInterleaveFactor came with DNG 1.7.1, which readers must know of to read the fields.
         byte[] version = interleaved ? [1, 7, 1, 0] : jxl ? [1, 7, 0, 0] : [1, 4, 0, 0];
-        byte[] backward = interleaved ? [1, 7, 1, 0] : jxl ? [1, 7, 0, 0] : [1, 1, 0, 0];
+        // Deflate and floating-point raw data came with DNG 1.4.
+        byte[] backward = interleaved ? [1, 7, 1, 0] : jxl ? [1, 7, 0, 0]
+            : compression == DngCompression.Deflate || content.Pixels.IsFloat ? [1, 4, 0, 0] : [1, 1, 0, 0];
         if (frame.DngVersion is { Length: 4 } own && Newer(own, version))
         {
             version = own;
@@ -1141,7 +1143,8 @@ internal static class DngWriter
                         exifIfd.Raw(tag, 10, 1, Fraction(-Math.Log2(t)));
                         break;
                     case ExifIfd.Exif when tag == 0x9202 && fNumber is double n && Apex(entry) is double av && Math.Abs(av - (2 * Math.Log2(n))) > 0.05:
-                        exifIfd.Raw(tag, 5, 1, Fraction(2 * Math.Log2(n)));
+                        // The type is unsigned, and a lens faster than f/1 has a negative APEX value.
+                        exifIfd.Raw(tag, 5, 1, Fraction(Math.Max(0, 2 * Math.Log2(n))));
                         break;
                     case ExifIfd.Exif when entry.Type == ExifType.Ascii && entry.RawValue.Length > 0 && entry.RawValue.Span[^1] != 0:
                         // An ASCII value must end in NUL (the NX500's LensModel does not).
