@@ -83,8 +83,17 @@ internal sealed class Jbig2SymbolIdDecoder
     private readonly byte[] _contexts;
     private readonly int _length;
 
-    internal Jbig2SymbolIdDecoder(int codeLength)
+    /// <summary>The longest symbol ID: its contexts, <c>2^(length + 1)</c> bytes, still fit one array.</summary>
+    private const int MaxLength = 28;
+
+    internal Jbig2SymbolIdDecoder(int codeLength, Jbig2Budget? budget = null)
     {
+        if (codeLength > MaxLength)
+        {
+            throw new InvalidDataException($"Symbol IDs of {codeLength} bits are longer than the {MaxLength} Egami reads.");
+        }
+
+        budget?.Charge(1L << (codeLength + 1));
         _length = codeLength;
         _contexts = new byte[1 << (codeLength + 1)];
     }

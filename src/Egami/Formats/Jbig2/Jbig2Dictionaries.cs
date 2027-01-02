@@ -41,6 +41,13 @@ internal static class Jbig2Dictionaries
         Jbig2Bitmap[] newSymbols = new Jbig2Bitmap[p.NewSymbols];
         int[]? widths = p.Huffman && !p.RefAgg ? new int[p.NewSymbols] : null;
 
+        // 6.5.8.2.3: symbol IDs within a dictionary are coded with a fixed length for all symbols it could refer to.
+        int codeLength = CeilLog2(total);
+        if (!p.Huffman && p.RefAgg)
+        {
+            arith.Iaid = new Jbig2SymbolIdDecoder(codeLength, budget);
+        }
+
         // The symbols an aggregate symbol may be made of: the input ones, then each new one as it is decoded.
         Jbig2Bitmap[] defined = [];
         if (p.RefAgg)
@@ -51,13 +58,6 @@ internal static class Jbig2Dictionaries
             {
                 defined[i] = p.Input[i];
             }
-        }
-
-        // 6.5.8.2.3: symbol IDs within a dictionary are coded with a fixed length for all symbols it could refer to.
-        int codeLength = CeilLog2(total);
-        if (!p.Huffman && p.RefAgg)
-        {
-            arith.Iaid = new Jbig2SymbolIdDecoder(codeLength);
         }
 
         long height = 0;
@@ -121,10 +121,17 @@ internal static class Jbig2Dictionaries
                 Collective(p, arith, bits!, newSymbols, widths, first, decoded, (int)totalWidth, (int)height, budget);
             }
 
-            // A class with no symbol gets nowhere, and arithmetic coding packs thousands of them into a byte.
-            if (decoded == first && ++empty > p.NewSymbols)
+            // A class with no symbol gets nowhere, and arithmetic coding packs thousands of them into a byte. T.88 allows them,
+            // so a dictionary of few symbols may still have many.
+            if (decoded == first)
             {
-                throw new InvalidDataException("A symbol dictionary has more empty height classes than symbols.");
+                if (++empty > Math.Max(p.NewSymbols, MaxEmptyHeightClasses))
+                {
+                    throw new InvalidDataException("A symbol dictionary has too many empty height classes.");
+                }
+
+                // All dictionaries of a decode count together.
+                budget.EmptyHeightClass();
             }
         }
 
@@ -174,6 +181,9 @@ internal static class Jbig2Dictionaries
 
         return exported;
     }
+
+    /// <summary>The empty height classes any symbol dictionary may have, however few symbols it defines.</summary>
+    private const int MaxEmptyHeightClasses = 1 << 16;
 
     /// <summary>Returns ceil(log2(<paramref name="n"/>)), 0 for n of 1 or less.</summary>
     internal static int CeilLog2(long n)

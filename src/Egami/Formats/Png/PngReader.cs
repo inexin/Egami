@@ -123,7 +123,7 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
             state.Metadata.WarningList.Add("Png.ChunkTruncated", "The file ends inside a chunk after the image data. That chunk was ignored.");
         }
 
-        RasterMetadata metadata = new();
+        RasterMetadata metadata = new() { LoopCount = state.Plays };
         CopyMetadata(state, metadata);
         return metadata;
     }
@@ -1046,6 +1046,55 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
         {
             chunks.Recoverable("Png.FramesMissing", input.Position, $"acTL gives {state.AnimationFrames} frames but the file has {index}.");
         }
+        else if (!stopped && index >= end)
+        {
+            ReadAfterFrames(state, next);
+        }
+    }
+
+    /// <summary>
+    /// Reads the chunks after the last frame a range asks for, through IEND: metadata may follow the frames. The other frames'
+    /// chunks are passed over.
+    /// </summary>
+    private static void ReadAfterFrames(State state, (uint Length, uint Type)? next)
+    {
+        EgamiInput input = state.Input;
+        if (!state.Options.ReadMetadata || (input.Incremental && !input.AtEndOfInput))
+        {
+            return;
+        }
+
+        PngChunkReader chunks = state.Chunks;
+        try
+        {
+            while (next is (uint length, uint type))
+            {
+                input.CancellationToken.ThrowIfCancellationRequested();
+                if (type is PngChunkType.Fctl or PngChunkType.Fdat or PngChunkType.Idat)
+                {
+                    chunks.Skip(type, length);
+                }
+                else
+                {
+                    ReadChunk(state, type, length);
+                    if (type == PngChunkType.Iend)
+                    {
+                        break;
+                    }
+                }
+
+                next = chunks.TryReadHeader(out length, out type) ? (length, type) : null;
+            }
+        }
+        catch (CorruptDataException e) when (e.IsTruncation)
+        {
+            // The frames asked for are whole: a file that ends after them only loses what followed.
+            state.Metadata.WarningList.Add("Png.ChunkTruncated", "The file ends inside a chunk after the image data. That chunk was ignored.");
+        }
+        catch (CorruptDataException e) when (state.Options.Recovery != RecoveryMode.Strict)
+        {
+            state.Metadata.WarningList.Add("Png.ChunksNotRead", $"The chunks after the frames asked for were not all read: {e.Message}");
+        }
     }
 
     /// <summary>What takes the frames of an animation.</summary>
@@ -1101,6 +1150,13 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
         input.Limits.CheckFrameCount(index + 1);
         input.CancellationToken.ThrowIfCancellationRequested();
         Rect bounds = control.Bounds;
+        if (data.OutOfSequence)
+        {
+            // Nothing of the frame is decoded, so nothing is said of its pixels.
+            state.Metadata.WarningList.Add("Png.SequenceError", $"Frame {index}'s data is out of sequence; the animation ends before it.");
+            return null;
+        }
+
         State frameState = state.ForFrame(state.Header with { Width = bounds.Width, Height = bounds.Height });
         using Raster<TCanvas> pixels = input.CreateRaster<TCanvas>(bounds.Width, bounds.Height, ClearMode.Zero);
         DecodeFrame(frameState, pixels, data);

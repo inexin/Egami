@@ -90,6 +90,8 @@ patterns the document does not hold are left out with one warning a kind naming 
 their stored values and 32-bit ones linear light, as Photoshop does. The result has the type Load gives the file, with alpha
 only when some pixel is not opaque. `PsdFlattenOptions.ApplyAdjustments` turns adjustment layers off and
 `PsdFlattenOptions.ApplyEffects` layer effects. Bitmap, indexed and multichannel documents are not flattened.
+`PsdDocument.FlattenInk` flattens a CMYK document onto ink plates; an `InkRaster` has no metadata, so its warnings are added
+to the document's `Metadata.Warnings`.
 
 - **Fill opacity** in Photoshop's eight special modes (Color Burn, Linear Burn, Color Dodge, Linear Dodge, Vivid Light,
   Linear Light, Hard Mix, Difference) goes into the formula, as in Photoshop: it pulls the layer's color toward the mode's

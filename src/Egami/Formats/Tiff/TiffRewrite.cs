@@ -953,7 +953,8 @@ internal sealed class TiffRewrite : RangeRewrite
             byte[] offset = new byte[offsetSize];
             ulong where = (ulong)Append(stream, at, child);
             int held = edit.Old?.Find(tag)?.Type ?? 0;
-            int type = held is 4 or 13 or 16 or 18 ? held : _file.Big ? 18 : 4;
+            // A held type of 8 bytes does not fit a classic TIFF's 4-byte field.
+            int type = held is 4 or 13 or 16 or 18 && TiffEntry.Size(held) <= offsetSize ? held : _file.Big ? 18 : 4;
             if (type is 4 or 13 && where > uint.MaxValue)
             {
                 type = 18;

@@ -32,7 +32,7 @@ internal sealed class WebpAlpha : IDisposable
         int compression = header & 3;
         _filter = (header >> 2) & 3;
         int preprocessing = (header >> 4) & 3;
-        if (compression > 1 || preprocessing > 1 || (header >> 6) != 0)
+        if (compression > 1 || preprocessing > 1)
         {
             throw new CorruptDataException(WebpFormat.Info.Name, -1, $"The ALPH header byte 0x{header:X2} is invalid.");
         }
@@ -73,6 +73,14 @@ internal sealed class WebpAlpha : IDisposable
             if (_decoder.Warning is EgamiDiagnostic warning)
             {
                 _warning = warning.Message;
+            }
+
+            if (_decoder.FailedAt >= 0)
+            {
+                // The rows from the damage on are transparent, and a filter would fill them from the row above.
+                alpha.Clear();
+                _previous.AsSpan(0, _width).Clear();
+                return;
             }
 
             for (int x = 0; x < _width; x++)

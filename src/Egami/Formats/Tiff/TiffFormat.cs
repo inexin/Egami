@@ -197,14 +197,14 @@ public sealed class TiffWriterOptions : WriterOptions
     /// <see langword="null"/> means 512 and 0 throws.
     /// </summary>
     /// <remarks>Saving buffers one row of tiles, uncompressed, which must fit in one array, about 2 GB.</remarks>
-    /// <exception cref="ArgumentOutOfRangeException">The value is negative or not a multiple of 16.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative, above 65,536 or not a multiple of 16.</exception>
     /// <exception cref="ArgumentException">Thrown when saving, if the tiles are too large to buffer for the image.</exception>
     public int? TileSize
     {
         get => _tileSize;
-        init => _tileSize = value is null or 0 || (value > 0 && value % 16 == 0)
+        init => _tileSize = value is null or 0 || (value > 0 && value <= TiffPage.MaxTileSide && value % 16 == 0)
             ? value
-            : throw new ArgumentOutOfRangeException(nameof(value), value, "Tiles are a multiple of 16 pixels square; 0 means strips.");
+            : throw new ArgumentOutOfRangeException(nameof(value), value, "Tiles are a multiple of 16 pixels square, 65,536 at most; 0 means strips.");
     }
 
     /// <summary>

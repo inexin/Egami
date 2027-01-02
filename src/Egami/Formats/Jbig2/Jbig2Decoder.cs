@@ -31,6 +31,15 @@ internal sealed class Jbig2DecodedPage
     internal List<(string Id, string Message)> Warnings { get; } = [];
 }
 
+/// <summary>What the pages of one LoadAll read once between them: the comments of the whole stream.</summary>
+internal sealed class Jbig2CommentShare
+{
+    internal List<KeyValuePair<string, string>>? Comments { get; set; }
+
+    /// <summary>Gets or sets how many comments the pages have listed so far.</summary>
+    internal long Listed { get; set; }
+}
+
 /// <summary>
 /// Decodes JBIG2 pages from a parsed stream (T.88 clause 8): dictionaries are decoded once each, when a page needs them, and
 /// regions are composed onto the page buffer or kept in auxiliary buffers as 8.2 says. A decoder serves one thread.
@@ -49,8 +58,11 @@ internal sealed class Jbig2Decoder
     // The page being decoded, for warnings from the dictionaries it needs; null for globals.
     private Jbig2DecodedPage? _page;
 
-    internal Jbig2Decoder(Jbig2Stream stream, Jbig2Globals? globals, Jbig2Budget budget, bool strict)
+    private readonly Jbig2CommentShare? _share;
+
+    internal Jbig2Decoder(Jbig2Stream stream, Jbig2Globals? globals, Jbig2Budget budget, bool strict, Jbig2CommentShare? share = null)
     {
+        _share = share;
         Stream = stream;
         _data = stream.Data;
         _globals = globals;
@@ -199,7 +211,9 @@ internal sealed class Jbig2Decoder
 
         Jbig2PageInfo info = PageInfo(pageSegment);
         (int width, int height) = PageSize(pageSegment);
-        return new Jbig2PageSession(this, pageSegment, end, needed, info, width, height, striped && info.Striped && info.MaxStripeSize > 0);
+        Jbig2PageSession session = new(this, pageSegment, end, needed, info, width, height, striped && info.Striped && info.MaxStripeSize > 0);
+        StreamExtensions(session.Page);
+        return session;
     }
 
     /// <summary>Processes segment <paramref name="i"/> of a page being decoded; returns whether it ended a stripe.</summary>
@@ -237,7 +251,7 @@ internal sealed class Jbig2Decoder
                 page.Warnings.Add(("Jbig2.ColourPaletteSkipped", "A colour palette segment (T.88 Amendment 3) was skipped; the page decodes as bilevel."));
                 return false;
             case Jbig2Segment.Extension:
-                Extension(segment, page);
+                Extension(segment, _data, page.Comments);
                 return false;
             case Jbig2Segment.PageInformation or Jbig2Segment.EndOfPage or Jbig2Segment.EndOfFile or Jbig2Segment.Profiles:
                 return false;
@@ -805,7 +819,7 @@ internal sealed class Jbig2Decoder
         }
         else
         {
-            arith.Iaid = new Jbig2SymbolIdDecoder(codeLength);
+            arith.Iaid = new Jbig2SymbolIdDecoder(codeLength, _budget);
             arith.Mq.Start(_data, at, Math.Max(0, end - at));
             p = new Jbig2TextParams
             {
@@ -890,7 +904,11 @@ internal sealed class Jbig2Decoder
     {
         for (int i = _firstOwn; i < _segments.Count; i++)
         {
-            if (_segments[i].IsDictionary && !_results.ContainsKey(_segments[i]))
+            if (_segments[i].Type == Jbig2Segment.Extension)
+            {
+                RequireSupported(_segments[i], _data);
+            }
+            else if (_segments[i].IsDictionary && !_results.ContainsKey(_segments[i]))
             {
                 _results[_segments[i]] = DecodeDictionary(i);
             }
@@ -1124,14 +1142,14 @@ internal sealed class Jbig2Decoder
     }
 
     /// <summary>Reads comments (7.4.15) and refuses unknown extensions marked necessary.</summary>
-    private void Extension(Jbig2Segment segment, Jbig2DecodedPage page)
+    private static void Extension(Jbig2Segment segment, byte[] data, List<KeyValuePair<string, string>> comments)
     {
         if (segment.DataLength < 4)
         {
             return;
         }
 
-        uint type = BinaryPrimitives.ReadUInt32BigEndian(_data.AsSpan(segment.DataStart));
+        uint type = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(segment.DataStart));
         int at = segment.DataStart + 4;
         int end = segment.DataEnd;
         if (type is 0x20000000 or 0x20000002)
@@ -1147,18 +1165,18 @@ internal sealed class Jbig2Decoder
                     break;
                 }
 
-                page.Comments.Add(new KeyValuePair<string, string>(name, Text(ref at)));
+                comments.Add(new KeyValuePair<string, string>(name, Text(ref at)));
             }
 
             string Text(ref int position)
             {
                 int start = position;
-                while (position + unit <= end && (_data[position] != 0 || (wide && _data[position + 1] != 0)))
+                while (position + unit <= end && (data[position] != 0 || (wide && data[position + 1] != 0)))
                 {
                     position += unit;
                 }
 
-                string text = encoding.GetString(_data, start, position - start);
+                string text = encoding.GetString(data, start, position - start);
                 position = Math.Min(end, position + unit);
                 return text;
             }
@@ -1166,10 +1184,50 @@ internal sealed class Jbig2Decoder
             return;
         }
 
-        if ((type & 0x80000000) != 0)
+        RequireSupported(segment, data);
+    }
+
+    /// <summary>Refuses an unknown extension segment marked necessary (7.4.14): the data may not be decoded without it.</summary>
+    private static void RequireSupported(Jbig2Segment segment, byte[] data)
+    {
+        if (segment.DataLength < 4)
+        {
+            return;
+        }
+
+        uint type = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(segment.DataStart));
+        if ((type & 0x80000000) != 0 && type is not (0x20000000 or 0x20000002))
         {
             throw new UnsupportedFormatException($"The JBIG2 data needs extension 0x{type:X8}, which Egami does not support.");
         }
+    }
+
+    /// <summary>
+    /// Reads the extension segments of the whole stream, associated with no page (7.4.15): their comments belong to every page,
+    /// wherever they stand. Those of the globals are in the globals' data. The comments are read once for all pages that share
+    /// them, and what the pages list of them counts against <see cref="SafetyLimits.MaxMetadataBytes"/>.
+    /// </summary>
+    private void StreamExtensions(Jbig2DecodedPage page)
+    {
+        Jbig2CommentShare share = _share ?? new();
+        if (share.Comments is null)
+        {
+            List<KeyValuePair<string, string>> comments = [];
+            for (int i = 0; i < _segments.Count; i++)
+            {
+                if (_segments[i].Type == Jbig2Segment.Extension && _segments[i].Page == 0)
+                {
+                    Extension(_segments[i], i < _firstOwn ? _globals!.Stream.Data : _data, comments);
+                }
+            }
+
+            share.Comments = comments;
+        }
+
+        // A listed comment is a name and a value, two references to text the pages share.
+        share.Listed += share.Comments.Count;
+        _budget.Limits.CheckMetadataBytes(share.Listed * 2 * IntPtr.Size);
+        page.Comments.AddRange(share.Comments);
     }
 
     /// <summary>Returns the decoded result of a dictionary segment, from this decoder or the globals.</summary>

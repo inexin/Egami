@@ -23,6 +23,7 @@ internal sealed partial class WebpReader : IRowSourceReader, IIncrementalFormatR
     public RowSource Open(EgamiInput input, ReaderOptions options)
     {
         WebpParser parser = WebpParser.Open(input, options);
+        input.CheckFrameSize(parser.CanvasWidth, parser.CanvasHeight);
         if (parser.ImageChunk == WebpContainer.Vp8)
         {
             return new LossyRows(input, parser, options);
@@ -195,6 +196,7 @@ internal sealed partial class WebpReader : IRowSourceReader, IIncrementalFormatR
             catch
             {
                 _decoder?.Dispose();
+                _converter?.Dispose();
                 ArrayPool<byte>.Shared.Return(_payload);
                 _ring.Dispose();
                 ArrayPool<Rgba8>.Shared.Return(_rgba);

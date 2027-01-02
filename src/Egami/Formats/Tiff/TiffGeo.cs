@@ -29,8 +29,8 @@ internal static class TiffGeo
     /// <summary>The most tie points read: ground control point sets run to thousands at most.</summary>
     internal const int MaxTiePoints = 1 << 16;
 
-    /// <summary>The most numbers the double pool may hold.</summary>
-    private const int MaxDoubles = 1 << 16;
+    /// <summary>The most values of a pool a key can point to: an offset and a count of 65535 at most each.</summary>
+    private const int MaxPoolValues = 2 * ushort.MaxValue;
 
     /// <summary>Gets whether a tag is one this class reads, so it is not also kept raw.</summary>
     internal static bool IsGeoTag(int tag) => tag is ModelPixelScale or ModelTiepoint or ModelTransformation or GeoKeyDirectory
@@ -225,7 +225,7 @@ internal static class TiffGeo
                         if (!doublesRead)
                         {
                             doublesRead = true;
-                            doubles = Numbers(GeoDoubleParams, MaxDoubles);
+                            doubles = Numbers(GeoDoubleParams, MaxPoolValues);
                         }
 
                         if (doubles is not null && n > 0 && offset + (long)n <= doubles.Length)
@@ -348,7 +348,7 @@ internal static class TiffGeo
 
         private ushort[]? Shorts(TiffEntry entry)
         {
-            long max = 4 + (4L * MaxKeys) + ushort.MaxValue;
+            long max = MaxPoolValues;
             if (entry.Type is not (3 or 8) || entry.Count > max)
             {
                 Problem("Tiff.GeoKeysDamaged", GeoKeyDirectory, entry.Type is not (3 or 8)
@@ -526,6 +526,12 @@ internal static class TiffGeo
         StringBuilder xml = new("<GDALMetadata>\n");
         foreach (GdalMetadataItem item in items)
         {
+            if (Unwritable(item.Name) || Unwritable(item.Value) || Unwritable(item.Role) || Unwritable(item.Domain))
+            {
+                string name = string.Concat(item.Name.Select(c => char.IsControl(c) || !XmlConvert.IsXmlChar(c) ? ' ' : c));
+                throw new ArgumentException($"TIFF: GDAL metadata item '{name}' holds a character that XML cannot hold.");
+            }
+
             xml.Append("  <Item name=\"").Append(Escape(item.Name, true)).Append('"');
             if (item.Domain is not null)
             {
@@ -547,6 +553,25 @@ internal static class TiffGeo
 
         return xml.Append("</GDALMetadata>\n").ToString();
 
+        // XML 1.0 has no form, not even a character reference, for the controls below a space but tab and the line breaks.
+        // XML 1.0 holds tab, line breaks and the characters from U+0020 but U+FFFE, U+FFFF and surrogates that are not in pairs.
+        static bool Unwritable(string? text)
+        {
+            for (int i = 0; i < text?.Length; i++)
+            {
+                if (char.IsSurrogatePair(text, i))
+                {
+                    i++;
+                }
+                else if (!XmlConvert.IsXmlChar(text[i]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         static string Escape(string text, bool attribute)
         {
             StringBuilder s = new(text.Length);
@@ -558,6 +583,11 @@ internal static class TiffGeo
                     '<' => "&lt;",
                     '>' => "&gt;",
                     '"' when attribute => "&quot;",
+
+                    // A reader turns these into a space in an attribute, and a carriage return into a line feed anywhere.
+                    '\t' when attribute => "&#9;",
+                    '\n' when attribute => "&#10;",
+                    '\r' => "&#13;",
                     _ => c.ToString(),
                 });
             }

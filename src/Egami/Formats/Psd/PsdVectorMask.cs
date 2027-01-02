@@ -120,6 +120,7 @@ internal static class PsdVectorMask
         Box used = filled ? new Box(0, 0, width, height) : default;
         List<Edge> edges = [];
         bool first = true;
+        double[] coverage = new double[width + 1]; // One for every group: a file may hold very many.
         foreach ((int operation, List<List<Knot>> paths) in groups)
         {
             Box box = Edges(paths, edges, width, height, maxBytes);
@@ -174,7 +175,7 @@ internal static class PsdVectorMask
                 plane.AsSpan((y * width) + box.Left, box.Right - box.Left).Clear();
             }
 
-            Fill(edges, plane, width, box, charge);
+            Fill(edges, plane, coverage, width, box, charge);
             for (int y = box.Top; y < box.Bottom; y++)
             {
                 for (int i = (y * width) + box.Left; i < (y * width) + box.Right; i++)
@@ -292,16 +293,15 @@ internal static class PsdVectorMask
     }
 
     /// <summary>Fills <paramref name="edges"/> with the non-zero rule into <paramref name="plane"/> within <paramref name="box"/>, antialiased.</summary>
-    private static void Fill(List<Edge> edges, float[] plane, int width, Box box, Action<long>? charge)
+    private static void Fill(List<Edge> edges, float[] plane, double[] row, int width, Box box, Action<long>? charge)
     {
-        double[] row = new double[box.Right + 1];
         List<(double X, int Winding)> crossings = [];
         List<Edge> active = [];
         int next = 0;
         for (int y = box.Top; y < box.Bottom; y++)
         {
             charge?.Invoke(0); // The work was counted above; this is where a cancelled flattening stops.
-            row.AsSpan(box.Left).Clear();
+            row.AsSpan(box.Left, box.Right + 1 - box.Left).Clear();
             bool any = false;
             for (int k = 0; k < SubScanlines; k++)
             {
