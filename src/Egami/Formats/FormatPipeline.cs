@@ -196,8 +196,7 @@ internal static class FormatPipeline
         try
         {
             // The HDR rendition comes from a whole load: rows as they are stored would be the SDR base.
-            bool hdr = options.Hdr is not null
-                && format.Reader is Jpeg.JpegReader or Avif.AvifReader or Heic.HeicReader or Jxl.JxlReader;
+            bool hdr = ReadsHdrWhole(format, options);
             if (hdr && Reshapes(options))
             {
                 throw new NotSupportedException("ReaderOptions.Hdr cannot be combined with Region or MinimumSize; load the HDR image, then crop or resize it.");
@@ -264,6 +263,10 @@ internal static class FormatPipeline
     }
 
     /// <summary>Reads the header, then adds what a decoder with the same options would do: its access and working bytes.</summary>
+    /// <summary>Gets whether rows come from a whole load because the HDR rendition was asked for.</summary>
+    private static bool ReadsHdrWhole(FormatInfo format, ReaderOptions options) =>
+        options.Hdr is not null && format.Reader is Jpeg.JpegReader or Avif.AvifReader or Heic.HeicReader or Jxl.JxlReader;
+
     private static RasterInfo ProbeCore(FormatInfo format, EgamiInput input, ReaderOptions options)
     {
         IFormatReader reader = format.Reader!;
@@ -291,7 +294,7 @@ internal static class FormatPipeline
             info = info with { ImageCount = 1 };
         }
 
-        if (reader is Streaming.IRowSourceReader or IRowFormatReader && info.Access == RasterAccess.Streamed)
+        if (reader is Streaming.IRowSourceReader or IRowFormatReader && info.Access == RasterAccess.Streamed && !ReadsHdrWhole(format, options))
         {
             // A streaming reader reports its own working set.
             Streaming.ReadPlan streamed = Streaming.ReadPlan.Create(info.Width, info.Height, options.Region, options.MinimumSize, maxScale, step);
