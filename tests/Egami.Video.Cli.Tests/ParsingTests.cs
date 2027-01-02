@@ -131,7 +131,7 @@ public sealed class ParsingTests
     public void TheStepsListComesAfterASharedOption()
     {
         using Tool tool = new();
-        ToolRun run = tool.Run("run", "--limit", "pixels=100M", "--list");
+        ToolRun run = tool.Run("run", "--limit", "pixels=100M", "--codec", "vp9", "--list");
         Assert.True(run.Code == 0, run.Error);
         Assert.Contains("resize", run.Text, StringComparison.Ordinal);
     }

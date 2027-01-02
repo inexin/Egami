@@ -171,6 +171,17 @@ public class DrawingBehaviorTests
     }
 
     [Fact]
+    public void ADashOfNoLengthFarFromTheOriginStaysASmallSquare()
+    {
+        const float Far = 6_600_000;
+        Stroke stroke = new(2) { Cap = LineCap.Square, Dash = new DashPattern([0, 10]) };
+
+        Path outline = stroke.ToPath(new PathBuilder().MoveTo(Far, Far).LineTo(Far + 20, Far).ToPath());
+
+        Assert.All(outline.Contours, dot => Assert.True(dot.TightBounds.Width <= 3, $"{dot.TightBounds.Width}"));
+    }
+
+    [Fact]
     public void AProfiledDashedContourOfNoLengthIsADot()
     {
         Stroke stroke = new(8)

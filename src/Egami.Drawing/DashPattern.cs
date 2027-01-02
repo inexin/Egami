@@ -138,9 +138,14 @@ public sealed record class DashPattern
         System.Numerics.Vector2 dot = contour.GetPosition(at), half = default;
         if (squareDotWidth > 0)
         {
-            // Long enough for the stroker to see, also far from the origin, where floats are coarse.
+            // Long enough for the stroker to see, and many float steps long where floats are coarse, far from the origin. Where
+            // that would show beside the width, the dot stays a point and its square upright.
             float far = MathF.Max(MathF.Abs(dot.X), MathF.Abs(dot.Y));
-            half = contour.GetTangent(at) * MathF.Max(squareDotWidth * 1e-4f, far * 2e-6f);
+            float length = MathF.Max(MathF.Max(squareDotWidth * 1e-4f, 1e-4f), (MathF.BitIncrement(far) - far) * 64);
+            if (length <= squareDotWidth * 0.05f)
+            {
+                half = contour.GetTangent(at) * length;
+            }
         }
 
         builder.MoveTo(dot - half).LineTo(dot + half);

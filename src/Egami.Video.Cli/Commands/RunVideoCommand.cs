@@ -94,7 +94,14 @@ internal static class RunVideoCommand
     /// <summary>Runs <c>run</c> from its raw arguments (everything after the word run).</summary>
     public static int Execute(VideoSession session, string[] args)
     {
-        if (Array.IndexOf(args, "--list") is var list and >= 0 && RunCommand.OnlyOptions(args.AsSpan(0, list)))
+        int list = Array.IndexOf(args, "--list");
+        string[] before = [];
+        if (list >= 0)
+        {
+            TakeOwnOptions(args[..list], out before);
+        }
+
+        if (list >= 0 && RunCommand.OnlyOptions(before))
         {
             ListSteps(session, args.Length > list + 1 ? args[list + 1] : null);
             return ExitCodes.Success;
