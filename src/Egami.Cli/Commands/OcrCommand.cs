@@ -85,51 +85,70 @@ internal static class OcrCommand
                 : template.IsFolder(session) ? Path.Combine(template.FolderFor(session, file, extension), $"{file.Name}.{extension}")
                 : session.ResolvePath(template.Resolve(file, extension));
 
+            // hOCR and ALTO are one document each, so on standard output the pages of all inputs go into one.
+            List<OcrResult>? together = template.IsStdout && kind != "text" ? [] : null;
             Batch.CheckOutputs(session, inputs, file => [Target(file)]);
-            return Batch.Run(session, inputs, batch, InputSource.Each(input =>
+            int code = Batch.Run(session, inputs, batch, InputSource.Each(input =>
             {
                 IReadOnlyList<OcrResult> pages = ocr is null
                     ? DjVuFormat.ReadText(input.File.Path!, session.Context, session.Reading(null, input.File.Path))
                     : [Recognize(session, input, ocr, langs)];
 
-                void Write(Stream stream)
+                if (together is not null)
                 {
-                    switch (kind)
-                    {
-                        case "hocr":
-                            Hocr.Write(stream, pages);
-                            break;
-                        case "alto":
-                            Alto.Write(stream, pages);
-                            break;
-                        default:
-                            byte[] bytes = Encoding.UTF8.GetBytes(string.Join("\n\f", pages.Select(page => page.Text)) + "\n");
-                            stream.Write(bytes);
-                            break;
-                    }
+                    together.AddRange(pages);
+                    return [];
                 }
 
                 if (template.IsStdout)
                 {
-                    if (inputs.Count > 1 && kind == "text")
+                    if (inputs.Count > 1)
                     {
                         session.Console.Text.WriteLine($"== {input.File.Display} ==");
                     }
 
-                    using MemoryStream buffer = new();
-                    Write(buffer);
-                    session.Console.Text.Write(Encoding.UTF8.GetString(buffer.ToArray()));
-                    session.Console.Text.Flush();
+                    Print(session, kind, pages);
                     return [];
                 }
 
                 string path = Target(input.File);
-                Output.Write(session, path, Write);
+                Output.Write(session, path, stream => WritePages(stream, kind, pages));
                 session.Info($"{input.File.Display}: {pages.Sum(page => page.Words.Count())} words");
                 return [path];
             }));
+
+            if (together is { Count: > 0 })
+            {
+                Print(session, kind, together);
+            }
+
+            return code;
         });
         return command;
+    }
+
+    private static void WritePages(Stream stream, string kind, IReadOnlyList<OcrResult> pages)
+    {
+        switch (kind)
+        {
+            case "hocr":
+                Hocr.Write(stream, pages);
+                break;
+            case "alto":
+                Alto.Write(stream, pages);
+                break;
+            default:
+                stream.Write(Encoding.UTF8.GetBytes(string.Join("\n\f", pages.Select(page => page.Text)) + "\n"));
+                break;
+        }
+    }
+
+    private static void Print(CliSession session, string kind, IReadOnlyList<OcrResult> pages)
+    {
+        using MemoryStream buffer = new();
+        WritePages(buffer, kind, pages);
+        session.Console.Text.Write(Encoding.UTF8.GetString(buffer.ToArray()));
+        session.Console.Text.Flush();
     }
 
     /// <summary>Runs the OCR program on the input's image.</summary>

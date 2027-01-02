@@ -313,7 +313,7 @@ file is not a COG; `convert --cog` writes one ([Map images](../guides/map-images
 `ocr` reads the text of images through an OCR program you install, such as Tesseract, run once per image as
 `CommandOcrEngine` runs it ([OCR](../guides/ocr.md)). It writes plain text to standard output by default, or text, hOCR or
 ALTO files by `-o`'s extension (`.txt`, `.hocr`, `.xml`) or `--as`. `egami mcp` does not offer it, since it runs the program
-the call names.
+the call names. Several images read to standard output as hOCR or ALTO make one document, a page for each.
 
 ```sh
 egami ocr scan.png --engine-command "tesseract {image} {output} -l {langs} --dpi {dpi} hocr" --lang eng

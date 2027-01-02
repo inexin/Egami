@@ -170,7 +170,13 @@ internal static class FontInfo
         else
         {
             // A resource fork's fonts sit inside it: the tables are not listed.
-            byte[] sfnt = probe.Kind is FontFileKind.Woff or FontFileKind.Woff2 ? WebFontReader.ToSfnt(data, session.Context) : probe.Kind == FontFileKind.ResourceFork ? [] : data.ToArray();
+            byte[] sfnt = probe.Kind switch
+            {
+                FontFileKind.Woff or FontFileKind.Woff2 => WebFontReader.ToSfnt(data, session.Context),
+                FontFileKind.Eot => Fonts.Woff.WebFontDecoder.Decode(data, options).Data.ToArray(),
+                FontFileKind.ResourceFork => [],
+                _ => data.ToArray(),
+            };
             for (int i = 0; i < probe.FaceCount; i++)
             {
                 faces.Add(Describe(Typeface.FromMemory(data, i, options), i, Tables(sfnt, i)));
@@ -281,6 +287,7 @@ internal static class FontInfo
     private static string Container(FontFileKind kind, IReadOnlyList<FaceReport> faces) => kind switch
     {
         FontFileKind.Woff => "WOFF",
+        FontFileKind.Eot => "EOT",
         FontFileKind.Woff2 => faces.Count > 1 ? $"WOFF2 collection of {faces.Count} fonts" : "WOFF2",
         FontFileKind.Collection => $"collection of {faces.Count} fonts",
         FontFileKind.ResourceFork => $"Macintosh resource fork with {faces.Count} {(faces.Count == 1 ? "font" : "fonts")}",

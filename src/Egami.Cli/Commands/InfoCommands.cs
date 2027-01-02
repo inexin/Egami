@@ -458,15 +458,21 @@ internal static class InfoCommands
         WriterInfo? writer = format.Writer is null ? null : WriterCatalog.Find(format);
         WriterOptions defaults = writer?.Defaults() ?? WriterOptions.Default;
         List<SettingInfo> settings = writer?.Settings.ToList() ?? [];
-        string prefix = writer?.Prefix ?? WriterInfo.Normalize(format.Extensions.Count > 0 ? format.Extensions[0] : format.Name);
+        // Cursors take the icon writer's settings, under their own name.
+        string prefix = (format.Name == "CUR" ? null : writer?.Prefix) ?? WriterInfo.Normalize(format.Extensions.Count > 0 ? format.Extensions[0] : format.Name);
         if (asJson)
         {
             JsonOut.Write(session.Console.Text, json =>
             {
                 json.WriteStartObject();
                 json.WriteString("name", format.Name);
-                json.WriteBoolean("read", format.Reader is not null);
+                json.WriteBoolean("read", format.Reader is not null && !NeedsHeic(format));
                 json.WriteBoolean("write", format.Writer is not null);
+                if (NeedsHeic(format))
+                {
+                    json.WriteString("needs", "egami-heic");
+                }
+
                 json.WriteString("prefix", prefix);
                 json.WriteStartArray("settings");
                 foreach (SettingInfo setting in settings)

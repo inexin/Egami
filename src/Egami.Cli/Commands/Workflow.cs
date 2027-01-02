@@ -51,6 +51,11 @@ internal static class Workflow
             throw new UsageException($"{name} is not UTF-8 text.");
         }
 
+        if (json.Span.StartsWith("\uFEFF"u8))
+        {
+            json = json[3..];
+        }
+
         JsonDocument document;
         try
         {
@@ -238,7 +243,16 @@ internal static class Workflow
 
     private static void WriteValue(Utf8JsonWriter json, string key, string value, string type)
     {
-        if (type is "number" or "int" or "integer" && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number))
+        // A whole number is written as one: a double would round a large seed.
+        if (type is "int" or "integer" && ulong.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong whole))
+        {
+            json.WriteNumber(key, whole);
+        }
+        else if (type is "int" or "integer" && long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long negative))
+        {
+            json.WriteNumber(key, negative);
+        }
+        else if (type == "number" && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number))
         {
             json.WriteNumber(key, number);
         }

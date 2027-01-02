@@ -6,6 +6,7 @@ using Egami.Analysis;
 using Egami.Cli.Host;
 using Egami.Cli.Pipeline;
 using Egami.Cli.Steps;
+using Egami.Pixels;
 using Egami.Formats;
 
 namespace Egami.Cli.Commands;
@@ -140,6 +141,12 @@ internal static class AnalysisCommands
         return command;
     }
 
+    private sealed class FrameCopy(int index) : IRasterVisitor<Raster>
+    {
+        public Raster Visit<TPixel>(Raster<TPixel> raster)
+            where TPixel : unmanaged, IPixelType<TPixel> => raster.CopyFrame(index);
+    }
+
     public static Command Stats(CliSession session)
     {
         ImageOptions options = new();
@@ -167,6 +174,9 @@ internal static class AnalysisCommands
                     throw new UsageException($"{input.File.Display} has {image.FrameCount} frame(s); --frame {index} is not one.");
                 }
 
+                // The hashes look at an image's first frame, so another frame is hashed as a picture of its own.
+                using Raster? own = everything && index > 0 ? image.Accept(new FrameCopy(index)) : null;
+                Raster hashed = own ?? image;
                 Measured measured = new(
                     image.Width,
                     image.Height,
@@ -174,8 +184,8 @@ internal static class AnalysisCommands
                     image.IsOpaque(index),
                     image.IsGray(0, index),
                     everything ? image.CountColors(index) : null,
-                    everything ? PerceptualHash.Dct(image) : null,
-                    everything ? PerceptualHash.Difference(image) : null,
+                    everything ? PerceptualHash.Dct(hashed) : null,
+                    everything ? PerceptualHash.Difference(hashed) : null,
                     everything ? image.Signature() : null);
                 lock (found)
                 {

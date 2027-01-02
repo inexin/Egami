@@ -56,9 +56,17 @@ internal static class BuiltinSteps
                     ops.Fit(w, h, filter, space, enlarge: !spec.OnlyShrink);
                     return;
                 case FitMode.Cover:
-                    if (!spec.OnlyShrink || source.Width > w || source.Height > h)
+                    if (!spec.OnlyShrink || (source.Width >= w && source.Height >= h))
                     {
-                        ops.Cover(w, h, gravity, filter, space);
+                        if (!spec.OnlyShrink || source.Width > w || source.Height > h)
+                        {
+                            ops.Cover(w, h, gravity, filter, space);
+                        }
+                    }
+                    else if (source.Width > w || source.Height > h)
+                    {
+                        // A side shorter than the box stays as it is, and the other is cropped to the box.
+                        ops.Crop(Place(gravity, source, new Size(Math.Min(w, source.Width), Math.Min(h, source.Height))));
                     }
 
                     return;
@@ -74,6 +82,15 @@ internal static class BuiltinSteps
         {
             ops.Resize(target.Width, target.Height, filter, space);
         }
+    }
+
+    // The part of an image that an anchor keeps, as whole pixels.
+    private static Rect Place(Anchor anchor, Size of, Size keep)
+    {
+        int x = of.Width - keep.Width, y = of.Height - keep.Height;
+        x = anchor is Anchor.TopLeft or Anchor.Left or Anchor.BottomLeft ? 0 : anchor is Anchor.TopRight or Anchor.Right or Anchor.BottomRight ? x : x / 2;
+        y = anchor is Anchor.TopLeft or Anchor.Top or Anchor.TopRight ? 0 : anchor is Anchor.BottomLeft or Anchor.Bottom or Anchor.BottomRight ? y : y / 2;
+        return new Rect(x, y, keep.Width, keep.Height);
     }
 
     private static StepInfo Resize()
