@@ -168,7 +168,8 @@ Every `TextStyle` field is optional. An unset field takes the enclosing builder 
 `DefaultStyle`, then Egami's default (16 units, black, normal line height):
 
 - Fonts: `FontFamilies` in order of preference (later families and the paragraph's `Fallback` cover what the first lacks,
-  per grapheme cluster), `Size`, `FontStyle`, `Variations`, `Language` and OpenType `Features`.
+  per grapheme cluster), `Size`, `FontStyle`, `Variations`, `Language` and OpenType `Features`
+  (a span's features add to those of the styles around it).
 - Paint: `Color` (an `Rgba8`), or a `Paint`, which is any `ITextPaint`; Egami.Drawing's `Paint` is one, so gradients and image
   paints reach text. `Background` or `BackgroundPaint` fill behind the text, `Decoration` adds a `TextDecoration` (its
   `TextDecorationLines`, `TextDecorationStyle` and `TextDecorationSkipInk`), and `Shadows` a list of `TextShadow`s.
@@ -476,7 +477,8 @@ marks do. Set `TextStyle.Emphasis` to a `TextEmphasis`.
   open, or `Custom` with its first grapheme cluster of `Custom`; `None` lets a span switch off the marks it inherits. Marks
   are half the text's size, in the font fallback picks for them, and take `Color` or `Paint`, else the text's paint.
 - **Which characters.** One mark goes beside each grapheme cluster, centred on its advance before justification moves it;
-  spaces, control characters and punctuation get none, as CSS Text Decoration 3 says.
+  spaces, control characters and punctuation get none, as CSS Text Decoration 3 says, except the symbols it excepts, such
+  as %, &, @, § and ‰.
 - **Placement.** `Position` puts marks `Over` the text (right of it in vertical lines) or `Under` it (left). They stand
   outside ruby on the same side, and lines grow to hold them unless their line height already does.
 - **Results.** Each line's `AnnotationRuns` holds `LayoutRunKind.Emphasis` runs after its ruby runs, one per piece of the
