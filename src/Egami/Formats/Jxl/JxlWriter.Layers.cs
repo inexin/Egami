@@ -62,16 +62,25 @@ internal sealed partial class JxlWriter
         }
     }
 
-    // The file has one color space, the first layer's: a layer in another is converted to it. CMYK samples are written by the
-    // plain formula under sRGB, as the first layer's are.
+    // The file has one color space, the first layer's: a layer in another is converted to it. CMYK samples go by the plain
+    // formula to sRGB, and from there to the file's space.
     private static Raster<TPixel> InColorsOf<TPixel>(Raster layer, RasterMetadata first)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         ColorProfile from = layer.Metadata.GetColorProfile();
         ColorProfile to = XybProfile(first);
-        if (from.Model == ColorModel.Cmyk || from.IsEquivalentTo(to))
+        if (from.IsEquivalentTo(to) || (from.Model == ColorModel.Cmyk && to.IsEquivalentTo(ColorProfile.Srgb)))
         {
             return layer.As<TPixel>();
+        }
+
+        if (from.Model == ColorModel.Cmyk)
+        {
+            using Raster<RgbaF32> plain = layer.As<RgbaF32>();
+            plain.Metadata.IccProfile = default;
+            plain.Metadata.CodePoints = null;
+            plain.Metadata.ColorSpace = ColorSpaceHint.Srgb;
+            return plain.ConvertColor<TPixel>(to);
         }
 
         // From the layer's own pixels: rounding them to the file's type first would band linear light in the darks.
@@ -86,6 +95,13 @@ internal sealed partial class JxlWriter
         if (!lossless && options.LossyMode == JxlLossyMode.Rgb && options.Progressive)
         {
             throw new NotSupportedException("JPEG XL: JxlLossyMode.Rgb files are not written progressive.");
+        }
+
+        // The frame header holds a position as twice its size, one less when negative, in at most 18688 + 2³⁰ − 1.
+        const int Least = -536_880_256, Most = 536_880_255;
+        if (layers.Any(l => l.X is < Least or > Most || l.Y is < Least or > Most))
+        {
+            throw new ArgumentOutOfRangeException(nameof(layers), $"A JPEG XL layer lies at {Least:N0} to {Most:N0} each way.");
         }
 
         bool animated = layers.Any(l => l.Duration > TimeSpan.Zero);

@@ -55,6 +55,9 @@ public sealed class JxlDetails : FormatDetails
     /// </summary>
     public IReadOnlyList<JxlExtraChannel> ExtraChannels { get; set; } = [];
 
+    /// <summary>Gets or sets whether a frame shown is coded with VarDCT, which is lossy, with or without XYB.</summary>
+    internal bool IsVarDct { get; set; }
+
     /// <inheritdoc/>
     public override FormatDetails Copy()
     {
@@ -66,6 +69,7 @@ public sealed class JxlDetails : FormatDetails
             ExponentBits = ExponentBits,
             IsXybEncoded = IsXybEncoded,
             HasJpegReconstruction = HasJpegReconstruction,
+            IsVarDct = IsVarDct,
             Jumbf = Jumbf,
             ExtraChannels = ExtraChannels,
         };
@@ -82,6 +86,7 @@ public sealed class JxlDetails : FormatDetails
             ExponentBits = file.Header.BitDepth.ExponentBits,
             IsXybEncoded = file.Header.XybEncoded,
             HasJpegReconstruction = file.Container.JpegReconstruction is not null,
+            IsVarDct = file.Frames.Any(f => f.Type == JxlFrameType.Regular && !f.Modular),
             Jumbf = [.. file.Container.Jumbf.Select(b => (ReadOnlyMemory<byte>)b)],
             ExtraChannels = [.. file.Header.ExtraChannels.Select(e => new JxlExtraChannel
             {

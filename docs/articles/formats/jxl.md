@@ -41,8 +41,9 @@ decodes only the groups it touches.
 | `RenderSpotColors` | `true` | Mixes spot color channels into the color as djxl does; `false` leaves the color as coded |
 | `LinearOutput` | `false` | Gives linear light in float, in the file's own primaries, instead of its encoded color space |
 
-`SampleImage.Load` gives an integer image's samples at its own bits per sample, as coded (see
-[Stored samples](index.md#stored-samples)).
+`SampleImage.Load` gives an integer image's samples at its own bits per sample, as coded, alpha at its own bits too (see
+[Stored samples](index.md#stored-samples)). It throws `NotSupportedException` for integer color whose alpha is float or over
+16 bits.
 
 ## Animations, layers and previews
 
@@ -118,7 +119,8 @@ and find LZ77 copies, and 10 tries every predictor under one context tree for th
 cjxl's at each effort. Effort 10 is slow, as cjxl's is (seconds a megapixel), and keeps the whole image in memory. From
 effort 5, shapes that repeat, such as the letters of a screenshot, are coded once as patches, in pictures of any size. The ICC profile (or an
 enumerated space: sRGB, linear, HDR, or one named by code points, primaries or gamma), EXIF, XMP and orientation are kept; EXIF and XMP go in Brotli-compressed (`brob`)
-boxes, as cjxl writes them, in lossless and lossy files alike.
+boxes, as cjxl writes them, in lossless and lossy files alike. A lossless PQ or HLG file names its peak as
+`HdrMetadata.MaxContentLightLevel`, or 10,000 nits (PQ) and 1,000 nits (HLG) without one.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#save-lossy)]
 
@@ -134,7 +136,10 @@ bounded, except at efforts 8 and 9 above distance 0.5 and always at 10, which co
 
 A CMYK raster (`Cmyk8` or `Cmyk16` with a CMYK ICC profile) is the exception: XYB cannot hold its inks, so a lossy save codes
 them as they are, black as an extra channel, as [`LossyMode` `Rgb`](#lossy-without-xyb) does. Such files can be bigger, are
-not progressive whatever `Progressive` says, and are coded from the whole raster at once.
+not progressive whatever `Progressive` says, and are coded from the whole raster at once. With `StripMetadata` there is no
+profile to say what the inks are, so a lossy save converts the raster to RGB.
+
+A lossy save codes an infinite float sample as the brightest value (darkest, if negative) its color space holds.
 
 From effort 8 the encoder also looks for thin curves, such as the strokes of line art, sketches and wires against the sky, and
 codes them as JPEG XL splines: a curve through a few control points with its color and width along it, which the decoder
@@ -204,7 +209,7 @@ streamed encode.
 
 `JxlImage.WriteLayers` writes `JxlLayer`s as one frame each, for an editor: each at its own place on the canvas (offsets can be
 negative or reach past it), with its `JxlLayerBlend` mode (replace, blend, add, multiply-add or multiply), duration and name,
-blended onto the layers below. `ReadLayers` gives every field back, and `Load` gives the image they make. All layers take the
+blended onto the layers below. `X` and `Y` run from -536,880,256 to 536,880,255. `ReadLayers` gives every field back, and `Load` gives the image they make. All layers take the
 first one's pixel format, with alpha when any layer has it, and a layer in another color space is converted to the first
 one's; the file is lossless unless the options ask for lossy, and
 animated when a layer has a duration.

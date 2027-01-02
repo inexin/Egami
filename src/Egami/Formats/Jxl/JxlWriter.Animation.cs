@@ -87,11 +87,28 @@ internal sealed partial class JxlWriter
         /// <summary>Returns whether any pixel of any frame is not opaque, so the file needs alpha.</summary>
         private static bool AnyTranslucent(Raster<TPixel> raster)
         {
-            Rgba16[] row = new Rgba16[raster.Width];
+            // Float alpha counts when it is not exactly 1, as a still image's does.
+            bool floats = TPixel.Layout.ChannelType is PixelChannelType.Float16 or PixelChannelType.Float32;
+            Rgba16[] row = new Rgba16[floats ? 0 : raster.Width];
+            RgbaF32[] exact = new RgbaF32[floats ? raster.Width : 0];
             for (int i = 0; i < raster.FrameCount; i++)
             {
                 for (int y = 0; y < raster.Height; y++)
                 {
+                    if (floats)
+                    {
+                        PixelConvert.Convert<TPixel, RgbaF32>(raster.Frames[i].Row(y), exact);
+                        foreach (RgbaF32 p in exact)
+                        {
+                            if (p.A != 1f)
+                            {
+                                return true;
+                            }
+                        }
+
+                        continue;
+                    }
+
                     PixelConvert.Convert<TPixel, Rgba16>(raster.Frames[i].Row(y), row);
                     foreach (Rgba16 p in row)
                     {
@@ -294,6 +311,7 @@ internal sealed partial class JxlWriter
                 Icc = icc,
                 Orientation = _orientation,
                 Animation = animation,
+                IntensityTarget = LosslessPeak(metadata, options),
             };
 
             JxlBitWriter bits = new();
@@ -308,7 +326,7 @@ internal sealed partial class JxlWriter
         private byte[] Lossy(TPixel[] pixels, int stride, int x, int y, int w, int h, JxlFrameInfo info)
         {
             // In XYB through linear light, or for CMYK and with JxlLossyMode.Rgb (layers only) the samples as they are.
-            JxlOriginalRows? original = CodesSamples<TPixel>(options, metadata) ? new(w, h, SamplesProfile<TPixel>(metadata), TPixel.Layout) : null;
+            JxlOriginalRows? original = CodesSamples<TPixel>(options, metadata) ? new(w, h, SamplesProfile<TPixel>(metadata, options), TPixel.Layout) : null;
             JxlLinearRows? rows = original is null ? new(w, h, XybProfile(metadata), TPixel.Layout) : null;
             int alphaBits = TPixel.Layout.ChannelType == PixelChannelType.Unorm8 ? 8 : 16;
             int[]? alphaPlane = alpha ? new int[w * h] : null;
