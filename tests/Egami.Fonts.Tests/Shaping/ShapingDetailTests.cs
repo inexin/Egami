@@ -146,7 +146,7 @@ public sealed class ShapingDetailTests
     }
 
     [Fact]
-    public void GlyphsArePositionedWhenSubstitutionPassesItsLimits()
+    public async Task GlyphsArePositionedWhenSubstitutionPassesItsLimits()
     {
         // 'A' becomes 1,000 glyphs, so 100 of them are more than a run may hold.
         var multiple = new Be().U16(1).U16(8 + 2002).U16(1).U16(8).U16(1000);
@@ -159,7 +159,12 @@ public sealed class ShapingDetailTests
         Dictionary<string, byte[]> tables = Boxes(2);
         tables["GSUB"] = Gsub(Lookup(2, multiple.ToArray()));
 
-        GlyphBuffer glyphs = TextShaper.Shape(new string('A', 100), new Font(Load(tables), 1000), new ShapingOptions()).Lines[0].Runs[0].Glyphs;
+        Font font = new(Load(tables), 1000);
+
+        // A thread of its own: the limit is on growing the buffer a thread keeps, which an earlier test may have grown already.
+        GlyphBuffer glyphs = await Task.Factory.StartNew(
+            () => TextShaper.Shape(new string('A', 100), font, new ShapingOptions()).Lines[0].Runs[0].Glyphs,
+            TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
         Assert.Equal(100, glyphs.Count);
         Assert.Equal(50_000, glyphs.Advance, 2);
