@@ -65,7 +65,7 @@ public sealed partial class YuvRaster<TSample>
             options = options with { TargetHeadroom = null };   // the result is SDR
         }
 
-        ToneKernel kernel = ToneKernel.For(from, options, options.PeakFor(hdr), Color, BitDepth,
+        ToneKernel kernel = ToneKernel.For(codes, from, options, options.PeakFor(hdr), Color, BitDepth,
             HeadroomPlan.For(hdr?.AdaptiveToneMap, from, ColorProfile.Srgb, options));
         YuvRaster<byte> result = YuvRaster<byte>.Allocate(Width, Height, ChromaFormat, 8, YuvColor.Bt709Limited, HasAlpha, Metadata.Copy(), Context, ClearMode.None);
         try
@@ -74,7 +74,7 @@ public sealed partial class YuvRaster<TSample>
             result.Metadata.Hdr = null;
             result.Metadata.GainMap = null;
             result.Metadata.SetColorProfile(ColorProfile.Srgb);
-            result.Metadata.CodePoints = new ColorCodePoints(1, 13, 1, true);
+            result.Metadata.CodePoints = new ColorCodePoints(1, 13, 1, false);
             CopyAlpha(result);
             (int sx, int sy) = Subsampling(ChromaFormat);
             YuvPlane<TSample> u = U!, v = V!;
@@ -177,7 +177,7 @@ internal sealed unsafe class ToneKernel
 {
     private const int Size = 65536;
     private const int Kept = 16;
-    private static readonly ConcurrentDictionary<(ColorProfile, ColorTransformOptions, double, YuvColor, int, HeadroomPlan?), ToneKernel> Kernels = new();
+    private static readonly ConcurrentDictionary<((byte, byte), ColorTransformOptions, double, YuvColor, int, HeadroomPlan?), ToneKernel> Kernels = new();
 
     private readonly float[] _decode = GC.AllocateArray<float>(Size + 1, pinned: true);
     private readonly float[] _ratio = GC.AllocateArray<float>(Size + 1, pinned: true);
@@ -229,9 +229,10 @@ internal sealed unsafe class ToneKernel
         (_kgb, _kgr) = ((float)(2 * (1 - kb) * kb / kg), (float)(2 * (1 - kr) * kr / kg));
     }
 
-    public static ToneKernel For(ColorProfile from, ColorTransformOptions options, double peak, YuvColor color, int bitDepth, HeadroomPlan? curve)
+    public static ToneKernel For(ColorCodePoints codes, ColorProfile from, ColorTransformOptions options, double peak, YuvColor color, int bitDepth, HeadroomPlan? curve)
     {
-        var key = (from, options, peak, color, bitDepth, curve);
+        // The profile is a new object each time for most code points; the primaries and transfer it was built from say the same.
+        var key = ((codes.Primaries, codes.TransferCharacteristics), options, peak, color, bitDepth, curve);
         if (Kernels.TryGetValue(key, out ToneKernel? known))
         {
             return known;
@@ -242,7 +243,7 @@ internal sealed unsafe class ToneKernel
             Kernels.Clear();
         }
 
-        return Kernels.GetOrAdd(key, k => new ToneKernel(k.Item1, k.Item2, k.Item3, k.Item4, k.Item5, k.Item6));
+        return Kernels.GetOrAdd(key, _ => new ToneKernel(from, options, peak, color, bitDepth, curve));
     }
 
     /// <summary>

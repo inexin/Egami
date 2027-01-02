@@ -188,6 +188,20 @@ public abstract partial class YuvRaster
             Formats.Jpeg.JpegWriterOptions jpeg = options as Formats.Jpeg.JpegWriterOptions ?? new Formats.Jpeg.JpegWriterOptions { StripMetadata = options?.StripMetadata ?? false };
             // JPEG files here are 4:2:0, 4:2:2, 4:4:4 or gray: 4:1:1 is written as 4:2:2 and 4:1:0 as 4:2:0.
             ChromaFormat chroma = ChromaFormat switch { ChromaFormat.Yuv411 => ChromaFormat.Yuv422, ChromaFormat.Yuv410 => ChromaFormat.Yuv420, _ => ChromaFormat };
+            // A gain map asked for is made from the HDR pixels, which takes the raster's own save.
+            if (jpeg.GainMap is not null)
+            {
+                Formats.Jpeg.ChromaSubsampling subsampling = chroma switch
+                {
+                    ChromaFormat.Yuv444 => Formats.Jpeg.ChromaSubsampling.Subsample444,
+                    ChromaFormat.Yuv422 => Formats.Jpeg.ChromaSubsampling.Subsample422,
+                    _ => Formats.Jpeg.ChromaSubsampling.Subsample420,
+                };
+                using Raster hdr = ToRaster();
+                hdr.SaveUnsigned(stream, format, jpeg.With(subsampling));
+                return;
+            }
+
             // JPEG has no alpha: with a background set, transparent pixels are put on it first, which takes a trip through RGB.
             Rgba8? background = HasAlpha ? jpeg.Background : null;
             if (background is null && this is YuvRaster<byte> planes && chroma == ChromaFormat && Color.Matrix == YuvMatrix.Bt601 && Color.Range == YuvRange.Full)
