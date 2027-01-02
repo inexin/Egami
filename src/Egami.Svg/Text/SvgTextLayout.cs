@@ -130,26 +130,16 @@ internal static partial class SvgTextLayout
                     spanTransform = Matrix3x2.CreateTranslation(0, Baseline(span, vertical)) * spanTransform;
                 }
 
-                List<(float Width, Matrix3x2 Transform)> decorationSpans = DecorationSpans(members, s, clusters);
                 SvgTextFont font = span.Font;
-                Path? underline = null, overline = null, lineThrough = null;
-                if (decorationSpans.Count > 0)
-                {
-                    if (span.Underline is not null)
-                    {
-                        underline = Decoration(vertical ? font.Height / 2 : -font.UnderlinePosition, font, decorationSpans, spanTransform);
-                    }
 
-                    if (span.Overline is not null)
-                    {
-                        overline = Decoration(vertical ? -font.Height / 2 : -font.Ascent, font, decorationSpans, spanTransform);
-                    }
+                // Each line has pieces of its own: where it goes on past this span depends on what declares it.
+                Path? Line(Func<SvgTextSpan, SvgTextDecoration?> kind, float dy) => kind(span) is SvgTextDecoration declared
+                    ? Decoration(dy, font, DecorationSpans(members, s, clusters, next => GoesOn(kind(chunk.SpanAt(next.Index)!), declared)), spanTransform)
+                    : null;
 
-                    if (span.LineThrough is not null)
-                    {
-                        lineThrough = Decoration(vertical ? 0 : -font.LineThroughPosition, font, decorationSpans, spanTransform);
-                    }
-                }
+                Path? underline = Line(static t => t.Underline, vertical ? font.Height / 2 : -font.UnderlinePosition);
+                Path? overline = Line(static t => t.Overline, vertical ? -font.Height / 2 : -font.Ascent);
+                Path? lineThrough = Line(static t => t.LineThrough, vertical ? 0 : -font.LineThroughPosition);
 
                 List<SvgPlacedGlyph> glyphs = [];
                 bool any = false;
@@ -618,6 +608,9 @@ internal static partial class SvgTextLayout
                     {
                         cluster.Advance += space;
                         cluster.TextLengthSpacing += space;
+
+                        // After what an inner element fitted (space is 0 inside it): no part of that element's own lines.
+                        cluster.Trailing += space;
                     }
                 }
             }
@@ -830,9 +823,30 @@ internal static partial class SvgTextLayout
         return false;
     }
 
-    /// <summary>The runs of a span's clusters one decoration line covers: a new one wherever dx, dy, rotate or a path breaks it.</summary>
-    private static List<(float Width, Matrix3x2 Transform)> DecorationSpans(SpanClusters members, int span, List<Cluster> clusters)
+    /// <summary>Whether a line declared as <paramref name="declared"/> covers what <paramref name="next"/> covers too: that one is
+    /// declared by the same element or by one inside it.</summary>
+    private static bool GoesOn(SvgTextDecoration? next, SvgTextDecoration declared)
     {
+        SvgElement? element = next?.Element;
+        while (element is not null && !ReferenceEquals(element, declared.Element))
+        {
+            element = element.Parent;
+        }
+
+        return element is not null;
+    }
+
+    /// <summary>The runs of a span's clusters one decoration line covers: a new one wherever dx, dy, rotate or a path breaks it.
+    /// The space textLength left after a run's last character is part of the line only where <paramref name="goesOn"/> says it
+    /// continues onto the cluster that follows.</summary>
+    private static List<(float Width, Matrix3x2 Transform)> DecorationSpans(
+        SpanClusters members, int span, List<Cluster> clusters, Func<Cluster, bool> goesOn)
+    {
+        float Bare(int last) =>
+            clusters[last].Trailing == 0 || (last + 1 < clusters.Count && !clusters[last + 1].HasRelativeShift && goesOn(clusters[last + 1]))
+                ? 0
+                : clusters[last].Trailing;
+
         List<(float, Matrix3x2)> result = [];
         bool started = false;
         float width = 0;
@@ -847,7 +861,7 @@ internal static partial class SvgTextLayout
             if (started && (at != previous + 1 || cluster.HasRelativeShift))
             {
                 started = false;
-                result.Add((width - clusters[previous].Trailing, transform));
+                result.Add((width - Bare(previous), transform));
             }
 
             if (!started)
@@ -866,7 +880,7 @@ internal static partial class SvgTextLayout
 
         if (started)
         {
-            result.Add((width - clusters[previous].Trailing, transform));
+            result.Add((width - Bare(previous), transform));
         }
 
         return result;
