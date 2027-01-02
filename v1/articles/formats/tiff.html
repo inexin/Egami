@@ -335,7 +335,7 @@ photo.Save(&quot;photo.tif&quot;, new TiffWriterOptions { Compression = TiffComp
 <tr>
 <td><code>TileSize</code></td>
 <td>the source's, else strips of about 64 KB (1 MB for JPEG XL)</td>
-<td>A multiple of 16 writes square tiles; 0 forces strips. A tile row over about 2 GB throws <code>ArgumentException</code></td>
+<td>A multiple of 16, up to 65,536, writes square tiles; 0 forces strips. A tile row over about 2 GB throws <code>ArgumentException</code></td>
 </tr>
 <tr>
 <td><code>Layout</code></td>
@@ -696,7 +696,9 @@ if (geo.SupportsLatLong)
 }
 </code></pre>
 <p><code>NoData</code> and the <code>GdalMetadataItem</code>s keep everything GDAL writes: dataset and per-band items (<code>Band</code>), their <code>Role</code> (GDAL's
-<code>offset</code>, <code>scale</code>, <code>unittype</code>, <code>description</code> and others) and <code>Domain</code>.</p>
+<code>offset</code>, <code>scale</code>, <code>unittype</code>, <code>description</code> and others) and <code>Domain</code>. They are written as XML, which cannot hold control
+characters other than tabs and line breaks: saving an item with another one in its name, value, role or domain throws
+<code>ArgumentException</code>.</p>
 <h3 id="world-files">World files</h3>
 <p>A world file is an Esri sidecar of six numbers that places an image without geo tags: scan.tfw beside scan.tif, photo.jgw beside
 photo.jpg, map.pgw beside map.png, or a .wld. <code>WorldFile</code> reads, parses and writes one (<code>ToGeoTransform</code>, <code>FromGeoTransform</code>,

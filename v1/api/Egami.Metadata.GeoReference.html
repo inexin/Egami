@@ -182,7 +182,7 @@ Console.WriteLine($"{geo.TiePoints.Count} tie point(s): {string.Join("; ", geo.T
 
   <h3 id="Egami_Metadata_GeoReference_Crs" data-uid="Egami.Metadata.GeoReference.Crs">
   Crs
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L50"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L54"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the coordinate reference system, read from <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_Keys">Keys</a>. Setting it changes only the keys whose value
@@ -216,10 +216,12 @@ parameters, datum, ellipsoid, prime meridian), while other keys stay.</p>
 
   <h3 id="Egami_Metadata_GeoReference_GdalMetadata" data-uid="Egami.Metadata.GeoReference.GdalMetadata">
   GdalMetadata
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L36"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L40"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets GDAL's metadata items (GDAL_METADATA), in file order.</p>
+  <div class="markdown level1 summary"><p>Gets GDAL's metadata items (GDAL_METADATA), in file order. Saving them as TIFF throws <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a> when a
+name, value, role or domain holds a character XML cannot hold: a control character other than tab, line feed and carriage
+return, U+FFFE, U+FFFF or a surrogate that is not in a pair.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -312,7 +314,7 @@ parameters, datum, ellipsoid, prime meridian), while other keys stay.</p>
 
   <h3 id="Egami_Metadata_GeoReference_RasterSpace" data-uid="Egami.Metadata.GeoReference.RasterSpace">
   RasterSpace
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L39"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L43"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets whether a pixel is an area or a point, from GTRasterTypeGeoKey; <a class="xref" href="Egami.Metadata.GeoRasterSpace.html#Egami_Metadata_GeoRasterSpace_PixelIsArea">PixelIsArea</a> when the key is missing.</p>
@@ -344,7 +346,7 @@ parameters, datum, ellipsoid, prime meridian), while other keys stay.</p>
 
   <h3 id="Egami_Metadata_GeoReference_SupportsLatLong" data-uid="Egami.Metadata.GeoReference.SupportsLatLong">
   SupportsLatLong
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L248"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L252"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the CRS is one Egami converts to and from latitude and longitude itself: WGS 84 (EPSG:4326), Web Mercator
@@ -491,7 +493,7 @@ raster position; without one, every tie point is written as a ground control poi
 
   <h3 id="Egami_Metadata_GeoReference_Copy" data-uid="Egami.Metadata.GeoReference.Copy">
   Copy()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L210"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L214"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a deep copy.</p>
@@ -524,7 +526,7 @@ raster position; without one, every tie point is written as a ground control poi
 
   <h3 id="Egami_Metadata_GeoReference_Find_System_Int32_" data-uid="Egami.Metadata.GeoReference.Find(System.Int32)">
   Find(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L161"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L165"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the key with an id, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
@@ -563,7 +565,7 @@ raster position; without one, every tie point is written as a ground control poi
 
   <h3 id="Egami_Metadata_GeoReference_FromLatLong_System_Double_System_Double_" data-uid="Egami.Metadata.GeoReference.FromLatLong(System.Double,System.Double)">
   FromLatLong(double, double)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L348"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L352"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the model position of a latitude and longitude, when the CRS is built in (see <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_SupportsLatLong">SupportsLatLong</a>). Web
@@ -625,7 +627,7 @@ if (geo.SupportsLatLong)
 
   <h3 id="Egami_Metadata_GeoReference_FromTransform_Egami_Metadata_GeoTransform_Egami_Metadata_GeoCrs_" data-uid="Egami.Metadata.GeoReference.FromTransform(Egami.Metadata.GeoTransform,Egami.Metadata.GeoCrs)">
   FromTransform(GeoTransform, GeoCrs)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L150"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L154"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a reference for a new file: a transform, a CRS and <a class="xref" href="Egami.Metadata.GeoRasterSpace.html#Egami_Metadata_GeoRasterSpace_PixelIsArea">PixelIsArea</a>.</p>
@@ -667,7 +669,7 @@ if (geo.SupportsLatLong)
 
   <h3 id="Egami_Metadata_GeoReference_FromWorldFile_Egami_Metadata_WorldFile_" data-uid="Egami.Metadata.GeoReference.FromWorldFile(Egami.Metadata.WorldFile)">
   FromWorldFile(WorldFile)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L372"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L376"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a reference placed by a world file: its transform, with PixelIsArea raster space and no CRS, since a world file
@@ -722,7 +724,7 @@ WorldFile.FromGeoReference(fromWorld)!.Write("copy.wld");</code></pre>
 
   <h3 id="Egami_Metadata_GeoReference_ModelBounds_System_Int32_System_Int32_" data-uid="Egami.Metadata.GeoReference.ModelBounds(System.Int32,System.Int32)">
   ModelBounds(int, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L307"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L311"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the model rectangle that holds a raster of <code class="paramref">width</code> × <code class="paramref">height</code> pixels: the least and greatest X and Y of its four outer corners.</p>
@@ -782,7 +784,7 @@ Console.WriteLine($"{bounds.MinX}..{bounds.MaxX} × {bounds.MinY}..{bounds.MaxY}
 
   <h3 id="Egami_Metadata_GeoReference_ModelToPixel_System_Double_System_Double_" data-uid="Egami.Metadata.GeoReference.ModelToPixel(System.Double,System.Double)">
   ModelToPixel(double, double)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L287"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L291"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the pixel position of a model position, the inverse of <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_PixelToModel_System_Double_System_Double_">PixelToModel(double, double)</a>: pixel (i, j)'s centre is at
@@ -838,7 +840,7 @@ Console.WriteLine($"{bounds.MinX}..{bounds.MaxX} × {bounds.MinY}..{bounds.MaxY}
 
   <h3 id="Egami_Metadata_GeoReference_PixelToModel_System_Double_System_Double_" data-uid="Egami.Metadata.GeoReference.PixelToModel(System.Double,System.Double)">
   PixelToModel(double, double)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L263"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L267"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the model position of a pixel position. Pixel coordinates count from the image's top-left corner, so pixel
@@ -896,7 +898,7 @@ Console.WriteLine($"{bounds.MinX}..{bounds.MaxX} × {bounds.MinY}..{bounds.MaxY}
 
   <h3 id="Egami_Metadata_GeoReference_SetKey_Egami_Metadata_GeoKey_" data-uid="Egami.Metadata.GeoReference.SetKey(Egami.Metadata.GeoKey)">
   SetKey(GeoKey)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L176"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L180"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Puts a key in place of the one with its id, or adds it in id order.</p>
@@ -929,7 +931,7 @@ Console.WriteLine($"{bounds.MinX}..{bounds.MaxX} × {bounds.MinY}..{bounds.MaxY}
 
   <h3 id="Egami_Metadata_GeoReference_ToLatLong_Egami_Metadata_GeoPoint_" data-uid="Egami.Metadata.GeoReference.ToLatLong(Egami.Metadata.GeoPoint)">
   ToLatLong(GeoPoint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L334"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L338"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the latitude and longitude of a model position, when the CRS is built in (see <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_SupportsLatLong">SupportsLatLong</a>).

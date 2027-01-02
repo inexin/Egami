@@ -2246,6 +2246,11 @@ are one activity each.</p>
 <td>A chunk appears where it may not; it was ignored</td>
 </tr>
 <tr>
+<td><code>Png.ChunksNotRead</code></td>
+<td>Warning</td>
+<td>A chunk after the frames a range asks for is damaged; it and what follows were not read</td>
+</tr>
+<tr>
 <td><code>Png.ChunkTruncated</code></td>
 <td>Warning</td>
 <td>The file ends inside a chunk after the image data</td>
@@ -2684,6 +2689,11 @@ are one activity each.</p>
 <td><code>Tiff.ByteCountsMissing</code></td>
 <td>Warning</td>
 <td>A page has no usable byte counts; they were worked out</td>
+</tr>
+<tr>
+<td><code>Tiff.ColorMap8Bit</code></td>
+<td>Warning</td>
+<td>The ColorMap holds 8-bit values, not the 16-bit values TIFF 6.0 asks for; they were read as 8-bit colors</td>
 </tr>
 <tr>
 <td><code>Tiff.ExtraSamplesDropped</code></td>
