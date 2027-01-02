@@ -86,6 +86,20 @@ public class Jpeg2000RulesTests
         Assert.Equal(SampleColor.Unknown, samples.Color);
     }
 
+    [Theory]
+    [InlineData(false, Jpeg2000Components.Color)]
+    [InlineData(true, Jpeg2000Components.Raw)]
+    public void StoredSamplesUnderAnRgbProfileAreRgbWithoutItsCopy(bool readMetadata, Jpeg2000Components components)
+    {
+        byte[] file = Jp2(
+            Codestream(1, 1, Three, tileParts: [TilePart(0, data: [0, 0, 0])]),
+            Box("colr", [2, 0, 0, .. ColorProfile.DisplayP3.ToIcc()]));
+
+        SampleImage samples = SampleImage.Load(file, options: new Jpeg2000ReaderOptions { ReadMetadata = readMetadata, Components = components });
+
+        Assert.Equal(SampleColor.Rgb, samples.Color);
+    }
+
     [Fact]
     public void TheDecodedPlanesGoBackWhenTheRasterIsRefused()
     {
