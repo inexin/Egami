@@ -16,6 +16,9 @@ internal static class SvgGaussianBlur
 {
     private const float MaxSigma = 1e6f;
 
+    // A smaller deviation, in pixels, changes no pixel, and its square can underflow to nothing.
+    private const float MinSigma = 0.01f;
+
     /// <summary>Blurs straight-alpha pixels (width × height, row by row) by the deviations along x and y, in pixels.</summary>
     public static void Blur(RgbaF32[] pixels, int width, int height, float sigmaX, float sigmaY)
     {
@@ -34,7 +37,7 @@ internal static class SvgGaussianBlur
         Vector4[] scratch = ArrayPool<Vector4>.Shared.Rent(longest);
         try
         {
-            if (sigmaX > 0)
+            if (sigmaX >= MinSigma)
             {
                 for (int y = 0; y < height; y++)
                 {
@@ -45,7 +48,7 @@ internal static class SvgGaussianBlur
                 }
             }
 
-            if (sigmaY > 0)
+            if (sigmaY >= MinSigma)
             {
                 for (int x = 0; x < width; x++)
                 {

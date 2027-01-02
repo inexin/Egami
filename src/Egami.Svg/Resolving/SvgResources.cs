@@ -98,8 +98,15 @@ internal static class SvgResources
 
         if (header.EndsWith(";base64", StringComparison.OrdinalIgnoreCase))
         {
-            StringBuilder clean = new(body.Length);
-            foreach (char c in body)
+            // Percent-escaped base64 (%2B for +) shows up in some files, line breaks (%0A) among the escapes too.
+            string raw = body.ToString();
+            if (raw.Contains('%', StringComparison.Ordinal))
+            {
+                raw = Uri.UnescapeDataString(raw);
+            }
+
+            StringBuilder clean = new(raw.Length);
+            foreach (char c in raw)
             {
                 if (!char.IsWhiteSpace(c))
                 {
@@ -107,12 +114,7 @@ internal static class SvgResources
                 }
             }
 
-            // Percent-escaped base64 (%2B for +) shows up in some files.
             string text = clean.ToString();
-            if (text.Contains('%', StringComparison.Ordinal))
-            {
-                text = Uri.UnescapeDataString(text);
-            }
 
             int padding = text.Length % 4;
             if (padding != 0)
@@ -159,6 +161,22 @@ internal static class SvgResources
         if (data.Length >= 2 && data[0] == 0x1F && data[1] == 0x8B)
         {
             return true;
+        }
+
+        // UTF-16 with a byte order mark: the first unit that is not white space, in its byte order.
+        bool little = data.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE]);
+        if (little || data.StartsWith((ReadOnlySpan<byte>)[0xFE, 0xFF]))
+        {
+            for (int i = 2; i + 1 < data.Length; i += 2)
+            {
+                int unit = little ? data[i] | (data[i + 1] << 8) : (data[i] << 8) | data[i + 1];
+                if (unit is not (' ' or '\t' or '\r' or '\n'))
+                {
+                    return unit == '<';
+                }
+            }
+
+            return false;
         }
 
         if (data.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]))

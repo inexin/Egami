@@ -117,6 +117,9 @@ internal sealed class SvgTextSpan
 
     public bool Kerning { get; init; } = true;
 
+    /// <summary>Gets a value indicating whether font-variant-ligatures leaves the common ligatures on.</summary>
+    public bool Ligatures { get; init; } = true;
+
     public bool Visible { get; init; } = true;
 
     public string DominantBaseline { get; init; } = "auto";
@@ -151,6 +154,7 @@ internal sealed class SvgTextSpan
         Font = Font,
         SmallCaps = SmallCaps,
         Kerning = Kerning,
+        Ligatures = Ligatures,
         Visible = Visible,
         DominantBaseline = DominantBaseline,
         AlignmentBaseline = AlignmentBaseline,

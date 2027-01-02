@@ -432,6 +432,8 @@ internal sealed partial class SvgResolver
         {
             if (!child.IsText)
             {
+                // A span inside a textPath stays on its path; only leaving the textPath leaves it.
+                SvgTextPathFlow? around = state.Flow;
                 if (child.Kind == "textPath")
                 {
                     SvgTextPathFlow? flow = TextPath(child.Element!, styles[child].Style, context);
@@ -446,7 +448,7 @@ internal sealed partial class SvgResolver
                 }
 
                 CollectChunks(child, root, styles, positions, state, context);
-                state.Flow = null;
+                state.Flow = around;
                 if (child.Kind == "textPath")
                 {
                     state.Split = true;
@@ -528,18 +530,7 @@ internal sealed partial class SvgResolver
         int weight = Weight(css);
         string? fontStyle = Keyword(css, "font-style");
         FontSlant slant = fontStyle switch { "italic" => FontSlant.Italic, "oblique" => FontSlant.Oblique, _ => FontSlant.Upright };
-        int width = Keyword(css, "font-stretch") switch
-        {
-            "ultra-condensed" => 1,
-            "extra-condensed" => 2,
-            "condensed" or "narrower" => 3,
-            "semi-condensed" => 4,
-            "semi-expanded" => 6,
-            "expanded" or "wider" => 7,
-            "extra-expanded" => 8,
-            "ultra-expanded" => 9,
-            _ => 5,
-        };
+        int width = SvgFonts.Stretch(Keyword(css, "font-stretch"));
         Typeface? face = Fonts.Match(families, new FontStyle(weight, width, slant), element);
         if (face is null)
         {
@@ -599,6 +590,7 @@ internal sealed partial class SvgResolver
             Font = new SvgTextFont(new Font(face, style.FontSize) { Kerning = kerning }),
             SmallCaps = Keyword(css, "font-variant-caps") == "small-caps" || Keyword(css, "font-variant") == "small-caps",
             Kerning = kerning,
+            Ligatures = Keyword(css, "font-variant-ligatures") is var ligatures && ligatures != "none" && ligatures != "no-common-ligatures",
             Visible = style.Visible,
             DominantBaseline = dominant,
             AlignmentBaseline = Keyword(css, "alignment-baseline") ?? "auto",

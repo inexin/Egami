@@ -93,7 +93,15 @@ internal sealed partial class SvgResolver
         (SvgStyle markerStyle, CssComputedStyle markerCss) = OriginalStyle(marker);
         Vector2 viewport = viewBox?.Size ?? new Vector2(width, height);
         SvgContext inner = new(markerStyle, markerCss, lengths with { ViewportWidth = viewport.X, ViewportHeight = viewport.Y }, context.Depth + 1, new SvgContextPaint(fill, stroke), false);
-        RectF? clip = markerStyle.OverflowVisible ? null : viewBox ?? new RectF(0, 0, width, height);
+        // The marker viewport in the content's own units: a viewBox's aspect ratio makes it differ from the viewBox.
+        RectF port = new(0, 0, width, height);
+        if (viewBox is RectF fitted)
+        {
+            Matrix3x2 fit = Aspect(marker).Transform(fitted, new RectF(0, 0, width * scale, height * scale));
+            port = new RectF(-fit.M31 / fit.M11, -fit.M32 / fit.M22, width * scale / fit.M11, height * scale / fit.M22);
+        }
+
+        RectF? clip = markerStyle.OverflowVisible ? null : port;
         if (clip is RectF box && !SvgLimits.IsSane(box))
         {
             return;

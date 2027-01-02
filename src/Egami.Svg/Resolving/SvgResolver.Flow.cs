@@ -126,9 +126,10 @@ internal sealed partial class SvgResolver
 
         Matrix3x2 transform = ElementTransform(element, style, bounds, context.Lengths);
         SvgContext own = Into(context, transform);
+        bool inClip = context.InClip;
         bool antialias = Keyword(style.Css, "text-rendering") != "optimizespeed";
         List<SvgNode> children = [];
-        foreach ((Path path, SvgTextSpan span, TextDecorationLines line) in decorations.Where(d => d.Line != TextDecorationLines.LineThrough))
+        foreach ((Path path, SvgTextSpan span, TextDecorationLines line) in decorations.Where(d => !inClip && d.Line != TextDecorationLines.LineThrough))
         {
             AddDecoration(children, path, line == TextDecorationLines.Underline ? span.Underline : span.Overline, bounds, context.Lengths with { FontSize = span.Style.FontSize }, own, antialias);
         }
@@ -140,17 +141,18 @@ internal sealed partial class SvgResolver
                 continue;
             }
 
-            (Paint? fill, Paint? strokePaint, Stroke? stroke) = TextPaints(span.Style, span.Element, bounds, context.Lengths with { FontSize = span.Style.FontSize }, own);
-            if (fill is null && strokePaint is null)
-            {
-                continue;
-            }
-
             GlyphRun moved = Moved(run, offset);
             if (context.InClip)
             {
+                // A clip takes the glyphs' shapes, whatever paints them.
                 Path outline = moved.ToPath(Vector2.Zero);
                 children.Add(new SvgPath(outline.WithFillRule(span.Style.ClipRule)) { Fill = new SolidPaint(new Pixels.RgbaF32(0, 0, 0, 1)), Bounds = outline.TightBounds });
+                continue;
+            }
+
+            (Paint? fill, Paint? strokePaint, Stroke? stroke) = TextPaints(span.Style, span.Element, bounds, context.Lengths with { FontSize = span.Style.FontSize }, own);
+            if (fill is null && strokePaint is null)
+            {
                 continue;
             }
 
@@ -166,7 +168,7 @@ internal sealed partial class SvgResolver
             });
         }
 
-        foreach ((Path path, SvgTextSpan span, TextDecorationLines line) in decorations.Where(d => d.Line == TextDecorationLines.LineThrough))
+        foreach ((Path path, SvgTextSpan span, TextDecorationLines line) in decorations.Where(d => !inClip && d.Line == TextDecorationLines.LineThrough))
         {
             AddDecoration(children, path, span.LineThrough, bounds, context.Lengths with { FontSize = span.Style.FontSize }, own, antialias);
         }

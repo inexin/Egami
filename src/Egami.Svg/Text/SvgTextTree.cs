@@ -337,7 +337,8 @@ internal sealed class SvgTextTree
             {
                 node1.Text = node1.Text[1..];
             }
-            else if (isLast && c4 == ' ' && node2.Text.Length > 0 && !preserve2)
+
+            if (isLast && c4 == ' ' && node2.Text.Length > 0 && !preserve2)
             {
                 node2.Text = node2.Text[..^1];
             }
