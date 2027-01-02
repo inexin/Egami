@@ -163,7 +163,8 @@ public sealed partial class PsdDocument : IDisposable
             ProfileForResult(flat);
         }
 
-        flat.Metadata.WarningList.AddRange(warnings);
+        RemoveWarning(flat.Metadata.WarningList, "Psd.NoComposite");
+        AddNewWarnings(flat.Metadata.WarningList, warnings);
         return flat;
     }
 
@@ -196,7 +197,8 @@ public sealed partial class PsdDocument : IDisposable
     /// <param name="options">The options, or <see langword="null"/> for the defaults.</param>
     /// <returns>
     /// The flattened inks: the process inks of the file's CMYK profile (FOGRA39's when it has none), at the document's depth,
-    /// premultiplied by the alpha plane. The caller must dispose it.
+    /// premultiplied by the alpha plane. The caller must dispose it. An <see cref="InkRaster"/> has no metadata, so the warnings
+    /// of the flattening, such as a layer left out, are added to the document's <see cref="Metadata"/>.
     /// </returns>
     /// <exception cref="UnsupportedFormatException">The document is not CMYK.</exception>
     /// <exception cref="LimitExceededException">The canvases the flattening needs break <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
@@ -213,7 +215,35 @@ public sealed partial class PsdDocument : IDisposable
 
         WarningList warnings = new();
         PsdFlattener flattener = Flattener(options, warnings);
-        return flattener.FinishInk(PsdLayerReader.InksOf(_file));
+        InkRaster inks = flattener.FinishInk(PsdLayerReader.InksOf(_file));
+
+        // The inks carry no metadata, so what was left out is said on the document.
+        AddNewWarnings(Metadata.WarningList, warnings);
+        return inks;
+    }
+
+    /// <summary>Adds the warnings a list does not hold yet, so flattening again does not say the same twice.</summary>
+    private static void AddNewWarnings(WarningList target, WarningList warnings)
+    {
+        foreach (EgamiDiagnostic warning in warnings)
+        {
+            if (!target.Any(w => w.Id == warning.Id && w.Message == warning.Message))
+            {
+                target.Add(warning);
+            }
+        }
+    }
+
+    /// <summary>Removes the warnings with an id that says nothing true of a flattened result.</summary>
+    private static void RemoveWarning(WarningList warnings, string id)
+    {
+        for (int i = warnings.Count - 1; i >= 0; i--)
+        {
+            if (warnings[i].Id == id)
+            {
+                warnings.RemoveRange(i, 1);
+            }
+        }
     }
 
     private PsdFlattener Flattener(PsdFlattenOptions? options, WarningList warnings)
