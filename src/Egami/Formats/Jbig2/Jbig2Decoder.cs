@@ -38,6 +38,12 @@ internal sealed class Jbig2CommentShare
 
     /// <summary>Gets or sets how many comments the pages have listed so far.</summary>
     internal long Listed { get; set; }
+
+    /// <summary>Gets or sets the bytes of text the pages keep from their own comments, each page its own copy.</summary>
+    internal long PageText { get; set; }
+
+    /// <summary>Gets the metadata bytes the listed comments hold: a name and a value are two references, besides their text.</summary>
+    internal long Bytes => (Listed * 2 * IntPtr.Size) + PageText;
 }
 
 /// <summary>
@@ -251,7 +257,7 @@ internal sealed class Jbig2Decoder
                 page.Warnings.Add(("Jbig2.ColourPaletteSkipped", "A colour palette segment (T.88 Amendment 3) was skipped; the page decodes as bilevel."));
                 return false;
             case Jbig2Segment.Extension:
-                Extension(segment, _data, page.Comments);
+                PageComments(segment, page);
                 return false;
             case Jbig2Segment.PageInformation or Jbig2Segment.EndOfPage or Jbig2Segment.EndOfFile or Jbig2Segment.Profiles:
                 return false;
@@ -1224,10 +1230,31 @@ internal sealed class Jbig2Decoder
             share.Comments = comments;
         }
 
-        // A listed comment is a name and a value, two references to text the pages share.
+        // The pages share this text, so each adds only its references.
         share.Listed += share.Comments.Count;
-        _budget.Limits.CheckMetadataBytes(share.Listed * 2 * IntPtr.Size);
+        _budget.Limits.CheckMetadataBytes(share.Bytes);
         page.Comments.AddRange(share.Comments);
+    }
+
+    /// <summary>
+    /// Reads a page's own comments. Pages read together each hold their own copy, and what they hold between them counts against
+    /// <see cref="SafetyLimits.MaxMetadataBytes"/>.
+    /// </summary>
+    private void PageComments(Jbig2Segment segment, Jbig2DecodedPage page)
+    {
+        int before = page.Comments.Count;
+        Extension(segment, _data, page.Comments);
+        if (_share is null)
+        {
+            return;
+        }
+
+        for (int i = before; i < page.Comments.Count; i++)
+        {
+            _share.PageText += sizeof(char) * ((long)page.Comments[i].Key.Length + page.Comments[i].Value.Length);
+        }
+
+        _budget.Limits.CheckMetadataBytes(_share.Bytes);
     }
 
     /// <summary>Returns the decoded result of a dictionary segment, from this decoder or the globals.</summary>
