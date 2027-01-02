@@ -256,13 +256,21 @@ public sealed partial class PsdDocument : IDisposable
         }
 
         PsdFlattener flattener = new(_file, options ?? PsdFlattenOptions.Default, Context, warnings, i => _imageOf[i] >= 0 ? _layers[_imageOf[i]].Info : _file.Records[i].Info);
-        for (int i = 0; i < _imageOf.Length; i++)
+        try
         {
-            PsdLayerImage? layer = _imageOf[i] >= 0 ? _layers[_imageOf[i]] : null;
-            flattener.Add(i, ColorMode == PsdColorMode.Lab ? layer?.Encoded : layer?.Pixels, layer?.Mask, layer?.Ink);
-        }
+            for (int i = 0; i < _imageOf.Length; i++)
+            {
+                PsdLayerImage? layer = _imageOf[i] >= 0 ? _layers[_imageOf[i]] : null;
+                flattener.Add(i, ColorMode == PsdColorMode.Lab ? layer?.Encoded : layer?.Pixels, layer?.Mask, layer?.Ink);
+            }
 
-        return flattener;
+            return flattener;
+        }
+        catch
+        {
+            flattener.ReleaseAll();
+            throw;
+        }
     }
 
     /// <summary>Disposes every layer's pixels and mask.</summary>
