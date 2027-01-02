@@ -105,4 +105,40 @@ public class ExifStringTests
         Assert.True(exif.TryGet(ExifKey.UserComment, out ExifEntry? shortValue));
         Assert.Equal("abc", shortValue.AsString());
     }
+
+    // '_' stands for a zero byte.
+    [Theory]
+    [InlineData("Hello world", "Hello world")]
+    [InlineData("Unicode text on a sign", "Unicode text on a sign")]
+    [InlineData("Unicode text on a sign___", "Unicode text on a sign")]
+    [InlineData("ASCII art, mostly", "ASCII art, mostly")]
+    [InlineData("Unicodes are fine", "Unicodes are fine")]
+    [InlineData("ASCII___Hello", "Hello")]
+    [InlineData("Ascii___Hello", "Hello")]
+    [InlineData("ascii___Hello", "Hello")]
+    [InlineData("ASCII   Hello", "Hello")]
+    [InlineData("ASCII_  Hello", "Hello")]
+    [InlineData("Jis_____Hello", "Hello")]
+    [InlineData("________Hello", "Hello")]
+    [InlineData("UNICODE ____", "")]
+    public void ACommentIsReadWithOrWithoutACharacterCode(string stored, string expected)
+    {
+        ExifData exif = new();
+        exif.Set(ExifKey.UserComment, ExifType.Undefined, Encoding.ASCII.GetBytes(stored.Replace('_', '\0')));
+        Assert.True(exif.TryGet(ExifKey.UserComment, out ExifEntry? entry));
+        Assert.Equal(expected, entry.AsString());
+    }
+
+    [Theory]
+    [InlineData("Unicode_")]
+    [InlineData("unicode_")]
+    [InlineData("UNICODE ")]
+    public void AUnicodeCommentWithALooselyWrittenCodeIsRead(string code)
+    {
+        ExifData exif = new();
+        byte[] value = [.. Encoding.ASCII.GetBytes(code.Replace('_', '\0')), .. Encoding.Unicode.GetBytes("Hello"), 0, 0];
+        exif.Set(ExifKey.UserComment, ExifType.Undefined, value);
+        Assert.True(exif.TryGet(ExifKey.UserComment, out ExifEntry? entry));
+        Assert.Equal("Hello", entry.AsString());
+    }
 }

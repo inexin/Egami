@@ -42,7 +42,24 @@ internal static class ExifStrings
         }
 
         ReadOnlySpan<byte> code = bytes[..8], text = bytes[8..];
-        if (code.SequenceEqual(UnicodeCode))
+
+        // The codes EXIF names, also as some writers spell them, and eight zeros for text of an unsaid kind; anything else is the
+        // text itself.
+        bool unicode = IsCode(code, UnicodeCode), jis = IsCode(code, JisCode);
+
+        // "Unicode " also begins plain text, so with a space it is a code only ahead of UTF-16, which holds zero bytes, or of a
+        // blank comment.
+        if (unicode && code[^1] != 0 && text.ContainsAnyExcept((byte)0) && !text.TrimEnd((byte)0).Contains((byte)0))
+        {
+            unicode = false;
+        }
+
+        if (!unicode && !jis && !IsCode(code, AsciiCode) && code.ContainsAnyExcept((byte)0))
+        {
+            return null;
+        }
+
+        if (unicode)
         {
             text = text[..(text.Length & ~1)];
             // Some cameras write UTF-16 in the other byte order. The block's order is taken unless its text reads clearly badly.
@@ -51,7 +68,7 @@ internal static class ExifStrings
             return ReadsBetter(other, first) ? other : first;
         }
 
-        if (code.SequenceEqual(JisCode))
+        if (jis)
         {
             try
             {
@@ -76,6 +93,14 @@ internal static class ExifStrings
     public static byte[] EncodeEncoded(string text, bool bigEndian) => Ascii.IsValid(text)
         ? [.. AsciiCode, .. Encoding.ASCII.GetBytes(text)]
         : [.. UnicodeCode, .. (bigEndian ? Encoding.BigEndianUnicode : Encoding.Unicode).GetBytes(text)];
+
+    // Whether the 8 bytes are a character code: its name in any case, followed by a zero and any padding, or by spaces only.
+    private static bool IsCode(ReadOnlySpan<byte> code, ReadOnlySpan<byte> known)
+    {
+        int length = known.IndexOf((byte)0);
+        ReadOnlySpan<byte> rest = code[length..];
+        return Ascii.EqualsIgnoreCase(code[..length], known[..length]) && (rest[0] == 0 || !rest.ContainsAnyExcept((byte)' '));
+    }
 
     private static string TrimZeros(string text) => text.TrimEnd('\0');
 
