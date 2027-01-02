@@ -37,7 +37,7 @@ internal sealed class ExrWriter : IFormatWriter
         SaveLosses.Report(RowEncoding.Whole(raster, options), "OpenEXR", SaveKeeps.Alpha | SaveKeeps.Wide | SaveKeeps.FloatingPoint);
         PixelLayoutInfo layout = TPixel.Layout;
         ExrPixelType type = exr.PixelType ?? (layout.ChannelType is PixelChannelType.Float16 or PixelChannelType.Unorm8 ? ExrPixelType.Half : ExrPixelType.Float);
-        if (type == ExrPixelType.UInt)
+        if (type is not (ExrPixelType.Half or ExrPixelType.Float))
         {
             throw new NotSupportedException("Egami writes OpenEXR color as half or float samples.");
         }
