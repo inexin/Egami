@@ -212,15 +212,16 @@ public class JxlWriteRulesTests
     [Theory]
     [InlineData(JxlLossyMode.Perceptual)]
     [InlineData(JxlLossyMode.Rgb)]
-    public void StrippedCmykIsWrittenAsRgb(JxlLossyMode mode)
+    public void StrippedLossyCmykKeepsItsProfile(JxlLossyMode mode)
     {
         using Raster<Cmyk8> image = Raster.Create<Cmyk8>(32, 32, new Cmyk8(0, 255, 255, 0));
         image.Metadata.IccProfile = ColorProfile.Fogra39.ToIcc();
         byte[] file = Save(image, new JxlWriterOptions { Lossless = false, LossyMode = mode, StripMetadata = true });
         using Raster back = Raster.Load(new MemoryStream(file));
-        Assert.Equal(Rgb8.Layout, back.Layout);
-        Rgb8 p = ((Raster<Rgb8>)back).Row(16)[16];
-        Assert.True(p.R > 240 && p.G < 20 && p.B < 20, $"{p}");
+        Assert.Equal(Cmyk8.Layout, back.Layout);
+        Assert.Equal(ColorModel.Cmyk, back.Metadata.GetColorProfile().Model);
+        Cmyk8 p = ((Raster<Cmyk8>)back).Row(16)[16];
+        Assert.True(p.C < 16 && p.M > 240 && p.Y > 240 && p.K < 16, $"{p}");
     }
 
     [Fact]

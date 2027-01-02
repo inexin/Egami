@@ -136,8 +136,8 @@ bounded, except at efforts 8 and 9 above distance 0.5 and always at 10, which co
 
 A CMYK raster (`Cmyk8` or `Cmyk16` with a CMYK ICC profile) is the exception: XYB cannot hold its inks, so a lossy save codes
 them as they are, black as an extra channel, as [`LossyMode` `Rgb`](#lossy-without-xyb) does. Such files can be bigger, are
-not progressive whatever `Progressive` says, and are coded from the whole raster at once. With `StripMetadata` there is no
-profile to say what the inks are, so a lossy save converts the raster to RGB.
+not progressive whatever `Progressive` says, and are coded from the whole raster at once. The CMYK profile is written even
+with `StripMetadata`, as the inks mean nothing without it (a lossless or Modular save then converts the raster to RGB).
 
 A lossy save codes an infinite float sample as the brightest value (darkest, if negative) its color space holds.
 

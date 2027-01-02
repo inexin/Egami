@@ -478,7 +478,7 @@ internal static class JxlJpegReader
     {
         if (jpg.Huffman.Count + 1 >= MaxDhtMarkers)
         {
-            throw new UnsupportedFormatException($"JPEG XL cannot keep a JPEG with {MaxDhtMarkers} Huffman tables or more.");
+            throw Corrupt(pos, $"The JPEG has {MaxDhtMarkers} Huffman tables or more.");
         }
     }
 

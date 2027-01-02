@@ -326,7 +326,7 @@ internal sealed partial class JxlWriter
         private byte[] Lossy(TPixel[] pixels, int stride, int x, int y, int w, int h, JxlFrameInfo info)
         {
             // In XYB through linear light, or for CMYK and with JxlLossyMode.Rgb (layers only) the samples as they are.
-            JxlOriginalRows? original = CodesSamples<TPixel>(options, metadata) ? new(w, h, SamplesProfile<TPixel>(metadata, options), TPixel.Layout) : null;
+            JxlOriginalRows? original = CodesSamples<TPixel>(options, metadata) ? new(w, h, SamplesProfile<TPixel>(metadata), TPixel.Layout) : null;
             JxlLinearRows? rows = original is null ? new(w, h, XybProfile(metadata), TPixel.Layout) : null;
             int alphaBits = TPixel.Layout.ChannelType == PixelChannelType.Unorm8 ? 8 : 16;
             int[]? alphaPlane = alpha ? new int[w * h] : null;

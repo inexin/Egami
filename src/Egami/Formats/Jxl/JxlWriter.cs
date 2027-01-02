@@ -55,7 +55,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             }
 
             SaveKeeps animationKeeps = SaveKeeps.Alpha | SaveKeeps.Wide | SaveKeeps.FloatingPoint | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Icc | SaveKeeps.GainMap | SaveKeeps.Frames;
-            SaveLosses.Report(start, "JPEG XL", animationKeeps | (!lossless && HasInks<TPixel>(start.Metadata, jxl) ? SaveKeeps.Cmyk : SaveKeeps.None));
+            SaveLosses.Report(start, "JPEG XL", animationKeeps | (!lossless && HasInks<TPixel>(start.Metadata.GetColorProfile()) ? SaveKeeps.Cmyk : SaveKeeps.None));
             return new AnimationEncoder<TPixel>(output, start, jxl, lossless);
         }
 
@@ -76,9 +76,10 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             }
 
             start.Refuse("JPEG XL", $"Lossy encoding with JxlLossyMode.{jxl.LossyMode}", "Save from a whole raster.");
-            bool cmykInk = HasInks<TPixel>(start.Metadata, jxl);
+            bool cmykInk = WritesInks<TPixel>(start.Metadata, jxl);
+            bool coded = modular ? cmykInk : HasInks<TPixel>(start.Metadata.GetColorProfile());
             SaveKeeps kept = SaveKeeps.Alpha | SaveKeeps.Wide | SaveKeeps.FloatingPoint | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Icc | SaveKeeps.GainMap | frames;
-            SaveLosses.Report(start, "JPEG XL", kept | (cmykInk ? SaveKeeps.Cmyk : SaveKeeps.None));
+            SaveLosses.Report(start, "JPEG XL", kept | (coded ? SaveKeeps.Cmyk : SaveKeeps.None));
             SaveReporter.Current?.Claim();
             return modular ? new Encoder<TPixel>(output, start, jxl, extras, cmykInk, jxl.EffectiveDistance) : new LossyEncoder<TPixel>(output, start, jxl, extras);
         }
@@ -87,7 +88,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         {
             // Large images go in chunks as libjxl's streaming mode codes them, so they can also come as rows.
             // XYB cannot hold inks: a CMYK raster is coded from its own samples, and so whole.
-            bool inks = HasInks<TPixel>(start.Metadata, jxl);
+            bool inks = HasInks<TPixel>(start.Metadata.GetColorProfile());
             JxlLossySettings settings = LossySettings(jxl, start.Context.MaxParallelism, inks);
             // Large images only: a smaller one drops opaque alpha once its rows are gathered.
             bool alpha = TPixel.Layout.HasAlpha;
@@ -113,7 +114,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         }
 
         start.Refuse("JPEG XL", "Lossless encoding", "Save from a whole raster.");
-        bool cmyk = HasInks<TPixel>(start.Metadata, jxl);
+        bool cmyk = WritesInks<TPixel>(start.Metadata, jxl);
         SaveKeeps keeps = SaveKeeps.Alpha | SaveKeeps.Wide | SaveKeeps.FloatingPoint | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Icc | SaveKeeps.GainMap | frames;
         SaveLosses.Report(start, "JPEG XL", keeps | (cmyk ? SaveKeeps.Cmyk : SaveKeeps.None));
         SaveReporter.Current?.Claim();
@@ -281,7 +282,8 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         }
 
         ReadOnlyMemory<byte> icc = options.ProfileToWrite(metadata, gray);
-        if (!icc.IsEmpty && !options.StripMetadata)
+        // A black channel says nothing without its CMYK profile, so that stays when metadata is stripped.
+        if (!icc.IsEmpty && (!options.StripMetadata || black))
         {
             ColorProfile? profile = null;
             try
@@ -729,7 +731,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     {
         // In XYB through linear light, or with JxlLossyMode.Rgb and for CMYK the samples as they are.
         private readonly JxlLinearRows? _rows = CodesSamples<TPixel>(options, start.Metadata) ? null : new(start.Width, start.Height, XybProfile(start.Metadata), TPixel.Layout);
-        private readonly JxlOriginalRows? _original = CodesSamples<TPixel>(options, start.Metadata) ? new(start.Width, start.Height, SamplesProfile<TPixel>(start.Metadata, options), TPixel.Layout) : null;
+        private readonly JxlOriginalRows? _original = CodesSamples<TPixel>(options, start.Metadata) ? new(start.Width, start.Height, SamplesProfile<TPixel>(start.Metadata), TPixel.Layout) : null;
         private readonly int _alphaBits = TPixel.Layout.ChannelType == PixelChannelType.Unorm8 ? 8 : 16;
         private readonly int[]? _alpha = TPixel.Layout.Alpha != AlphaKind.None ? new int[start.Width * start.Height] : null;
         private Rgba8[]? _rgba8;
@@ -857,19 +859,22 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         Original = samples,
     };
 
-    /// <summary>
-    /// Gets whether the pixels are written as inks: CMYK pixels with a CMYK profile that goes into the file. Without it a black
-    /// channel would name nothing, so the pixels are written as RGB.
-    /// </summary>
-    private static bool HasInks<TPixel>(RasterMetadata metadata, JxlWriterOptions options)
+    /// <summary>Gets whether the pixels are inks: CMYK pixels with a CMYK profile.</summary>
+    private static bool HasInks<TPixel>(ColorProfile profile)
         where TPixel : unmanaged, IPixelType<TPixel>
-        => (TPixel.Layout == Cmyk8.Layout || TPixel.Layout == Cmyk16.Layout) && metadata.GetColorProfile().Model == ColorModel.Cmyk
-            && !options.StripMetadata && !options.ProfileToWrite(metadata).IsEmpty;
+        => profile.Model == ColorModel.Cmyk && (TPixel.Layout == Cmyk8.Layout || TPixel.Layout == Cmyk16.Layout);
+
+    /// <summary>
+    /// Gets whether a lossless or Modular file holds inks: with <see cref="WriterOptions.StripMetadata"/> it holds RGB.
+    /// </summary>
+    private static bool WritesInks<TPixel>(RasterMetadata metadata, JxlWriterOptions options)
+        where TPixel : unmanaged, IPixelType<TPixel>
+        => HasInks<TPixel>(metadata.GetColorProfile()) && !options.StripMetadata && !options.ProfileToWrite(metadata).IsEmpty;
 
     /// <summary>Gets whether lossy VarDCT codes the samples as they are rather than in XYB.</summary>
     private static bool CodesSamples<TPixel>(JxlWriterOptions options, RasterMetadata metadata)
         where TPixel : unmanaged, IPixelType<TPixel>
-        => options.LossyMode != JxlLossyMode.Perceptual || HasInks<TPixel>(metadata, options);
+        => options.LossyMode != JxlLossyMode.Perceptual || HasInks<TPixel>(metadata.GetColorProfile());
 
     /// <summary>
     /// Gets whether a lossless file holds gray pixels as RGB: JPEG XL names a gray space full range, so narrow-range gray
@@ -882,9 +887,12 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             && (metadata.CodePoints is not null || !options.StripMetadata);
 
     /// <summary>Gets the profile samples coded as they are are read by: a CMYK one only for pixels that are its inks.</summary>
-    private static ColorProfile SamplesProfile<TPixel>(RasterMetadata metadata, JxlWriterOptions options)
+    private static ColorProfile SamplesProfile<TPixel>(RasterMetadata metadata)
         where TPixel : unmanaged, IPixelType<TPixel>
-        => HasInks<TPixel>(metadata, options) ? metadata.GetColorProfile() : XybProfile(metadata);
+    {
+        ColorProfile profile = metadata.GetColorProfile();
+        return HasInks<TPixel>(profile) ? profile : XybProfile(metadata);
+    }
 
     /// <summary>Gets the profile XYB coding reads pixels by: RGB or gray pixels under a CMYK profile are sRGB.</summary>
     private static ColorProfile XybProfile(RasterMetadata metadata)
