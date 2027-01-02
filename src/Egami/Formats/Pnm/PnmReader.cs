@@ -21,6 +21,9 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
 
     private const int MaxHeaderLine = 4096;
 
+    /// <summary>What a kept comment costs against the metadata limit beyond its text.</summary>
+    private const int CommentEntryBytes = 16;
+
     private static readonly Dictionary<string, int> TupleDepths = new(StringComparer.Ordinal)
     {
         ["BLACKANDWHITE"] = 1,
@@ -191,6 +194,13 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
             int width = scanner.ReadNumber("width");
             int height = scanner.ReadNumber("height");
             int max = magic is 1 or 4 ? 1 : scanner.ReadNumber("maxval");
+
+            // A comment right after the last number ends with the newline that ends the header.
+            if (input.Peek(1) is [(byte)'#'])
+            {
+                scanner.ReadComment();
+            }
+
             long at = input.Position;
             if (!IsSpace(input.ReadByte()))
             {
@@ -419,7 +429,7 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
             }
         }
 
-        private void ReadComment()
+        internal void ReadComment()
         {
             input.ReadByte();
             List<byte> bytes = [];
@@ -435,7 +445,8 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
 
         private void AddComment(string text)
         {
-            _commentBytes += text.Length;
+            // Each comment is an entry of its own, so even an empty one counts.
+            _commentBytes += text.Length + CommentEntryBytes;
             input.Limits.CheckMetadataBytes(_commentBytes);
             Comments.Add(text.StartsWith(' ') ? text[1..] : text);
         }
