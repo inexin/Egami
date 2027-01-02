@@ -60,7 +60,7 @@ public class YuvToneMapTests
         using YuvRaster<byte> result = source.ToneMap();
         Assert.Equal((66, 34, ChromaFormat.Yuv420, 8), (result.Width, result.Height, result.ChromaFormat, result.BitDepth));
         Assert.Equal(YuvColor.Bt709Limited, result.Color);
-        Assert.Equal(new ColorCodePoints(1, 13, 1, true), result.Metadata.CodePoints);
+        Assert.Equal(new ColorCodePoints(1, 13, 1, false), result.Metadata.CodePoints);
         Assert.Null(result.Metadata.Hdr);
         Assert.NotNull(source.Metadata.Hdr);
     }

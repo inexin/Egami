@@ -423,7 +423,8 @@ internal sealed class MorphologyOperation : IRasterOperation, INeedsNewPlane, Sc
             int block = Math.Max(window, 32);
             int blocks = (_height + block - 1) / block;
             int rows = checked(block + window - 1);
-            long elements = (long)rows * length;
+            // A window of one row writes straight to the output and needs no rows of its own.
+            long elements = window == 1 ? 0 : (long)rows * length;
 
             // Each thread's scratch is pooled rather than taken from the budget, so it is counted here: as many threads run as
             // fit in what is left, and the step is refused when not even one does.

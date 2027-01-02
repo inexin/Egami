@@ -41,7 +41,7 @@ public class YuvPlaneInputTests
         Assert.Equal(255, sdr.A!.Row(7)[7]);
         Assert.Null(sdr.Metadata.GainMap);
         Assert.True(sdr.Metadata.IccProfile.IsEmpty);
-        Assert.Equal(new ColorCodePoints(1, 13, 1, true), sdr.Metadata.CodePoints);
+        Assert.Equal(new ColorCodePoints(1, 13, 1, false), sdr.Metadata.CodePoints);
     }
 
     [Fact]

@@ -140,7 +140,9 @@ public abstract partial class YuvRaster
     /// <summary>
     /// Encodes the picture in <paramref name="format"/>. JPEG encodes the planes straight, with no color conversion or chroma
     /// downsampling, when they are 8-bit BT.601 at full range (4:2:0, 4:2:2 and 4:4:4 keep their sampling, 4:0:0 is gray); other
-    /// planes are converted to that first, 4:1:1 to 4:2:2 and 4:1:0 to 4:2:0. AVIF encodes planes of 8, 10 or 12 bits straight,
+    /// planes are converted to that first, 4:1:1 to 4:2:2 and 4:1:0 to 4:2:0. A stored gain map is written after the JPEG as
+    /// <c>JpegWriterOptions.KeepGainMap</c> says; with <c>JpegWriterOptions.GainMap</c> set, the file is made from
+    /// <see cref="ToRaster(YuvConvertOptions?)"/> as for any raster, with a color base image even for 4:0:0. AVIF encodes planes of 8, 10 or 12 bits straight,
     /// their matrix, range and chroma siting written into the file, and alpha as an alpha item; AV1 has no 4:1:1 or 4:1:0, and codes
     /// the identity matrix at 4:4:4 only, so those (and 4:2:0 or 4:2:2 planes with the identity matrix) are saved from RGB.
     /// So are planes saved with AVIF options they cannot be written straight with: a <c>TargetSize</c>, a <c>Chroma</c> or
