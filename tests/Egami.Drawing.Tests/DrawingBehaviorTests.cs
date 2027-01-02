@@ -126,7 +126,7 @@ public class DrawingBehaviorTests
     [Theory]
     [InlineData(0, 0, 500, 0, 0, 0)]
     [InlineData(0, 0, 0, 0, 100, 500)]
-    [InlineData(0, 0, 300, 100, 900, 300)]
+    [InlineData(0, 0, 3, 1, 9, 3)]
     public void AnIllFormedColorGradientDrawsNothing(int x0, int y0, int x1, int y1, int x2, int y2)
     {
         byte[] fill = Linear(x0, y0, x1, y1, x2, y2);
@@ -143,14 +143,13 @@ public class DrawingBehaviorTests
     {
         Typeface face = SyntheticFont.Build(1000, [SyntheticFont.Box(200, 200, 800, 800)], "A", transforms: 0, fill: SyntheticFont.Solid(0xFFFF), clip: 1000);
         Assert.True(face.TryGetColorGlyph(face.GetGlyph('C'), null, out ColorGlyph? color));
-        MaskBlur blur = new(4);
+        LinearGradient gradient = new(Vector2.Zero, new Vector2(100, 0), new GradientStop(0, Red), new GradientStop(1, Blue)) { Blur = new MaskBlur(4) };
+        Backend backend = new();
 
-        using Raster<Rgba8> solid = Render(new SolidPaint(Red) { Blur = blur });
-        using Raster<Rgba8> gradient = Render(new LinearGradient(Vector2.Zero, new Vector2(100, 0), new GradientStop(0, Red), new GradientStop(1, Red)) { Blur = blur });
+        ColorGlyphDrawing.Draw(backend, new Font(face, 100), face, color, new Vector2(0, 100), gradient);
 
-        AssertClose(solid, gradient, 3);
-
-        Raster<Rgba8> Render(Paint paint) => Draw(100, 100, c => ColorGlyphDrawing.Draw(c, new Font(face, 100), face, color, new Vector2(0, 100), paint));
+        // The glyph's layer blurs; the fill inside it does not blur again.
+        Assert.Null(Assert.Single(backend.Paints).Blur);
     }
 
     [Theory]
@@ -449,6 +448,10 @@ public class DrawingBehaviorTests
         }
 
         public List<Raster> Images { get; } = [];
+
+        public List<Paint> Paints { get; } = [];
+
+        protected override void OnDrawPaint(Paint paint) => Paints.Add(paint);
 
         protected override void OnClipPath(Path path, ClipOp op, bool antialias)
         {
