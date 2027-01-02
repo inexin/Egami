@@ -61,7 +61,7 @@ public sealed partial class RasterOps
         return Add(new RetimeStep(framesPerSecond));
     }
 
-    /// <summary>Plays the animation <paramref name="factor"/> times as fast: every delay is divided by it, rounded to whole milliseconds.</summary>
+    /// <summary>Plays the animation <paramref name="factor"/> times as fast: every delay is divided by it, rounded to whole milliseconds, at most <see cref="TimeSpan.MaxValue"/>.</summary>
     /// <param name="factor">The speed-up, more than 0: 2 plays twice as fast, 0.5 at half speed.</param>
     /// <returns>This builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="factor"/> is not finite or not positive.</exception>
