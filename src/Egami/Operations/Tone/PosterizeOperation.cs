@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.CompilerServices;
 
 using Egami.Operations.Geometry;
 using Egami.Pixels;
@@ -308,5 +309,6 @@ internal sealed class PosterizeOperation(int levels, DitherMode dither) : IRaste
     }
 
     /// <summary>Returns <paramref name="v"/> held to 0..1, with NaN read as 0, so that it cannot spread with the error.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float Unit(float v) => v > 0 ? (v < 1 ? v : 1) : 0;
 }
