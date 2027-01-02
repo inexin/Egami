@@ -299,6 +299,19 @@ public static class Jbig2Encoder
             }
         }
 
+        if (page.Placements.Count > 0)
+        {
+            foreach (Jbig2Symbol symbol in shared)
+            {
+                ArgumentNullException.ThrowIfNull(symbol, nameof(shared));
+            }
+
+            foreach (Jbig2Symbol symbol in local)
+            {
+                ArgumentNullException.ThrowIfNull(symbol, nameof(page));
+            }
+        }
+
         // Only placements that touch the page are written: one far off it would take coordinates past what a decoder reads.
         Jbig2Placement[] placements = [.. page.Placements.Where(p => Touches(page, p, p.Symbol < shared.Count ? shared[p.Symbol] : local[p.Symbol - shared.Count]))];
 

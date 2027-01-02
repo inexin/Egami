@@ -51,6 +51,7 @@ internal sealed partial class Jbig2Reader : IRowSourceReader
         private bool _started;
         private bool _ended;
         private int _warned;
+        private int _commented;
 
         public Jbig2Rows(EgamiInput input, byte[] data, Jbig2Decoder decoder, int page, Jbig2Decoder.Jbig2PageSession session, ReaderOptions options)
         {
@@ -63,6 +64,7 @@ internal sealed partial class Jbig2Reader : IRowSourceReader
             _row = ArrayPool<byte>.Shared.Rent(Math.Max(1, session.Width));
             Metadata.FormatName = Jbig2Format.Info.Name;
             Fill(Metadata, decoder, page, session.Page, options);
+            _commented = session.Page.Comments.Count;
         }
 
         public override int StoredWidth => _session.Width;
@@ -168,12 +170,9 @@ internal sealed partial class Jbig2Reader : IRowSourceReader
             if (_session.Done && Metadata.FormatDetails is Jbig2Details details)
             {
                 details.Regions = _session.Page.Regions;
-                if (details.Comments.Count == 0)
+                for (; _commented < _session.Page.Comments.Count; _commented++)
                 {
-                    foreach (KeyValuePair<string, string> comment in _session.Page.Comments)
-                    {
-                        details.Comments.Add(comment);
-                    }
+                    details.Comments.Add(_session.Page.Comments[_commented]);
                 }
             }
 

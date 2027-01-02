@@ -123,9 +123,15 @@ internal static class Jbig2Dictionaries
 
             // A class with no symbol gets nowhere, and arithmetic coding packs thousands of them into a byte. T.88 allows them,
             // so a dictionary of few symbols may still have many.
-            if (decoded == first && ++empty > Math.Max(p.NewSymbols, MaxEmptyHeightClasses))
+            if (decoded == first)
             {
-                throw new InvalidDataException("A symbol dictionary has too many empty height classes.");
+                if (++empty > Math.Max(p.NewSymbols, MaxEmptyHeightClasses))
+                {
+                    throw new InvalidDataException("A symbol dictionary has too many empty height classes.");
+                }
+
+                // All dictionaries of a decode count together.
+                budget.EmptyHeightClass();
             }
         }
 

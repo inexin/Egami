@@ -211,6 +211,13 @@ public class Jbig2EncoderTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Jbig2Encoder.Encode(ReadOnlySpan<byte>.Empty, 100, 100));
         Assert.Throws<ArgumentException>(() => Jbig2Encoder.EncodeGlobals([]));
         Assert.Throws<ArgumentException>(() => Jbig2Encoder.EncodeFile([]));
+        Jbig2Page missing = new(10, 10);
+        missing.Symbols.Add(null!);
+        missing.Placements.Add(new Jbig2Placement(0, 0, 0));
+        Assert.Throws<ArgumentNullException>(() => Jbig2Encoder.Encode(missing));
+        Jbig2Page placed = new(10, 10);
+        placed.Placements.Add(new Jbig2Placement(0, 0, 0));
+        Assert.Throws<ArgumentNullException>(() => Jbig2Encoder.Encode(placed, [null!]));
         Jbig2Page page = new(10, 10);
         page.Placements.Add(new Jbig2Placement(0, 0, 0));
         Assert.Throws<ArgumentException>(() => Jbig2Encoder.Encode(page));
