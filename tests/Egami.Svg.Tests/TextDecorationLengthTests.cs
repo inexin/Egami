@@ -22,7 +22,7 @@ public sealed class TextDecorationLengthTests
         List<RectF> lines = [];
         void Walk(SvgNode node)
         {
-            if (node is SvgPath path && path.Bounds.Height < 6)
+            if (node is SvgPath path && (path.Bounds.Height < 6 || path.Bounds.Width < 2))
             {
                 lines.Add(path.Bounds);
             }
@@ -138,6 +138,46 @@ public sealed class TextDecorationLengthTests
             $"<path id='p' d='M0 50 H103' fill='none'/><text {outer} text-decoration='underline'><textPath href='#p'><tspan textLength='100'>ab</tspan>cd</textPath></text>");
 
         Assert.Equal(100, lines[0].Right, 0);
+    }
+
+    [Theory]
+    [InlineData("underline", "hidden")]
+    [InlineData("overline", "hidden")]
+    [InlineData("line-through", "hidden")]
+    [InlineData("underline", "collapse")]
+    public void ALineDoesNotReachForAHiddenSpan(string decoration, string visibility)
+    {
+        List<RectF> lines = Lines($"<text y='50' text-decoration='{decoration}'><tspan textLength='100'>ab</tspan><tspan visibility='{visibility}'>cd</tspan></text>");
+
+        Assert.Equal(100, Assert.Single(lines).Width, 0);
+    }
+
+    [Theory]
+    [InlineData("y='50'", "y='50'", "")]
+    [InlineData("y='50'", "y='50'", "text-anchor='start' dx='5'")]
+    [InlineData("y='5' writing-mode='tb'", "x='0'", "")]
+    public void ALineRunsOnIntoTextThatGoesOnFromTheSpan(string text, string next, string more)
+    {
+        bool vertical = text.Contains("tb", StringComparison.Ordinal);
+        string placed = vertical ? $"x='50' {text}" : text;
+
+        List<RectF> lines = Lines($"<text {placed} text-decoration='underline'><tspan textLength='60'>ab</tspan><tspan {(vertical ? "x='50'" : next)} {more}>cd</tspan></text>");
+
+        Assert.Equal(2, lines.Count);
+        float gap = more.Contains("dx", StringComparison.Ordinal) ? 5 : 0;
+        RectF[] along = [.. lines.OrderBy(line => vertical ? line.Y : line.X)];
+        Assert.Equal(gap, vertical ? along[1].Y - along[0].Bottom : along[1].X - along[0].Right, 0);
+    }
+
+    [Theory]
+    [InlineData("x='200'")]
+    [InlineData("x='200' y='50'")]
+    [InlineData("y='70' visibility='hidden'")]
+    public void ALineEndsWithTheSpanBeforeTextPlacedElsewhere(string next)
+    {
+        List<RectF> lines = Lines($"<text y='50' text-decoration='underline'><tspan textLength='100'>ab</tspan><tspan {next}>cd</tspan></text>");
+
+        Assert.Equal(100, lines[0].Width, 0);
     }
 
     [Fact]

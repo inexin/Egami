@@ -72,8 +72,9 @@ internal static partial class SvgTextLayout
         List<SvgLaidSpan> spans = [];
         RectF? bounds = null;
         float lastX = 0, lastY = 0;
-        foreach (SvgTextChunk chunk in chunks)
+        for (int c = 0; c < chunks.Count; c++)
         {
+            SvgTextChunk chunk = chunks[c];
             (float x, float y) = chunk.Path is null ? (chunk.X ?? lastX, chunk.Y ?? lastY) : (0, 0);
             string text = chunk.Text.ToString();
             int[] charIndex = CharIndexes(text);
@@ -121,6 +122,10 @@ internal static partial class SvgTextLayout
                 }
             }
 
+            // The span after this chunk, where its text goes on from the chunk's end: placed anew only across the line.
+            SvgTextSpan? following = chunk.Path is null && !rtl && c + 1 < chunks.Count && chunks[c + 1] is { Path: null } next &&
+                (vertical ? next.Y : next.X) is null ? next.Spans[0] : null;
+
             for (int s = 0; s < chunk.Spans.Count; s++)
             {
                 SvgTextSpan span = chunk.Spans[s];
@@ -133,9 +138,17 @@ internal static partial class SvgTextLayout
                 SvgTextFont font = span.Font;
 
                 // Each line has pieces of its own: where it goes on past this span depends on what declares it.
-                Path? Line(Func<SvgTextSpan, SvgTextDecoration?> kind, float dy) => kind(span) is SvgTextDecoration declared
-                    ? Decoration(dy, font, DecorationSpans(members, s, clusters, next => ReferenceEquals(kind(chunk.SpanAt(next.Index)!)?.Outermost, declared.Outermost)), spanTransform)
-                    : null;
+                Path? Line(Func<SvgTextSpan, SvgTextDecoration?> kind, float dy)
+                {
+                    if (kind(span) is not SvgTextDecoration declared)
+                    {
+                        return null;
+                    }
+
+                    // The line goes on to a span that is drawn and that the same declaration covers.
+                    bool GoesOn(SvgTextSpan? to) => to is { Visible: true } && ReferenceEquals(kind(to)?.Outermost, declared.Outermost);
+                    return Decoration(dy, font, DecorationSpans(members, s, clusters, at => GoesOn(chunk.SpanAt(at.Index)), GoesOn(following)), spanTransform);
+                }
 
                 Path? underline = Line(static t => t.Underline, vertical ? font.Height / 2 : -font.UnderlinePosition);
                 Path? overline = Line(static t => t.Overline, vertical ? -font.Height / 2 : -font.Ascent);
@@ -825,12 +838,13 @@ internal static partial class SvgTextLayout
 
     /// <summary>The runs of a span's clusters one decoration line covers: a new one wherever dx, dy, rotate or a path breaks it.
     /// The space textLength left after a run's last character is part of the line only where the line goes on to a character that
-    /// is drawn, as <paramref name="goesOn"/> says of the one that follows; a shift or a path only starts a new piece.</summary>
+    /// is drawn, as <paramref name="goesOn"/> says of the one that follows, or <paramref name="goesOnPast"/> of what follows the
+    /// last; a shift or a path only starts a new piece.</summary>
     private static List<(float Width, Matrix3x2 Transform)> DecorationSpans(
-        SpanClusters members, int span, List<Cluster> clusters, Func<Cluster, bool> goesOn)
+        SpanClusters members, int span, List<Cluster> clusters, Func<Cluster, bool> goesOn, bool goesOnPast)
     {
         float Bare(int last) =>
-            clusters[last].Trailing == 0 || (last + 1 < clusters.Count && clusters[last + 1].Visible && goesOn(clusters[last + 1]))
+            clusters[last].Trailing == 0 || (last + 1 < clusters.Count ? clusters[last + 1].Visible && goesOn(clusters[last + 1]) : goesOnPast)
                 ? 0
                 : clusters[last].Trailing;
 
