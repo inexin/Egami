@@ -177,7 +177,7 @@ internal sealed class BmpWriter : IFormatWriter, IRowFormatWriter, Quantization.
             BinaryPrimitives.WriteUInt16LittleEndian(info[14..], (ushort)_bits);
             BinaryPrimitives.WriteUInt32LittleEndian(info[16..], masked ? 3u : _runs is null ? 0u : _bits == 8 ? 1u : 2u);
             BinaryPrimitives.WriteUInt32LittleEndian(info[20..], (uint)imageSize);
-            (int xppm, int yppm) = PixelsPerMeter(start.Metadata.Resolution);
+            (int xppm, int yppm) = PixelsPerMeter(bmp.StripMetadata ? null : start.Metadata.Resolution);
             BinaryPrimitives.WriteInt32LittleEndian(info[24..], xppm);
             BinaryPrimitives.WriteInt32LittleEndian(info[28..], yppm);
             BinaryPrimitives.WriteUInt32LittleEndian(info[32..], (uint)(_palette?.Colors.Length ?? 0));

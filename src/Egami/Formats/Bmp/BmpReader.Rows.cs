@@ -87,6 +87,7 @@ internal sealed partial class BmpReader : IRowSourceReader, IIncrementalFormatRe
     private static bool Streams(EgamiInput input, ReaderOptions options)
     {
         Header header;
+        long headersEnd;
         try
         {
             using MemoryStream peeked = new(input.Peek(4096).ToArray(), writable: false);
@@ -94,6 +95,7 @@ internal sealed partial class BmpReader : IRowSourceReader, IIncrementalFormatRe
             try
             {
                 header = ReadHeader(probe, options);
+                headersEnd = probe.Position;
             }
             finally
             {
@@ -110,7 +112,7 @@ internal sealed partial class BmpReader : IRowSourceReader, IIncrementalFormatRe
             return false;
         }
 
-        bool complete = input.Length is long length && header.DataOffset + (Stride(header) * header.Height) <= length;
+        bool complete = input.Length is long length && Math.Max(header.DataOffset, headersEnd) + (Stride(header) * header.Height) <= length;
         if (header.Bits == 32 && header.AlphaUnlessAllZero && !complete)
         {
             // Whether the alpha byte counts is known only after every pixel; without seeking ahead to check, read it all first.
