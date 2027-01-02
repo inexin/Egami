@@ -42,6 +42,13 @@ internal static class ExifStrings
         }
 
         ReadOnlySpan<byte> code = bytes[..8], text = bytes[8..];
+
+        // The codes EXIF names, and eight zeros for text of an unsaid kind; anything else is the text itself.
+        if (!code.SequenceEqual(AsciiCode) && !code.SequenceEqual(UnicodeCode) && !code.SequenceEqual(JisCode) && code.ContainsAnyExcept((byte)0))
+        {
+            return null;
+        }
+
         if (code.SequenceEqual(UnicodeCode))
         {
             text = text[..(text.Length & ~1)];

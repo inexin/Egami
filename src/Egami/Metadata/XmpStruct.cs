@@ -108,7 +108,7 @@ public class XmpStruct
     /// <summary>Sets a field to a simple value, replacing what was there.</summary>
     /// <param name="name">The field.</param>
     /// <param name="value">The text.</param>
-    /// <exception cref="ArgumentException"><paramref name="name"/> is not an XMP property name: a namespace URI and an XML name.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is not an XMP property name: a namespace URI (not RDF's, XML's or xmlns's) and an XML name.</exception>
     public void Set(XmpName name, string value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -118,7 +118,7 @@ public class XmpStruct
     /// <summary>Sets a field to an array, replacing what was there. An array that already belongs elsewhere, or that holds this structure, is copied.</summary>
     /// <param name="name">The field.</param>
     /// <param name="value">The array.</param>
-    /// <exception cref="ArgumentException"><paramref name="name"/> is not an XMP property name: a namespace URI and an XML name.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is not an XMP property name: a namespace URI (not RDF's, XML's or xmlns's) and an XML name.</exception>
     public void Set(XmpName name, XmpArray value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -128,7 +128,7 @@ public class XmpStruct
     /// <summary>Sets a field to a structure, replacing what was there. A structure that already belongs elsewhere, or that holds this one, is copied.</summary>
     /// <param name="name">The field.</param>
     /// <param name="value">The structure.</param>
-    /// <exception cref="ArgumentException"><paramref name="name"/> is not an XMP property name: a namespace URI and an XML name.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is not an XMP property name: a namespace URI (not RDF's, XML's or xmlns's) and an XML name.</exception>
     public void Set(XmpName name, XmpStruct value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -179,7 +179,8 @@ public class XmpStruct
 
     private void Put(XmpName name, object value)
     {
-        if (string.IsNullOrEmpty(name.Namespace) || !IsName(name.Name) || !IsText(name.Namespace) || name.Namespace == XmpNamespaces.Rdf)
+        if (string.IsNullOrEmpty(name.Namespace) || !IsName(name.Name) || !IsText(name.Namespace)
+            || name.Namespace is XmpNamespaces.Rdf or XmpNamespaces.Xml or "http://www.w3.org/2000/xmlns/")
         {
             throw new ArgumentException($"{name} is not an XMP property name.", nameof(name));
         }

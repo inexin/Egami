@@ -96,11 +96,12 @@ public sealed class ExifData
             latitude = Text(ExifKey.GpsLatitudeRef) == "S" ? -latitude : latitude;
             longitude = Text(ExifKey.GpsLongitudeRef) == "W" ? -longitude : longitude;
             double? altitude = null;
-            if (TryGet(ExifKey.GpsAltitude, out ExifEntry? entry) && entry.Count > 0 && !ExifEntry.IsText(entry.Type))
+            if (TryGet(ExifKey.GpsAltitude, out ExifEntry? entry) && entry.Count > 0 && !ExifEntry.IsText(entry.Type)
+                && entry.AsDouble() is double meters && !double.IsNaN(meters))
             {
-                double meters = entry.AsDouble();
+                // 0 and 1 are above and below the ellipsoid, and EXIF 3.0's 2 and 3 above and below sea level.
                 bool below = TryGet(ExifKey.GpsAltitudeRef, out ExifEntry? reference) && reference.Count > 0
-                    && reference.Type is ExifType.Byte or ExifType.Short or ExifType.Long or ExifType.Undefined && reference.AsInteger() == 1;
+                    && reference.Type is ExifType.Byte or ExifType.Short or ExifType.Long or ExifType.Undefined && reference.AsInteger() is 1 or 3;
                 altitude = below ? -meters : meters;
             }
 
@@ -268,11 +269,10 @@ public sealed class ExifData
         }
 
         Thumbnail = jpeg.ToArray();
-        if (!TryGet(new ExifKey(0x0103, ExifIfd.Thumbnail), out _))
-        {
-            Set(new ExifKey(0x0103, ExifIfd.Thumbnail), (ushort)6);
-        }
 
+        // The size, layout and strip tags of an earlier thumbnail do not describe this one.
+        _ifds[(int)ExifIfd.Thumbnail].RemoveAll(e => e.Key.Tag is 0x0100 or 0x0101 or 0x0102 or 0x0106 or 0x0111 or 0x0115 or 0x0116 or 0x0117 or 0x011C);
+        Set(new ExifKey(0x0103, ExifIfd.Thumbnail), (ushort)6);
         _edited = true;
     }
 

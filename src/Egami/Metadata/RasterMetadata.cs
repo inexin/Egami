@@ -222,7 +222,7 @@ public sealed partial class RasterMetadata
                 _xmpParsed = true;
                 if (!_xmp.IsEmpty)
                 {
-                    XmpData parsed = Metadata.XmpData.Parse(_xmp.Span);
+                    XmpData parsed = Metadata.XmpData.ParseHeld(_xmp.Span);
                     if (parsed.IsDamaged)
                     {
                         foreach (string warning in parsed.Warnings)

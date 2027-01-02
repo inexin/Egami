@@ -194,6 +194,9 @@ public sealed class XmpData : XmpStruct, IXmpOwner
         return data;
     }
 
+    // A packet a raster already holds: the load's limits have been applied to it, and its bytes are in memory.
+    internal static XmpData ParseHeld(ReadOnlySpan<byte> packet) => Parse(packet, new SafetyLimits { MaxMetadataBytes = long.MaxValue });
+
     /// <summary>Returns the packet: the original bytes when unedited, otherwise written as canonical RDF/XML with padding.</summary>
     /// <returns>The bytes.</returns>
     public ReadOnlyMemory<byte> ToBytes() => _edited ? _written ??= XmpWriter.Write(this) : _original;
