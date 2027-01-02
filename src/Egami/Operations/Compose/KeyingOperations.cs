@@ -30,6 +30,9 @@ internal readonly struct FuzzColor
         return 3 * fuzz * fuzz;
     }
 
+    /// <summary>Returns whether <paramref name="p"/> has exactly this color.</summary>
+    internal bool Is(RgbaF32 p) => p.R == _r && p.G == _g && p.B == _b && p.A == _a;
+
     /// <summary>Returns d² between this color and <paramref name="p"/>.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal double Distance2(RgbaF32 p)
@@ -186,7 +189,9 @@ internal static class FloodFill
                 Convert(x);
             }
 
-            return !(_target.Distance2(_row[x]) > _threshold);
+            // NaN matches nothing; a pixel equal to the seed matches even where infinite channels give no distance.
+            RgbaF32 p = _row[x];
+            return _target.Distance2(p) <= _threshold || _target.Is(p);
         }
 
         private void Convert(int x)

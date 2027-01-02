@@ -55,8 +55,12 @@ internal readonly struct BlendRows<TPixel>
     internal static uint Solid8(Rgba8 color)
     {
         PremulRgba8 p = PremulRgba8.FromRgba8(color);
-        return Bgr ? p.B | ((uint)p.G << 8) | ((uint)p.R << 16) | ((uint)p.A << 24) : p.R | ((uint)p.G << 8) | ((uint)p.B << 16) | ((uint)p.A << 24);
+        return Pack8(new Rgba8(p.R, p.G, p.B, p.A));
     }
+
+    // The channels as they are, in this type's order.
+    private static uint Pack8(Rgba8 c) =>
+        Bgr ? c.B | ((uint)c.G << 8) | ((uint)c.R << 16) | ((uint)c.A << 24) : c.R | ((uint)c.G << 8) | ((uint)c.B << 16) | ((uint)c.A << 24);
 
     /// <summary>Blends <paramref name="source"/> onto <paramref name="destination"/>, both the same length.</summary>
     /// <param name="source">The source row.</param>
@@ -122,6 +126,11 @@ internal readonly struct BlendRows<TPixel>
     /// <summary>Blends straight float <paramref name="source"/> pixels onto <paramref name="destination"/>; only when not <see cref="UsesBytes"/>.</summary>
     internal void BlendStraight(ReadOnlySpan<RgbaF32> source, Span<TPixel> destination, ReadOnlySpan<byte> coverage = default, int x = 0, int y = 0)
     {
+        if (destination.IsEmpty)
+        {
+            return;
+        }
+
         float[] floats = ArrayPool<float>.Shared.Rent(8 * destination.Length);
         try
         {
@@ -177,17 +186,19 @@ internal readonly struct BlendRows<TPixel>
     {
         if (UsesBytes)
         {
-            uint solid = Solid8(color);
+            // Dissolve draws the color itself, opaque, so it is handed over straight: premultiplying would round it.
+            bool straight8 = _mode == BlendMode.Dissolve;
+            uint solid = straight8 ? Pack8(color) : Solid8(color);
             ReadOnlySpan<uint> one = new(in solid);
             if (Premul8)
             {
-                BlendKernels.Blend8(_mode, one, MemoryMarshal.Cast<TPixel, uint>(destination), coverage, _opacity255, Bgr, x: x, y: y);
+                BlendKernels.Blend8(_mode, one, MemoryMarshal.Cast<TPixel, uint>(destination), coverage, _opacity255, Bgr, straightSource: straight8, x: x, y: y);
                 return;
             }
 
             if (KeepsOpaque(_mode) && Opaque(destination))
             {
-                BlendKernels.Blend8(_mode, one, MemoryMarshal.Cast<TPixel, uint>(destination), coverage, _opacity255, Bgr, x: x, y: y);
+                BlendKernels.Blend8(_mode, one, MemoryMarshal.Cast<TPixel, uint>(destination), coverage, _opacity255, Bgr, straightSource: straight8, x: x, y: y);
                 return;
             }
 
@@ -196,7 +207,7 @@ internal readonly struct BlendRows<TPixel>
             {
                 Span<uint> d = buffer.AsSpan(0, destination.Length);
                 Premultiply(destination, d);
-                BlendKernels.Blend8(_mode, one, d, coverage, _opacity255, Bgr, x: x, y: y);
+                BlendKernels.Blend8(_mode, one, d, coverage, _opacity255, Bgr, straightSource: straight8, x: x, y: y);
                 UnpremultiplyCovered(d, destination, coverage);
             }
             finally

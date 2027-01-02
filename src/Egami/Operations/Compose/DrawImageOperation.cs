@@ -16,7 +16,8 @@ namespace Egami.Operations.Compose;
 /// mode, and linear light, runs through <see cref="BlendRows{TPixel}"/>.
 /// </summary>
 internal sealed class DrawImageOperation(
-    Raster image, Rect sourceArea, Point position, float opacity, BlendMode mode = BlendMode.SourceOver, bool linear = false, Colors.LinearCurve? curve = null)
+    Raster image, Rect sourceArea, Point position, float opacity, BlendMode mode = BlendMode.SourceOver, bool linear = false, Colors.LinearCurve? curve = null,
+    Point origin = default)
     : IRasterOperation, ILinearLight, Scopes.IAreaTranslatable, IHoldsBuffers, IReadsRaster
 {
     private SelfCopy _self = new();
@@ -34,10 +35,14 @@ internal sealed class DrawImageOperation(
 
     public bool UsesLinearLight => linear;
 
-    public IRasterOperation WithCurve(Colors.LinearCurve curve) => new DrawImageOperation(image, sourceArea, position, opacity, mode, linear, curve);
+    public IRasterOperation WithCurve(Colors.LinearCurve curve) => new DrawImageOperation(image, sourceArea, position, opacity, mode, linear, curve, origin);
 
-    public IRasterOperation? InArea(Rect area) =>
-        new DrawImageOperation(image, sourceArea, new Point(position.X - area.X, position.Y - area.Y), opacity, mode, linear, curve) { _self = _self };
+    // Dissolve's pattern goes by image coordinates, so a view of an area says where it lies.
+    public IRasterOperation? InArea(Rect area) => new DrawImageOperation(
+        image, sourceArea, new Point(position.X - area.X, position.Y - area.Y), opacity, mode, linear, curve, new Point(origin.X + area.X, origin.Y + area.Y))
+    {
+        _self = _self,
+    };
 
     public void ReleaseBuffers() => _self.Release();
 
@@ -104,7 +109,7 @@ internal sealed class DrawImageOperation(
                 // The same 8-bit type: the source's own rows go to the kernel as they are, with no copy.
                 for (int y = from; y < to; y++)
                 {
-                    rows.Blend(typed.Row(sy + y - area.Y).Slice(sx, area.Width), input.Destination.Row(y).Slice(area.X, area.Width), default, area.X, y);
+                    rows.Blend(typed.Row(sy + y - area.Y).Slice(sx, area.Width), input.Destination.Row(y).Slice(area.X, area.Width), default, origin.X + area.X, origin.Y + y);
                 }
 
                 return;
@@ -119,7 +124,7 @@ internal sealed class DrawImageOperation(
                     for (int y = from; y < to; y++)
                     {
                         source.ReadRow(sy + y - area.Y, sx, row);
-                        rows.Blend(row, input.Destination.Row(y).Slice(area.X, area.Width), default, area.X, y);
+                        rows.Blend(row, input.Destination.Row(y).Slice(area.X, area.Width), default, origin.X + area.X, origin.Y + y);
                     }
                 }
                 finally
@@ -137,7 +142,7 @@ internal sealed class DrawImageOperation(
                 for (int y = from; y < to; y++)
                 {
                     source.ReadRow(sy + y - area.Y, sx, row);
-                    rows.BlendStraight(row, input.Destination.Row(y).Slice(area.X, area.Width), default, area.X, y);
+                    rows.BlendStraight(row, input.Destination.Row(y).Slice(area.X, area.Width), default, origin.X + area.X, origin.Y + y);
                 }
             }
             finally

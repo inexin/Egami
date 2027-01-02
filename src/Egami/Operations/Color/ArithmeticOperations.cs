@@ -11,8 +11,8 @@ namespace Egami.Operations.Color;
 /// <summary>
 /// Per-channel arithmetic with a constant, as ImageMagick's -evaluate defines each operator. Integer RGB(A) pixels are evaluated as
 /// 16-bit samples in double precision and rounded to nearest, as ImageMagick's Q16 build evaluates them, so 8-bit and 16-bit
-/// results are identical to it: 8-bit types run a 256-entry table, 16-bit ones a 65,536-entry table. Other types compute per value
-/// on straight floats.
+/// results are identical to it: 8-bit types run a 256-entry table, 16-bit ones a 65,536-entry table. Gray types take the tables
+/// when the color channels are changed together. Other types compute per value on straight floats.
 /// </summary>
 internal sealed class ArithmeticOperation(PixelMath op, float value, ColorChannels channels) : IRasterOperation, IRunsOnViews
 {
@@ -151,8 +151,8 @@ internal sealed class ArithmeticOperation(PixelMath op, float value, ColorChanne
     }
 
     /// <summary>
-    /// Gets, for straight RGB(A) types with one byte or one 16-bit sample per channel, whether each sample of a pixel is changed;
-    /// null for other types.
+    /// Gets, for straight gray and RGB(A) types with one byte or one 16-bit sample per channel, whether each sample of a pixel is
+    /// changed; null for other types, and for gray ones when only some of the color channels are chosen.
     /// </summary>
     private bool[]? Applies<TPixel>()
         where TPixel : unmanaged, IPixelType<TPixel>
@@ -162,8 +162,13 @@ internal sealed class ArithmeticOperation(PixelMath op, float value, ColorChanne
             return null;
         }
 
+        ColorChannels color = channels & ColorChannels.Color;
+        bool wholeColor = color is ColorChannels.Color or ColorChannels.None;
         int[]? order = TPixel.Layout.ChannelOrder switch
         {
+            // Gray stands for all three color channels.
+            PixelChannelOrder.Gray when wholeColor => [0],
+            PixelChannelOrder.GrayAlpha when wholeColor => [0, 3],
             PixelChannelOrder.Rgba => [0, 1, 2, 3],
             PixelChannelOrder.Bgra => [2, 1, 0, 3],
             PixelChannelOrder.Rgb => [0, 1, 2],
