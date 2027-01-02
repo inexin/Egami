@@ -94,6 +94,17 @@ public class JxlWriteRulesTests
     }
 
     [Fact]
+    public void LossyModularLayersAreRefused()
+    {
+        using Raster<Rgb8> image = Photo(32, 32);
+        JxlWriterOptions options = new() { Lossless = false, LossyMode = JxlLossyMode.Modular };
+        using MemoryStream stream = new();
+
+        Assert.Throws<NotSupportedException>(() => JxlImage.WriteLayers(stream, 32, 32, [new JxlLayer(image)], options));
+        Assert.Equal(0, stream.Length);
+    }
+
+    [Fact]
     public void ManyChannelPalettesStayWithinWhatAHeaderCounts()
     {
         const int Channels = 300;

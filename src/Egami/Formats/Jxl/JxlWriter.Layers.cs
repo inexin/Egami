@@ -97,6 +97,11 @@ internal sealed partial class JxlWriter
             throw new NotSupportedException("JPEG XL: JxlLossyMode.Rgb files are not written progressive.");
         }
 
+        if (!lossless && options.LossyMode == JxlLossyMode.Modular)
+        {
+            throw new NotSupportedException("JPEG XL: JxlLossyMode.Modular writes still images only. Write the layers with JxlLossyMode.Perceptual or Rgb.");
+        }
+
         // The frame header holds a position as twice its size, one less when negative, in at most 18688 + 2³⁰ − 1.
         const int Least = -536_880_256, Most = 536_880_255;
         if (layers.Any(l => l.X is < Least or > Most || l.Y is < Least or > Most))

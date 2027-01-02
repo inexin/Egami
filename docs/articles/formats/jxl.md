@@ -180,7 +180,8 @@ ICC profile kept as it is, gray as gray (narrow-range gray expanded to full rang
 
 `Distance` and `Quality` mean what they do for `Perceptual`, but the files of the three modes differ in size at one distance;
 compare them by the measure you care about. Both modes write still images only (an animation throws
-`NotSupportedException`; set `FirstFrameOnly` for its first frame) and read the whole raster at once rather than row by row.
+`NotSupportedException`; set `FirstFrameOnly` for its first frame; [`WriteLayers`](#layers) takes `Rgb` but not
+  `Modular`) and read the whole raster at once rather than row by row.
 
 ### Gain maps
 
