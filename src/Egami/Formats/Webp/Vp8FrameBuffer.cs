@@ -35,8 +35,17 @@ internal sealed unsafe class Vp8FrameBuffer : IDisposable
         OriginC = (ChromaBorder * StrideC) + ChromaBorder;
         _y = new Plane((StrideY * (AlignedHeight + (2 * Border))) + Vp8InterPredict.Slack, memory);
         int chroma = (StrideC * ((AlignedHeight / 2) + (2 * ChromaBorder))) + Vp8InterPredict.Slack;
-        _u = new Plane(chroma, memory);
-        _v = new Plane(chroma, memory);
+        try
+        {
+            _u = new Plane(chroma, memory);
+            _v = new Plane(chroma, memory);
+        }
+        catch
+        {
+            _y.Dispose();
+            _u?.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Gets the display width.</summary>

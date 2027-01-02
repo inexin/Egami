@@ -750,7 +750,13 @@ internal sealed class Vp8lDecoder : IDisposable
             }
 
             // A color cache index: the alphabet only has as many symbols as the cache has slots.
-            pixels[at++] = cache![green - 256 - LengthCodes];
+            uint cached = cache![green - 256 - LengthCodes];
+            pixels[at++] = cached;
+            if (cached == 0)
+            {
+                cache[0] = 0; // Every pixel goes into the cache; only a slot never written gives one that is not there already.
+            }
+
             if (++x == width)
             {
                 x = 0;
