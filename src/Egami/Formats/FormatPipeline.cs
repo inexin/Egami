@@ -262,11 +262,11 @@ internal static class FormatPipeline
         return options.Region is not null || options.MinimumSize is not null;
     }
 
-    /// <summary>Reads the header, then adds what a decoder with the same options would do: its access and working bytes.</summary>
     /// <summary>Gets whether rows come from a whole load because the HDR rendition was asked for.</summary>
     private static bool ReadsHdrWhole(FormatInfo format, ReaderOptions options) =>
         options.Hdr is not null && format.Reader is Jpeg.JpegReader or Avif.AvifReader or Heic.HeicReader or Jxl.JxlReader;
 
+    /// <summary>Reads the header, then adds what a decoder with the same options would do: its access and working bytes.</summary>
     private static RasterInfo ProbeCore(FormatInfo format, EgamiInput input, ReaderOptions options)
     {
         IFormatReader reader = format.Reader!;

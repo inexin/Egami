@@ -37,7 +37,7 @@ internal static class Pfm
             Height = header.Height,
             Layout = layout,
             FrameCount = 1,
-            EstimatedBytes = (long)header.Width * header.Height * layout.BytesPerPixel,
+            EstimatedBytes = ByteEstimate.Of(header.Width, header.Height, layout.BytesPerPixel),
         };
     }
 

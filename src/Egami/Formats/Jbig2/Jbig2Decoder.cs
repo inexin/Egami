@@ -39,7 +39,7 @@ internal sealed class Jbig2CommentShare
     /// <summary>Gets or sets how many comments the pages have listed so far.</summary>
     internal long Listed { get; set; }
 
-    /// <summary>Gets or sets the bytes of text the pages keep from their own comments, each page its own copy.</summary>
+    /// <summary>Gets or sets the bytes the pages keep for their own comments, entry and text, each page its own copy.</summary>
     internal long PageText { get; set; }
 
     /// <summary>Gets the metadata bytes the listed comments hold: a name and a value are two references, besides their text.</summary>
@@ -1251,7 +1251,8 @@ internal sealed class Jbig2Decoder
 
         for (int i = before; i < page.Comments.Count; i++)
         {
-            _share.PageText += sizeof(char) * ((long)page.Comments[i].Key.Length + page.Comments[i].Value.Length);
+            // Beyond its text, as for a shared one: an entry of two references, so even empty comments count.
+            _share.PageText += (2 * IntPtr.Size) + (sizeof(char) * ((long)page.Comments[i].Key.Length + page.Comments[i].Value.Length));
         }
 
         _budget.Limits.CheckMetadataBytes(_share.Bytes);

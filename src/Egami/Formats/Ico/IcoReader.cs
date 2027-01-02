@@ -34,10 +34,7 @@ internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMult
     {
         return Run(input, options, (directory, data) =>
         {
-            IcoDirectory.Entry entry = directory.Candidates(options)[0];
-            RasterMetadata metadata = entry.Encoding == IcoEntryEncoding.Png
-                ? WithInput(input, data.Slice(entry.Offset, entry.Size), sub => PngReader.Instance.ReadMetadata(sub, Inner(options)))
-                : BmpMetadata(input, data.Span.Slice(entry.Offset, entry.Size), options);
+            (RasterMetadata metadata, IcoDirectory.Entry entry, WarningList skipped) = EntryMetadata(input, directory, data, options);
             metadata.FormatDetails = new IcoDetails
             {
                 Index = entry.Index,
@@ -47,8 +44,31 @@ internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMult
                 Entries = directory.PublicEntries,
             };
             metadata.WarningList.Prepend(directory.Warnings);
+            metadata.WarningList.AddRange(skipped);
             return metadata;
         });
+    }
+
+    /// <summary>The metadata of the first candidate whose header reads, as <see cref="ReadEntry"/> picks the one to decode.</summary>
+    private static (RasterMetadata Metadata, IcoDirectory.Entry Entry, WarningList Skipped) EntryMetadata(EgamiInput input, IcoDirectory directory, ReadOnlyMemory<byte> data, ReaderOptions options)
+    {
+        IReadOnlyList<IcoDirectory.Entry> candidates = directory.Candidates(options);
+        WarningList skipped = new();
+        for (int i = 0; ; i++)
+        {
+            IcoDirectory.Entry entry = candidates[i];
+            try
+            {
+                RasterMetadata metadata = entry.Encoding == IcoEntryEncoding.Png
+                    ? WithInput(input, data.Slice(entry.Offset, entry.Size), sub => PngReader.Instance.ReadMetadata(sub, Inner(options)))
+                    : BmpMetadata(input, data.Span.Slice(entry.Offset, entry.Size), options);
+                return (metadata, entry, skipped);
+            }
+            catch (CorruptDataException e) when (options.Recovery != RecoveryMode.Strict && i + 1 < candidates.Count && options is not IcoReaderOptions { Entry: not null })
+            {
+                skipped.Add("Ico.EntryDamaged", $"Entry {entry.Index} could not be read ({e.Message}); entry {candidates[i + 1].Index} was read instead.", e);
+            }
+        }
     }
 
     /// <summary>What a BMP entry's header says: the resolution, and from version 4 on the color space.</summary>

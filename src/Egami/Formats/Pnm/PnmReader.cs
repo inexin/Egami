@@ -86,7 +86,7 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
             Layout = layout,
             FrameCount = 1,
             HasMetadata = header.Comments.Count > 0,
-            EstimatedBytes = (long)header.Width * header.Height * layout.BytesPerPixel,
+            EstimatedBytes = ByteEstimate.Of(header.Width, header.Height, layout.BytesPerPixel),
             Access = RasterAccess.Streamed,
             WorkingBytes = WorkingBytes(header),
         };

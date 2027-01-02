@@ -72,7 +72,7 @@ internal sealed class IcnsReader : IFormatReader, IRowSourceReader, IMultiImageR
                 FrameCount = 1,
                 ImageCount = directory.Entries.Count,
                 HasMetadata = false,
-                EstimatedBytes = (long)entry.Width * entry.Height * 4,
+                EstimatedBytes = ByteEstimate.Of(entry.Width, entry.Height, 4),
             };
         });
     }

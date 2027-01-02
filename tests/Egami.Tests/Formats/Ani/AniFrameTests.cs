@@ -71,6 +71,49 @@ public class AniFrameTests
     }
 
     [Fact]
+    public void MetadataAloneTriesADamagedPictureOnce()
+    {
+        // A bitmap whose bit masks overlap, shown by every step.
+        byte[] dib = new byte[40 + 12 + (512 * 512 * 4)];
+        WriteHeader(dib, 512, 512, 32, 3);
+        dib.AsSpan(40, 12).Fill(0xFF);
+        AniBuilder builder = new() { Sequence = new int[200] };
+        builder.Frames.Add(dib);
+        byte[] file = builder.Build();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+
+        Raster.ReadMetadata(file);
+
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 20 * dib.Length);
+    }
+
+    [Fact]
+    public void AOneBitHuffmanFrameHasNoBitMasks()
+    {
+        const int Width = 32, Height = 4;
+        byte[] packed = [0xFF, 0xFF, 0, 0, 0x0F, 0x0F, 0x0F, 0x0F, 0, 0, 0xFF, 0xFF, 0xF0, 0xF0, 0xF0, 0xF0];
+        byte[] coded = Egami.Formats.Tiff.CcittEncoder.Encode(packed, Width, Height, group4: false, endOfLine: true, endOfBlock: true);
+        byte[] dib = new byte[40 + 8 + coded.Length];
+        WriteHeader(dib, Width, Height, 1, 3);
+        dib.AsSpan(40, 3).Fill(0xFF);
+        coded.CopyTo(dib, 48);
+        AniBuilder builder = new() { Flags = 0 };
+        builder.Frames.Add(dib);
+        ReaderOptions strict = new() { Recovery = RecoveryMode.Strict };
+
+        using Raster<Rgba8> ani = Raster.Load<Rgba8>(builder.Build(), options: strict);
+
+        for (int y = 0; y < Height; y++)
+        {
+            for (int x = 0; x < Width; x++)
+            {
+                bool set = (packed[((Height - 1 - y) * 4) + (x / 8)] & (0x80 >> (x % 8))) != 0;
+                Assert.Equal(set ? new Rgba8(0, 0, 0, 255) : new Rgba8(255, 255, 255, 255), ani.Row(y)[x]);
+            }
+        }
+    }
+
+    [Fact]
     public void ACoreHeaderFrameHasNoResolution()
     {
         byte[] dib = new byte[12 + (16 * 16 * 3)];

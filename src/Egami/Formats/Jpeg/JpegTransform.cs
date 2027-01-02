@@ -761,6 +761,7 @@ internal static class JpegTransformer
                 offset += _h[c] * _v[c];
             }
 
+            int unit = BlocksPerMcu; // sums on each read
             for (int by = 0; by < high; by++)
             {
                 if (by % _v[i] == 0)
@@ -770,7 +771,7 @@ internal static class JpegTransformer
 
                 for (int bx = 0; bx < wide; bx++)
                 {
-                    yield return (((bx / _h[i]) * BlocksPerMcu) + offset + ((by % _v[i]) * _h[i]) + (bx % _h[i])) * 64;
+                    yield return (((bx / _h[i]) * unit) + offset + ((by % _v[i]) * _h[i]) + (bx % _h[i])) * 64;
                 }
             }
         }

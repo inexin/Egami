@@ -49,8 +49,15 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
     private static void CopyFirstColor(EgamiInput input, AniFile file, ReaderOptions options, RasterMetadata metadata)
     {
         Size target = Choose(file, options);
+        HashSet<int> tried = [];
         foreach (int index in file.Sequence)
         {
+            // Many steps may show one picture: it is tried once.
+            if (!tried.Add(index))
+            {
+                continue;
+            }
+
             AniFile.Picture picture = file.Pictures[index];
             ReadOnlyMemory<byte> bytes = file.Data.Slice(picture.Offset, picture.Length);
             try

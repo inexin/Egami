@@ -29,6 +29,19 @@ public class Jbig2SizeTests
         Assert.Throws<LimitExceededException>(() => Raster.LoadAll(file, context));
     }
 
+    [Fact]
+    public void EachKeptCommentCountsBesideItsText()
+    {
+        byte[] information = [0, 0, 0, 8, 0, 0, 0, 8, .. new byte[11]];
+        byte[] comments = [0x20, 0, 0, 0, .. Encoding.Latin1.GetBytes(string.Concat(Enumerable.Repeat("k\0v\0", 40))), 0];
+        byte[] file = [0x97, 0x4A, 0x42, 0x32, 0x0D, 0x0A, 0x1A, 0x0A, 1, 0, 0, 0, 1, .. Segment(0, 48, information), .. Segment(1, 62, comments), .. Segment(2, 49, [])];
+
+        // 40 comments of two characters are 160 bytes of text and 640 of entries.
+        EgamiContext context = new() { Limits = new SafetyLimits { MaxMetadataBytes = 600 } };
+
+        Assert.Throws<LimitExceededException>(() => Raster.LoadAll(file, context));
+    }
+
     private static byte[] Segment(int number, int type, byte[] data)
     {
         byte[] head = new byte[11];

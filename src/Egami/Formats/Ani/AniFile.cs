@@ -581,7 +581,7 @@ internal sealed record RawFrame(RawFrameKind Kind, int Width, int Height, int Bi
         }
 
         int palette = bits <= 8 ? (colorsUsed == 0 || colorsUsed > 1u << bits ? 1 << bits : (int)colorsUsed) : (int)Math.Min(colorsUsed, 256);
-        int masks = headerSize != 40 ? 0 : compression == 3 ? 12 : compression == 6 ? 16 : 0;
+        int masks = headerSize != 40 || bits is not (16 or 32) ? 0 : compression == 3 ? 12 : compression == 6 ? 16 : 0;
         long pixels = headerSize + masks + ((long)palette * (core ? 3 : 4));
         if (pixels >= bytes.Length)
         {
