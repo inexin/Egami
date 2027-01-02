@@ -121,7 +121,7 @@ internal sealed class RawDeveloper
 
         if (cfa is not null && _options.LuminanceNoiseReduction > 0)
         {
-            RawDenoise.Mosaic(mosaic, aw, ah, cfa, frame.NoiseProfile, _options.LuminanceNoiseReduction / 100.0, parallel, input);
+            RawDenoise.Mosaic(mosaic, aw, ah, cfa, frame.NoiseProfile, _options.LuminanceNoiseReduction / 100.0, parallel);
         }
 
         RawCamera camera = WhiteBalance(mosaic.Span, aw, ah, samples, cfa);
@@ -164,12 +164,12 @@ internal sealed class RawDeveloper
 
         if (_options.LensCorrections && !HasLensOpcodes(frame.Opcodes3))
         {
-            LensProfile = CorrectLens(rgb, pw, ph, parallel, input);
+            LensProfile = CorrectLens(rgb, pw, ph, parallel);
         }
         else if (_options.LensCorrections && frame.InCameraLens is string fromCamera)
         {
             // The camera's own data beats a profile; lateral chromatic aberration, which it does not cover, stays on request.
-            LensProfile = AutoCa(rgb, pw, ph, parallel, input) is string measured ? $"{fromCamera}; {measured}" : fromCamera;
+            LensProfile = AutoCa(rgb, pw, ph, parallel) is string measured ? $"{fromCamera}; {measured}" : fromCamera;
         }
 
         RawHighlights.Apply(rgb, pw, ph, camera.Multipliers, _options.Highlights, parallel);
@@ -204,30 +204,30 @@ internal sealed class RawDeveloper
     private static bool HasLensOpcodes(byte[]? list) => list is not null && DngOpcodes.Ids(list).Exists(id => id is DngOpcodes.WarpRectilinear or DngOpcodes.WarpFisheye or DngOpcodes.FixVignetteRadial);
 
     /// <summary>Corrects the lens from a runtime profile that matches the camera and lens, when one does.</summary>
-    private string? CorrectLens(Memory<float> rgb, int width, int height, ParallelOptions parallel, EgamiInput input)
+    private string? CorrectLens(Memory<float> rgb, int width, int height, ParallelOptions parallel)
     {
         RawFrame frame = _frame;
         if (frame.FocalLength is not double focal || string.IsNullOrWhiteSpace(frame.LensModel) || (_options.LensProfiles.Count == 0 && !RawLensProfiles.HasSystemProfiles))
         {
-            return AutoCa(rgb, width, height, parallel, input);
+            return AutoCa(rgb, width, height, parallel);
         }
 
         List<RawLensProfile> profiles = RawLensProfiles.Load(_options.LensProfiles, _warnings, frame.LensModel);
         double? cameraCrop = frame.FocalLength35 is double f35 && focal > 0 ? f35 / focal : null;
         if (RawLensProfiles.Match(profiles, frame.Make, frame.Model, frame.LensModel, cameraCrop) is not RawLensProfile profile)
         {
-            return AutoCa(rgb, width, height, parallel, input);
+            return AutoCa(rgb, width, height, parallel);
         }
 
         double crop = cameraCrop ?? profile.CropFactor;
-        string? applied = RawLens.Apply(rgb, width, height, Output, profile, focal, frame.FNumber ?? 0, frame.FocusDistance ?? 1000, crop, parallel, input);
+        string? applied = RawLens.Apply(rgb, width, height, Output, profile, focal, frame.FNumber ?? 0, frame.FocusDistance ?? 1000, crop, parallel);
         return applied is null ? null : $"{(profile.Format == RawLensFormat.Lcp ? "Adobe" : "Lensfun")}: {(profile.Maker.Length > 0 ? profile.Maker + " " : "")}{profile.Lens} ({applied})";
     }
 
     /// <summary>Corrects lateral chromatic aberration measured from the image itself, for a file nothing else corrects, when asked.</summary>
-    private string? AutoCa(Memory<float> rgb, int width, int height, ParallelOptions parallel, EgamiInput input)
+    private string? AutoCa(Memory<float> rgb, int width, int height, ParallelOptions parallel)
     {
-        return _options.AutoChromaticAberration && RawAutoCa.Apply(rgb, width, height, parallel, input) is (double red, double blue)
+        return _options.AutoChromaticAberration && RawAutoCa.Apply(rgb, width, height, parallel) is (double red, double blue)
             ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Automatic lateral chromatic aberration (red × {red:F5}, blue × {blue:F5})")
             : null;
     }

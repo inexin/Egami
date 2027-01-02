@@ -905,7 +905,7 @@ internal static class DngWriter
         {
             // A half-size develop feeds previews of 1024 pixels at most, where colour noise reduction shows nothing but costs most
             // of the time; a full preview gets the default develop.
-            RawDeveloper developer = new(frame, half ? new RawReaderOptions { ColorNoiseReduction = 0 } : new RawReaderOptions(), half, ColorProfile.Srgb, warnings);
+            RawDeveloper developer = new(frame, half ? new RawReaderOptions { ColorNoiseReduction = 0 } : new RawReaderOptions(), half && frame.Cfa is not null, ColorProfile.Srgb, warnings);
             Raster<Rgb8> raster = Raster.Create<Rgb8>(developer.Output.Width, developer.Output.Height, context);
             try
             {

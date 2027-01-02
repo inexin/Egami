@@ -15,14 +15,9 @@ internal static class RawDenoise
     private static readonly float[] Attenuation = [0.8908f, 0.2007f, 0.0856f, 0.0413f, 0.0205f];
 
     /// <summary>Shrinks the noise of a mosaic, <paramref name="amount"/> 0 to 1, in the raw domain.</summary>
-    public static void Mosaic(Memory<float> mosaic, int width, int height, RawCfa cfa, double[]? noiseProfile, double amount, ParallelOptions parallel, EgamiInput? input = null)
+    public static void Mosaic(Memory<float> mosaic, int width, int height, RawCfa cfa, double[]? noiseProfile, double amount, ParallelOptions parallel)
     {
         int positions = cfa.Rows * cfa.Columns;
-
-        // Each position being worked on holds its plane and the four of Shrink.
-        int atOnce = parallel.MaxDegreeOfParallelism > 0 ? Math.Min(positions, parallel.MaxDegreeOfParallelism) : positions;
-        long planeSize = (long)((width + cfa.Columns - 1) / cfa.Columns) * ((height + cfa.Rows - 1) / cfa.Rows);
-        input?.CheckMemory(atOnce * 5 * planeSize * sizeof(float));
         float k = (float)(amount * 3);
         RawParallel.For(0, positions, parallel, p =>
         {
@@ -76,8 +71,7 @@ internal static class RawDenoise
         }
 
         int count = width * height;
-        // The two chroma planes and the four of Shrink.
-        input.CheckMemory((long)count * sizeof(float) * 6);
+        input.CheckMemory((long)count * 4 * 2);
         float[] c1 = ArrayPool<float>.Shared.Rent(count);
         float[] c2 = ArrayPool<float>.Shared.Rent(count);
         try

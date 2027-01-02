@@ -110,7 +110,7 @@ internal static class DngOpcodes
             case WarpFisheye:
                 if (lens)
                 {
-                    Warp(p, plane, id == WarpFisheye, input);
+                    Warp(p, plane, id == WarpFisheye);
                 }
 
                 return true;
@@ -313,7 +313,7 @@ internal static class DngOpcodes
     }
 
     /// <summary>WarpRectilinear (radial and tangential terms) and WarpFisheye: each output pixel samples the source where the model maps it.</summary>
-    private static void Warp(Params p, RawPlane plane, bool fisheye, EgamiInput input)
+    private static void Warp(Params p, RawPlane plane, bool fisheye)
     {
         int n = (int)p.U32();
         if (n is < 1 or > 16)
@@ -335,8 +335,6 @@ internal static class DngOpcodes
         double cx = p.F64(), cy = p.F64();
         (double ox, double oy, double scale) = Center(plane, cx, cy);
         int planes = plane.Planes, width = plane.Width, height = plane.Height;
-        // The copy the warp reads from counts against the load's memory, as the plane does.
-        input.CheckMemory((long)width * height * planes * sizeof(float));
         using PooledFloats rented = new(width * height * planes);
         float[] source = rented.Values;
         plane.Values.Span[..(width * height * planes)].CopyTo(source);

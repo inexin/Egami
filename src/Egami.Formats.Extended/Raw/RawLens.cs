@@ -18,7 +18,7 @@ internal static class RawLens
     /// Corrects the plane, measuring from the part of it that is output (<paramref name="frame"/>, the default crop: the image the
     /// profiles were made for); returns what it applied, or <see langword="null"/> when the profile had nothing for this shot.
     /// </summary>
-    public static string? Apply(Memory<float> rgb, int width, int height, Rect frame, RawLensProfile profile, double focal, double aperture, double distance, double cropFactor, ParallelOptions parallel, EgamiInput? input = null)
+    public static string? Apply(Memory<float> rgb, int width, int height, Rect frame, RawLensProfile profile, double focal, double aperture, double distance, double cropFactor, ParallelOptions parallel)
     {
         RawLensSample? distortion = Interpolate(profile.Distortion, focal, 0, distance);
         RawLensSample? tca = Interpolate(profile.Tca, focal, 0, distance);
@@ -48,7 +48,6 @@ internal static class RawLens
         {
             // Adobe's camera model keeps the frame's scale; Lensfun's corrections are used with automatic scaling.
             double zoom = profile.Format == RawLensFormat.Lcp ? 1 : Zoom(g, distortion, tca, frame, width, height);
-            input?.CheckMemory((long)width * height * 3 * sizeof(float));
             using PooledFloats rented = new(width * height * 3);
             float[] source = rented.Values;
             rgb.Span[..(width * height * 3)].CopyTo(source);

@@ -17,7 +17,7 @@ internal static class RawAutoCa
     private const int MaxPoints = 50_000;
 
     /// <summary>Corrects the plane in place; returns the scales of red and blue it applied, or <see langword="null"/>.</summary>
-    public static (double Red, double Blue)? Apply(Memory<float> rgb, int width, int height, ParallelOptions parallel, EgamiInput? input = null)
+    public static (double Red, double Blue)? Apply(Memory<float> rgb, int width, int height, ParallelOptions parallel)
     {
         if (width < 64 || height < 64)
         {
@@ -25,9 +25,6 @@ internal static class RawAutoCa
         }
 
         int count = width * height * 3;
-
-        // The two planes here and the copy Detail smooths from are all held at once.
-        input?.CheckMemory(3L * count * sizeof(float));
         using PooledFloats detail = new(count);
         using PooledFloats work = new(count);
         return Correct(rgb, width, height, parallel, detail.Values, work.Values);
