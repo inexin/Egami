@@ -42,16 +42,7 @@ internal static class ExifStrings
         }
 
         ReadOnlySpan<byte> code = bytes[..8], text = bytes[8..];
-
-        // The codes EXIF names, also as some writers spell them, and eight zeros for text of an unsaid kind; anything else is the
-        // text itself.
-        bool unicode = IsCode(code, UnicodeCode), jis = IsCode(code, JisCode);
-        if (!unicode && !jis && !IsCode(code, AsciiCode) && code.ContainsAnyExcept((byte)0))
-        {
-            return null;
-        }
-
-        if (unicode)
+        if (code.SequenceEqual(UnicodeCode))
         {
             text = text[..(text.Length & ~1)];
             // Some cameras write UTF-16 in the other byte order. The block's order is taken unless its text reads clearly badly.
@@ -60,7 +51,7 @@ internal static class ExifStrings
             return ReadsBetter(other, first) ? other : first;
         }
 
-        if (jis)
+        if (code.SequenceEqual(JisCode))
         {
             try
             {
@@ -85,14 +76,6 @@ internal static class ExifStrings
     public static byte[] EncodeEncoded(string text, bool bigEndian) => Ascii.IsValid(text)
         ? [.. AsciiCode, .. Encoding.ASCII.GetBytes(text)]
         : [.. UnicodeCode, .. (bigEndian ? Encoding.BigEndianUnicode : Encoding.Unicode).GetBytes(text)];
-
-    // Whether the 8 bytes are a character code: its name in any case, followed by a zero and any padding, or by spaces only.
-    private static bool IsCode(ReadOnlySpan<byte> code, ReadOnlySpan<byte> known)
-    {
-        int length = known.IndexOf((byte)0);
-        ReadOnlySpan<byte> rest = code[length..];
-        return Ascii.EqualsIgnoreCase(code[..length], known[..length]) && (rest[0] == 0 || !rest.ContainsAnyExcept((byte)' '));
-    }
 
     private static string TrimZeros(string text) => text.TrimEnd('\0');
 
