@@ -140,9 +140,13 @@ internal static class MaskBlurs
     private static float[] Profile(int start, int count, float from, float to, float sigma)
     {
         float[] profile = new float[count];
+
+        // An edge more than ten sigmas outside the area looks the same from inside, and a very far one has no precision left.
+        double reach = (10.0 * sigma) + 1, low = start - reach, high = start + count + reach;
+        double near = Math.Clamp((double)from, low, high), far = Math.Clamp((double)to, low, high);
         for (int i = 0; i < count; i++)
         {
-            profile[i] = (float)Math.Clamp(Box(start + i, from, to, sigma), 0, 1);
+            profile[i] = (float)Math.Clamp(Box(start + i, near, far, sigma), 0, 1);
         }
 
         return profile;

@@ -318,13 +318,18 @@ public sealed partial class Path
 
     private bool ComputeConvex()
     {
+        ReadOnlySpan<Vector2> outline = _points;
         if (Contours.Count > 1)
         {
             // Two contours are convex only when one of them draws nothing.
             int drawn = 0;
             foreach (Path contour in Contours)
             {
-                drawn += contour.IsEmpty ? 0 : 1;
+                if (!contour.IsEmpty)
+                {
+                    drawn++;
+                    outline = contour._points;
+                }
             }
 
             if (drawn > 1)
@@ -336,7 +341,7 @@ public sealed partial class Path
         // Every point in order, control points included, around the closed polygon: the turns must all go one way, and the
         // direction may reverse at most twice per axis, which rules out stars and spirals whose turns all go one way.
         List<Vector2> polygon = [];
-        foreach (Vector2 point in _points)
+        foreach (Vector2 point in outline)
         {
             if (polygon.Count == 0 || polygon[^1] != point)
             {

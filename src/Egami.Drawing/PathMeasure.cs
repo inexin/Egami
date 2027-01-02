@@ -166,6 +166,11 @@ public sealed class ContourMeasure
     {
         ArgumentNullException.ThrowIfNull(builder);
 
+        if (!(end > start))
+        {
+            return;
+        }
+
         // Length is the exact length rounded to a float, so it can lie just short of it and still means the end.
         AddSegment(builder, (double)start, end >= Length ? ExactLength : end, startWithMove);
     }

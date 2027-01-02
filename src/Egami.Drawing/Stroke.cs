@@ -150,7 +150,7 @@ public sealed record class Stroke
         // A profiled stroke is dashed as it is outlined, each dash with the widths of its stretch.
         if (Dash is not null && (IsHairline || Widths is not { IsOne: false }))
         {
-            path = Dash.Apply(path);
+            path = Dash.Apply(path, Cap == LineCap.Square && !IsHairline ? Width : 0);
         }
 
         if (IsHairline || path.Points.Length == 0)

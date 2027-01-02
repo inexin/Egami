@@ -128,6 +128,7 @@ public abstract record class Paint : Egami.Fonts.Layout.ITextPaint
             Antialias = Antialias,
             Dither = Dither,
             Blur = Blur,
+            Overprint = Overprint,
         };
     }
 

@@ -94,7 +94,7 @@ public sealed record class DashPattern
     }
 
     /// <summary>Returns the path cut into its dashes, each an open contour; the path itself when the pattern is solid or would make too many.</summary>
-    internal Path Apply(Path path)
+    internal Path Apply(Path path, float squareDotWidth = 0)
     {
         if (!TryPlan(path, out double[] lengths, out double phase, out PathMeasure? measure))
         {
@@ -112,9 +112,7 @@ public sealed record class DashPattern
                 }
                 else
                 {
-                    // A zero-length dash is a dot, which round and square caps draw.
-                    System.Numerics.Vector2 dot = contour.GetPosition((float)from);
-                    builder.MoveTo(dot).LineTo(dot);
+                    AddDot(builder, contour, (float)from, squareDotWidth);
                 }
             }
         }
@@ -131,8 +129,25 @@ public sealed record class DashPattern
         return builder.ToPathUnchecked(path.FillRule);
     }
 
+    /// <summary>
+    /// Adds a zero-length dash, a dot that round and square caps draw. With square caps as wide as
+    /// <paramref name="squareDotWidth"/> it is given a very small length along the contour, so the square turns with it.
+    /// </summary>
+    internal static void AddDot(PathBuilder builder, ContourMeasure contour, float at, float squareDotWidth)
+    {
+        System.Numerics.Vector2 dot = contour.GetPosition(at), half = default;
+        if (squareDotWidth > 0)
+        {
+            // Long enough for the stroker to see, also far from the origin, where floats are coarse.
+            float far = MathF.Max(MathF.Abs(dot.X), MathF.Abs(dot.Y));
+            half = contour.GetTangent(at) * MathF.Max(squareDotWidth * 1e-4f, far * 2e-6f);
+        }
+
+        builder.MoveTo(dot - half).LineTo(dot + half);
+    }
+
     /// <summary>Whether a contour's start, at <paramref name="phase"/> in the pattern, lies in a dash.</summary>
-    private static bool IsOnAtStart(double[] lengths, double phase)
+    internal static bool IsOnAtStart(double[] lengths, double phase)
     {
         int index = 0;
         while (phase > 0 && phase >= lengths[index])

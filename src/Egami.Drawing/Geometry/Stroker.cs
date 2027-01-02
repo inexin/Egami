@@ -75,14 +75,30 @@ internal static partial class Stroker
             variable.Laid = false;
             Walk(contour, stroke, half, widest, tolerance, variable, budget, builder);
             variable.LayOnly = false;
+            int before = firstPoint;
             firstPoint = variable.PointBase;
+
+            // A contour of no length is not measured; it stays a dot where the pattern is on at its start, as without a profile.
+            PathMeasure measured = new(contour);
+            if (measured.Contours.Count == 0)
+            {
+                if (measured.Dots is not null && DashPattern.IsOnAtStart(lengths, phase))
+                {
+                    variable.PointBase = before;
+                    Walk(contour, stroke, half, widest, tolerance, variable, budget, builder);
+                    variable.PointBase = firstPoint;
+                }
+
+                continue;
+            }
+
             if (!variable.Laid)
             {
                 continue;
             }
 
             (variable.Curve, variable.Whole) = (variable.Whole, variable.Curve);
-            foreach (ContourMeasure measure in new PathMeasure(contour).Contours)
+            foreach (ContourMeasure measure in measured.Contours)
             {
                 double length = measure.ExactLength;
                 foreach ((double from, double to) in DashPattern.Stretches(length, lengths, phase))
@@ -94,8 +110,7 @@ internal static partial class Stroker
                     }
                     else
                     {
-                        Vector2 dot = measure.GetPosition((float)from);
-                        piece.MoveTo(dot).LineTo(dot);
+                        DashPattern.AddDot(piece, measure, (float)from, stroke.Cap == LineCap.Square ? stroke.Width : 0);
                     }
 
                     variable.Curve.Stretch(variable.Whole, from / length, to / length);

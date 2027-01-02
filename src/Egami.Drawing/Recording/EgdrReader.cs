@@ -44,7 +44,18 @@ internal sealed class EgdrReader
         byte[] data;
         using (MemoryStream copy = new())
         {
-            stream.CopyTo(copy);
+            long most = Math.Min(context.Limits.MaxTotalBytes, Array.MaxLength);
+            byte[] block = new byte[81920];
+            for (int read; (read = stream.Read(block)) > 0;)
+            {
+                if (copy.Length + read > most)
+                {
+                    throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), context.Limits.MaxTotalBytes, copy.Length + read);
+                }
+
+                copy.Write(block, 0, read);
+            }
+
             data = copy.ToArray();
         }
 
@@ -60,13 +71,28 @@ internal sealed class EgdrReader
         }
 
         EgdrReader reader = new(context);
+        bool loaded = false;
         try
         {
-            return reader.Chunks(data);
+            reader.Spend(data.Length);
+            Picture picture = reader.Chunks(data);
+            loaded = true;
+            return picture;
         }
         catch (ArgumentException e)
         {
             throw new CorruptDataException(Format, -1, e.Message, e);
+        }
+        finally
+        {
+            if (!loaded)
+            {
+                // The caller gets no picture, so nothing else can free what was decoded.
+                foreach (Raster image in reader._images)
+                {
+                    image.Dispose();
+                }
+            }
         }
     }
 
@@ -103,13 +129,13 @@ internal sealed class EgdrReader
                 FormatInfo format = payload.Length > 0 && payload.Span[0] == 0x89 ? PngFormat.Info : TiffFormat.Info;
                 Raster image = Raster.Load(payload, format, _context, FirstFrame);
                 _images.Add(image);
-                Spend(length + (image.Width * (long)image.Height * 16));
+                Spend(image.Width * (long)image.Height * 16);
             }
             else if (type == Egdr.EncodedImageChunk)
             {
                 // Drawing decodes the image and keeps it, so it is charged here with its pixels, not only its bytes.
                 EncodedImage encoded = EncodedImage.Load(payload.ToArray(), _context, FirstFrame);
-                Spend(length + (encoded.Width * (long)encoded.Height * encoded.Info.Layout.BytesPerPixel));
+                Spend(encoded.Width * (long)encoded.Height * encoded.Info.Layout.BytesPerPixel);
                 _encoded.Add(encoded);
             }
             else if (type == Egdr.PathChunk)
@@ -1034,7 +1060,11 @@ internal sealed class EgdrReader
 
         private Vector2 ReadPoint() => new(F32(), F32());
 
-        private RectF ReadRect() => new(F32(), F32(), F32(), F32());
+        private RectF ReadRect()
+        {
+            RectF rect = new(F32(), F32(), F32(), F32());
+            return rect.IsFinite ? rect : throw Problem("a rectangle is not finite.");
+        }
 
         private Matrix3x2 ReadMatrix()
         {

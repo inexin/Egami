@@ -445,7 +445,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
             bool variable = !stroke.IsHairline && stroke.Widths is { IsOne: false };
             if (stroke.Dash is not null && !variable)
             {
-                path = stroke.Dash.Apply(path);
+                path = stroke.Dash.Apply(path, stroke.Cap == LineCap.Square && !stroke.IsHairline ? stroke.Width : 0);
             }
 
             float deviceWidth = stroke.Width * MathF.Sqrt(MathF.Abs(m.GetDeterminant()));
@@ -567,6 +567,8 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     internal float BlurScale { get; set; } = 1;
 
     internal override float MaskBlurScale => BlurScale;
+
+    private protected override CanvasOptions? OffsetOptions => _pixelOffset ? new CanvasOptions { PixelOffset = PixelOffset.None } : null;
 
     private MaskBlur Scaled(MaskBlur blur) => BlurScale == 1 || blur.Sigma <= 0 ? blur : new MaskBlur(MathF.Min(blur.Sigma * BlurScale, MaskBlur.MaxSigma), blur.Style);
 

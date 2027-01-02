@@ -445,7 +445,7 @@ public abstract record class PathEffect
             foreach (ContourMeasure c in measure.Contours)
             {
                 // A closed contour's end is its start, which already has the first copy.
-                double length = c.ExactLength, limit = c.IsClosed ? length * (1 - 1e-9) : length;
+                double length = c.ExactLength, limit = c.IsClosed ? length * (1 - 1e-6) : length;
                 for (double d = phase; d <= limit; d += Advance)
                 {
                     switch (Style)
@@ -589,6 +589,7 @@ public abstract record class PathEffect
             }
 
             PathBuilder builder = new();
+            long placed = 0, points = Math.Max(1, Shape.Points.Length);
             // Cells are counted with integers: far from the origin, a float coordinate plus one is the same float.
             for (int j = 0; j < (int)rows; j++)
             {
@@ -597,6 +598,12 @@ public abstract record class PathEffect
                     Vector2 point = Vector2.Transform(new Vector2((float)(left + i), (float)(top + j)), Lattice);
                     if (path.Contains(point))
                     {
+                        // As many points as Stamp allows.
+                        if (++placed * points > MaxPieces * 10L)
+                        {
+                            return path;
+                        }
+
                         builder.AddPath(Shape, Matrix3x2.CreateTranslation(point));
                     }
                 }

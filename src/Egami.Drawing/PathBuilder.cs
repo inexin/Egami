@@ -196,7 +196,16 @@ public sealed class PathBuilder
             sweep -= 2 * Math.PI;
         }
 
-        AppendArc(new Vector2((float)cx, (float)cy), new Vector2((float)rx, (float)ry), (float)phi, theta1, sweep, end);
+        // A far center does not fit a float well enough to add the ellipse's offsets to it.
+        if (Math.Max(rx, ry) > 1e5)
+        {
+            AppendWideArc(start, rx, ry, sinPhi, cosPhi, theta1, sweep, end);
+        }
+        else
+        {
+            AppendArc(new Vector2((float)cx, (float)cy), new Vector2((float)rx, (float)ry), (float)phi, theta1, sweep, end);
+        }
+
         return this;
     }
 
@@ -620,6 +629,34 @@ public sealed class PathBuilder
         // The last point is exactly the requested end, not its rounding through the angles.
         _arc[^1] = end;
         AppendCubics(_arc);
+    }
+
+    // As AppendArc, with each point measured in doubles from where the arc starts rather than from its center.
+    private void AppendWideArc(Vector2 start, double rx, double ry, double sin, double cos, double from, double sweep, Vector2 end)
+    {
+        int segments = Math.Max(1, (int)Math.Ceiling((Math.Abs(sweep) / (Math.PI / 2)) - 1e-9));
+        double step = sweep / segments, handle = 4.0 / 3.0 * Math.Tan(step / 4);
+        (double sinFrom, double cosFrom) = Math.SinCos(from);
+        _arc.Clear();
+        double a = from;
+        for (int i = 0; i < segments; i++)
+        {
+            double b = i == segments - 1 ? from + sweep : a + step;
+            _arc.Add(At(a, handle));
+            _arc.Add(At(b, -handle));
+            _arc.Add(At(b, 0));
+            a = b;
+        }
+
+        _arc[^1] = end;
+        AppendCubics(_arc);
+
+        Vector2 At(double angle, double along)
+        {
+            (double s, double c) = Math.SinCos(angle);
+            double x = rx * (c - cosFrom - (along * s)), y = ry * (s - sinFrom + (along * c));
+            return start + new Vector2((float)((x * cos) - (y * sin)), (float)((x * sin) + (y * cos)));
+        }
     }
 
     private void AppendCubics(List<Vector2> points)

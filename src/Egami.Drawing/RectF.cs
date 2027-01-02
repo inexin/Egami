@@ -156,10 +156,12 @@ public readonly record struct RectF(float X, float Y, float Width, float Height)
             return default;
         }
 
-        int left = (int)Math.Clamp(MathF.Floor(X), int.MinValue / 2, int.MaxValue / 2);
-        int top = (int)Math.Clamp(MathF.Floor(Y), int.MinValue / 2, int.MaxValue / 2);
-        int right = (int)Math.Clamp(MathF.Ceiling(Right), int.MinValue / 2, int.MaxValue / 2);
-        int bottom = (int)Math.Clamp(MathF.Ceiling(Bottom), int.MinValue / 2, int.MaxValue / 2);
+        // Edges within a billion, so the width and height between two of them fit an int.
+        const float Far = 1e9f;
+        int left = (int)Math.Clamp(MathF.Floor(X), -Far, Far);
+        int top = (int)Math.Clamp(MathF.Floor(Y), -Far, Far);
+        int right = (int)Math.Clamp(MathF.Ceiling(Right), -Far, Far);
+        int bottom = (int)Math.Clamp(MathF.Ceiling(Bottom), -Far, Far);
         return new Rect(left, top, right - left, bottom - top);
     }
 }
