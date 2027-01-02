@@ -17,7 +17,7 @@ internal static class RawAutoCa
     private const int MaxPoints = 50_000;
 
     /// <summary>Corrects the plane in place; returns the scales of red and blue it applied, or <see langword="null"/>.</summary>
-    public static (double Red, double Blue)? Apply(Memory<float> rgb, int width, int height, ParallelOptions parallel)
+    public static (double Red, double Blue)? Apply(Memory<float> rgb, int width, int height, ParallelOptions parallel, EgamiInput? input = null)
     {
         if (width < 64 || height < 64)
         {
@@ -25,17 +25,12 @@ internal static class RawAutoCa
         }
 
         int count = width * height * 3;
-        float[] detail = ArrayPool<float>.Shared.Rent(count);
-        float[] work = ArrayPool<float>.Shared.Rent(count);
-        try
-        {
-            return Correct(rgb, width, height, parallel, detail, work);
-        }
-        finally
-        {
-            ArrayPool<float>.Shared.Return(detail);
-            ArrayPool<float>.Shared.Return(work);
-        }
+
+        // The two planes here and the copy Detail smooths from are all held at once.
+        input?.CheckMemory(3L * count * sizeof(float));
+        using PooledFloats detail = new(count);
+        using PooledFloats work = new(count);
+        return Correct(rgb, width, height, parallel, detail.Values, work.Values);
     }
 
     private static (double Red, double Blue)? Correct(Memory<float> rgb, int width, int height, ParallelOptions parallel, float[] detail, float[] work)
@@ -91,7 +86,8 @@ internal static class RawAutoCa
     private static void Detail(ReadOnlySpan<float> rgb, int width, int height, ParallelOptions parallel, float[] detail, float[] across)
     {
         int count = width * height * 3;
-        float[] source = ArrayPool<float>.Shared.Rent(count);
+        using PooledFloats rented = new(count);
+        float[] source = rented.Values;
         rgb[..count].CopyTo(source);
         RawParallel.For(0, height, parallel, y =>
         {
@@ -127,7 +123,6 @@ internal static class RawAutoCa
                 }
             }
         });
-        ArrayPool<float>.Shared.Return(source);
     }
 
     /// <summary>
