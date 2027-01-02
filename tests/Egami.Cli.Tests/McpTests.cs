@@ -64,6 +64,9 @@ public sealed class McpTests : IAsyncDisposable
             Assert.False(tool.ProtocolTool.InputSchema.GetProperty("additionalProperties").GetBoolean());
             Assert.False(string.IsNullOrWhiteSpace(tool.Description));
             Assert.Equal(!ToolCatalog.Find(tool.Name)!.Writes, tool.ProtocolTool.Annotations!.ReadOnlyHint);
+
+            // Whatever writes may replace a file that is there.
+            Assert.Equal(ToolCatalog.Find(tool.Name)!.Writes ? true : null, tool.ProtocolTool.Annotations.DestructiveHint);
         }
 
         foreach ((string tool, string argument) in (ReadOnlySpan<(string, string)>)[("rotate", "angle"), ("flip", "direction"), ("text", "text"), ("overlay", "image")])
@@ -316,6 +319,44 @@ public sealed class McpTests : IAsyncDisposable
         // --allow replaces the working folder rather than adding to it.
         CallToolResult here = await client.CallToolAsync("info", new Dictionary<string, object?> { ["inputs"] = new[] { _tool.PathOf(_tool.Copy(Png)) } }, cancellationToken: Token);
         Assert.True(here.IsError);
+    }
+
+    [Fact]
+    public async Task RootsThatChangeWhileTheyAreReadAreReadAgain()
+    {
+        using Tool closed = new();
+        McpClient? connected = null;
+        int asked = 0;
+#pragma warning disable MCP9005
+        McpClientOptions options = new()
+        {
+            ProtocolVersion = "2025-06-18",
+            Capabilities = new ClientCapabilities { Roots = new RootsCapability { ListChanged = true } },
+            Handlers = new McpClientHandlers
+            {
+                RootsHandler = async (_, token) =>
+                {
+                    List<Root> roots = [new Root { Uri = new Uri(_tool.Folder).AbsoluteUri }];
+                    if (Interlocked.Increment(ref asked) == 1)
+                    {
+                        // A folder closed between the answer and the server's use of it.
+                        roots.Add(new Root { Uri = new Uri(closed.Folder).AbsoluteUri });
+                        await connected!.SendNotificationAsync(NotificationMethods.RootsListChangedNotification, cancellationToken: token);
+                        await Task.Delay(500, token);
+                    }
+
+                    return new ListRootsResult { Roots = roots };
+                },
+#pragma warning restore MCP9005
+            },
+        };
+        connected = await Connect(options);
+        string png = closed.Copy(Png);
+
+        CallToolResult result = await connected.CallToolAsync("info", new Dictionary<string, object?> { ["inputs"] = new[] { closed.PathOf(png) } }, cancellationToken: Token);
+
+        Assert.True(result.IsError, Text(result));
+        Assert.Equal(2, asked);
     }
 
     [Fact]
@@ -624,7 +665,9 @@ public sealed class McpTests : IAsyncDisposable
     private static List<string> Written(CallToolResult result) => [.. result.StructuredContent!.Value.GetProperty("written").EnumerateArray().Select(e => e.GetString()!)];
 
     /// <summary>Starts egami mcp in this process on a pair of pipes and connects the SDK's client to it.</summary>
-    private async Task<McpClient> Connect(params string[] options)
+    private Task<McpClient> Connect(params string[] options) => Connect(null, options);
+
+    private async Task<McpClient> Connect(McpClientOptions? clientOptions, params string[] options)
     {
         AnonymousPipeServerStream toServer = new(PipeDirection.Out);
         AnonymousPipeClientStream serverIn = new(PipeDirection.In, toServer.ClientSafePipeHandle);
@@ -633,7 +676,7 @@ public sealed class McpTests : IAsyncDisposable
         StringWriter error = new();
         CliConsole console = new(() => serverIn, () => serverOut, TextWriter.Null, TextWriter.Synchronized(error));
         Task<int> server = Task.Run(() => Cli.Run(["mcp", .. options], console, _tool.Folder, _ => null));
-        McpClient client = await McpClient.CreateAsync(new StreamClientTransport(toServer, fromServer), cancellationToken: Token);
+        McpClient client = await McpClient.CreateAsync(new StreamClientTransport(toServer, fromServer), clientOptions, cancellationToken: Token);
         _servers.Add(new Server(client, server, [toServer, fromServer, serverIn, serverOut]));
         return client;
     }

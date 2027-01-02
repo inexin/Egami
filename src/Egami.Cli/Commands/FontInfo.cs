@@ -314,13 +314,14 @@ internal static class FontInfo
                 output.WriteLine($"  font {f.Index}:");
             }
 
-            output.WriteLine($"{indent}name: {face.FullName} ({face.PostScriptName})");
-            output.WriteLine($"{indent}family: {face.FamilyName}, style: {face.SubfamilyName}");
+            // The font's own text: nothing in it may act on the terminal.
+            output.WriteLine($"{indent}name: {CredentialsCommands.Safe(face.FullName)} ({CredentialsCommands.Safe(face.PostScriptName)})");
+            output.WriteLine($"{indent}family: {CredentialsCommands.Safe(face.FamilyName)}, style: {CredentialsCommands.Safe(face.SubfamilyName)}");
             foreach ((string name, string value) in f.Names)
             {
                 if (name is "version" or "copyright" or "designer" or "manufacturer" or "license" or "licenseUrl")
                 {
-                    string shown = value.ReplaceLineEndings(" ");
+                    string shown = CredentialsCommands.Safe(value.ReplaceLineEndings(" "));
                     output.WriteLine($"{indent}{name}: {(shown.Length > 120 ? shown[..117] + "..." : shown)}");
                 }
             }
@@ -329,13 +330,13 @@ internal static class FontInfo
             output.WriteLine($"{indent}outlines: {f.Outlines}{color}; {face.GlyphCount:N0} glyphs; {face.UnitsPerEm} units per em");
             if (face.IsVariable)
             {
-                output.WriteLine($"{indent}axes: {string.Join(", ", face.VariationAxes.Select(a => $"{a.Tag} {Number(a.Min)}-{Number(a.Max)} (default {Number(a.Default)})"))}; {face.NamedInstances.Count} named instances");
+                output.WriteLine($"{indent}axes: {string.Join(", ", face.VariationAxes.Select(a => $"{CredentialsCommands.Safe(a.Tag.ToString())} {Number(a.Min)}-{Number(a.Max)} (default {Number(a.Default)})"))}; {face.NamedInstances.Count} named instances");
             }
 
             output.WriteLine($"{indent}embedding: {Embedding(face.Embedding)}");
             if (f.Tables.Count > 0)
             {
-                output.WriteLine($"{indent}tables ({f.Tables.Count}): {string.Join(" ", f.Tables.Select(t => t.Tag.TrimEnd()))}");
+                output.WriteLine($"{indent}tables ({f.Tables.Count}): {string.Join(" ", f.Tables.Select(t => CredentialsCommands.Safe(t.Tag.TrimEnd())))}");
             }
 
             output.WriteLine($"{indent}characters: {f.Codes.Count:N0} in {f.Blocks.Count} blocks");

@@ -115,24 +115,24 @@ public class XmpStruct
         Put(name, value);
     }
 
-    /// <summary>Sets a field to an array, replacing what was there. An array that already belongs elsewhere is copied.</summary>
+    /// <summary>Sets a field to an array, replacing what was there. An array that already belongs elsewhere, or that holds this structure, is copied.</summary>
     /// <param name="name">The field.</param>
     /// <param name="value">The array.</param>
     /// <exception cref="ArgumentException"><paramref name="name"/> is not an XMP property name: a namespace URI and an XML name.</exception>
     public void Set(XmpName name, XmpArray value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        Put(name, value.Owner is null ? value : value.Copy());
+        Put(name, value.Owner is null && !XmpValues.Holds(value, this) ? value : value.Copy());
     }
 
-    /// <summary>Sets a field to a structure, replacing what was there. A structure that already belongs elsewhere is copied.</summary>
+    /// <summary>Sets a field to a structure, replacing what was there. A structure that already belongs elsewhere, or that holds this one, is copied.</summary>
     /// <param name="name">The field.</param>
     /// <param name="value">The structure.</param>
     /// <exception cref="ArgumentException"><paramref name="name"/> is not an XMP property name: a namespace URI and an XML name.</exception>
     public void Set(XmpName name, XmpStruct value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        Put(name, value.Owner is null && value != this ? value : value.Copy());
+        Put(name, value.Owner is null && !XmpValues.Holds(value, this) ? value : value.Copy());
     }
 
     /// <summary>Removes a field.</summary>
@@ -253,6 +253,23 @@ internal static class XmpValues
         _ => value,
     };
 
+    // Whether a value is the container or holds it, now or before: taking it as it is would close a loop of owners.
+    public static bool Holds(object value, object container)
+    {
+        for (object? at = container; at is not null;)
+        {
+            if (ReferenceEquals(at, value))
+            {
+                return true;
+            }
+
+            IXmpOwner? owner = at is XmpArray a ? a.Owner : (at as XmpStruct)?.Owner;
+            at = (owner as ChildLink)?.Parent;
+        }
+
+        return false;
+    }
+
     public static void Adopt(object value, object owner)
     {
         IXmpOwner link = owner as IXmpOwner ?? new ChildLink(owner);
@@ -269,6 +286,8 @@ internal static class XmpValues
 
     private sealed class ChildLink(object parent) : IXmpOwner
     {
+        public object Parent => parent;
+
         public void Touch()
         {
             switch (parent)

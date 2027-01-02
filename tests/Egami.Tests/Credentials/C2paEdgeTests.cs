@@ -186,6 +186,33 @@ public sealed class C2paEdgeTests
         Assert.Equal(file.AsSpan().IndexOf("caBX"u8), file.AsSpan().LastIndexOf("caBX"u8));
     }
 
+    // Canon's CR3 names top-level boxes by offset in the CTBO box of a uuid box in moov: they move with the boxes.
+    [Fact]
+    public void SigningACr3MovesTheOffsetsOfItsCanonBox()
+    {
+        byte[] ftyp = B.Box("ftyp", "crx "u8.ToArray(), new byte[4]);
+        byte[] named = B.Box("uuid", Convert.FromHexString("be7acfcb97a942e89c71999491e3afac"), "<x/>"u8.ToArray());
+        byte[] Movie(long offset)
+        {
+            byte[] table = new byte[4 + (2 * 20)];
+            BinaryPrimitives.WriteUInt32BigEndian(table, 2);
+            BinaryPrimitives.WriteUInt32BigEndian(table.AsSpan(4), 1);
+            BinaryPrimitives.WriteInt64BigEndian(table.AsSpan(8), offset);
+            BinaryPrimitives.WriteInt64BigEndian(table.AsSpan(16), named.Length);
+            BinaryPrimitives.WriteUInt32BigEndian(table.AsSpan(24), 2);
+            return B.Box("moov", B.Box("uuid", Convert.FromHexString("85c0b687820f11e08111f4ce462b6a48"), B.Box("CTBO", table)));
+        }
+
+        byte[] movie = Movie(ftyp.Length + Movie(0).Length);
+        byte[] file = Sign([.. ftyp, .. movie, .. named]).File;
+
+        int at = file.AsSpan().IndexOf("CTBO"u8) + 4;
+        int moved = checked((int)BinaryPrimitives.ReadInt64BigEndian(file.AsSpan(at + 8)));
+        Assert.Equal(file.AsSpan().IndexOf(named), moved);
+        Assert.Equal(0, BinaryPrimitives.ReadInt64BigEndian(file.AsSpan(at + 28)));
+        Assert.Empty(Failures(Verify(file)));
+    }
+
     [Fact]
     public void SigningAWebpLeavesOneStoreChunk()
     {

@@ -76,7 +76,7 @@ internal static class GeoReport
             {
                 foreach (GdalMetadataItem item in geo.GdalMetadata)
                 {
-                    output.WriteLine($"    {ItemName(item),-28} {item.Value.ReplaceLineEndings(" ")}");
+                    output.WriteLine($"    {CredentialsCommands.Safe(ItemName(item)),-28} {CredentialsCommands.Safe(item.Value.ReplaceLineEndings(" "))}");
                 }
             }
         }
@@ -85,7 +85,7 @@ internal static class GeoReport
         {
             foreach (GeoKey key in geo.Keys)
             {
-                output.WriteLine($"    key {key}");
+                output.WriteLine($"    key {CredentialsCommands.Safe($"{key}".ReplaceLineEndings(" "))}");
             }
         }
     }
@@ -285,7 +285,7 @@ internal static class GeoReport
 
         if ((crs.ProjectedCitation ?? crs.Citation ?? crs.GeodeticCitation) is { } citation)
         {
-            parts.Add($"\"{Shorten(citation, 60)}\"");
+            parts.Add($"\"{CredentialsCommands.Safe(Shorten(citation, 60))}\"");
         }
 
         return string.Join(' ', parts);

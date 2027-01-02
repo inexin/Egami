@@ -182,6 +182,8 @@ internal sealed record TestCertificate(byte[] Data, X500DistinguishedName Name, 
 /// <summary>What a test certificate holds; the defaults are a claim signing certificate that meets the profile.</summary>
 internal sealed record CertificateShape
 {
+    internal X500DistinguishedName? Subject { get; init; }
+
     internal bool Authority { get; init; }
 
     internal int? PathLength { get; init; }
@@ -224,7 +226,7 @@ internal static class TestPki
     internal static TestCertificate Issue(string name, TestCertificate? issuer, CertificateShape shape, TestKey? key = null)
     {
         key ??= TestKey.Ec();
-        X500DistinguishedName subject = new("CN=" + name + ", O=Egami Tests");
+        X500DistinguishedName subject = shape.Subject ?? new("CN=" + name + ", O=Egami Tests");
         CertificateRequest request = new(subject, key.Public, HashAlgorithmName.SHA256);
         if (shape.Authority || shape.PathLength is not null)
         {

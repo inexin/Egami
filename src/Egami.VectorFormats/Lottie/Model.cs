@@ -128,6 +128,17 @@ internal sealed class Transform
     // Whether an axis is moving at a frame: a pair of keyframes that does not hold reaches from at or before where it reads to past it.
     private static bool Moves(Animatable? axis, double frame)
     {
+        // One that adds on goes on from the end of what it reads: on the frame it ends, it is read as just past it.
+        if (axis?.Loop is { Adds: true } loop)
+        {
+            double past = frame + 1e-6;
+            LoopSample here = Sample(axis, frame), next = Sample(axis, past);
+            if (next.At < here.At || (loop.Continues && here.At == frame && next.At != past))
+            {
+                frame = past;
+            }
+        }
+
         LoopSample sample = Sample(axis, frame);
         // One that goes on by a rate of change moves as the pair it takes the rate from does.
         double read = sample.At != frame && axis!.Loop!.Continues ? sample.From : sample.At;
@@ -152,15 +163,26 @@ internal sealed class Transform
         bool looped = sample.At != frame;
         if (looped && axis!.Loop!.Continues)
         {
+            // It goes on at one rate past its keyframes, so that older ones say nothing of where it heads.
+            if (sample.At < frame)
+            {
+                start = Math.Max(start, Math.Min(sample.At + 1e-6, frame));
+            }
+            else
+            {
+                end = Math.Min(end, Math.Max(sample.At - 1e-6, frame));
+            }
+
             end = Moves(axis, frame) ? end : start;
             return;
         }
 
         for (int i = keys.Count - 2; i >= 0; i--)
         {
-            if (keys[i].Time <= sample.At)
+            // A looped run that pauses before its first keyframe heads where its first pair goes.
+            if (keys[i].Time <= sample.At || (looped && i == 0))
             {
-                double low = keys[i].Time, high = keys[i].Hold ? low : keys[i + 1].Time;
+                double low = Math.Min(keys[i].Time, sample.At), high = keys[i].Hold ? low : keys[i + 1].Time;
                 if (looped && !keys[i].Hold)
                 {
                     // Within the stretch that repeats, and in the frames it is read at now.

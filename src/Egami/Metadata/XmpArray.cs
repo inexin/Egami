@@ -116,23 +116,23 @@ public sealed class XmpArray
         Touch();
     }
 
-    /// <summary>Adds a structure; one that already belongs elsewhere is copied.</summary>
+    /// <summary>Adds a structure; one that already belongs elsewhere, or that holds this array, is copied.</summary>
     /// <param name="item">The structure.</param>
     public void Add(XmpStruct item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        XmpStruct own = item.Owner is null ? item : item.Copy();
+        XmpStruct own = item.Owner is null && !XmpValues.Holds(item, this) ? item : item.Copy();
         XmpValues.Adopt(own, this);
         _items.Add((own, null));
         Touch();
     }
 
-    /// <summary>Adds a nested array; one that already belongs elsewhere is copied.</summary>
+    /// <summary>Adds a nested array; one that already belongs elsewhere, or that holds this one, is copied.</summary>
     /// <param name="item">The array.</param>
     public void Add(XmpArray item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        XmpArray own = item.Owner is null && item != this ? item : item.Copy();
+        XmpArray own = item.Owner is null && !XmpValues.Holds(item, this) ? item : item.Copy();
         XmpValues.Adopt(own, this);
         _items.Add((own, null));
         Touch();

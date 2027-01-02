@@ -60,7 +60,8 @@ public sealed class C2paSigningOptions
 
     /// <summary>
     /// Gets whether to refuse to sign when <see cref="TimeStampUrl"/> gives no valid time stamp. By default the file is signed
-    /// without one and the result says so (<c>Signing.TimeStampFailed</c>, <c>Signing.NoTimeStamp</c>).
+    /// without one and the result says so (<c>Signing.TimeStampFailed</c>, <c>Signing.NoTimeStamp</c>). Signing with it set and no <see cref="TimeStampUrl"/> throws
+    /// <see cref="ArgumentException"/>.
     /// </summary>
     public bool RequireTimeStamp { get; init; }
 

@@ -33,6 +33,15 @@ internal static class BmffBoxes
         return roots;
     }
 
+    /// <summary>Reads the boxes that lie one after another in a part of the file, such as the payload of a uuid box.</summary>
+    internal static List<BmffBox> Read(AssetReader asset, long start, long end)
+    {
+        List<BmffBox> boxes = [];
+        int left = MaxBoxes;
+        ReadInto(asset, start, end, boxes, 0, ref left);
+        return boxes;
+    }
+
     /// <summary>
     /// Returns the boxes a path such as <c>/moov[1]/pssh</c> names: each step is a box type, with the place among the boxes of
     /// that type, counted from 1, when only one is meant.

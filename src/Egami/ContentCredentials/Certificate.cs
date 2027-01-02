@@ -193,7 +193,7 @@ internal sealed class Certificate
     }
 
     // AsnReader decodes no TeletexString: its bytes are taken as Latin-1, as other libraries take them.
-    private static string ReadText(AsnReader reader, UniversalTagNumber type)
+    internal static string ReadText(AsnReader reader, UniversalTagNumber type)
     {
         if (type != UniversalTagNumber.T61String)
         {
@@ -437,6 +437,12 @@ internal sealed class NameConstraints
             names.Add(new GeneralName(GeneralName.Directory, certificate.SubjectData));
         }
 
+        // 4.2.1.10: without a subjectAltName, a mail constraint applies to the subject's emailAddress attributes.
+        if (certificate.AlternativeNames.Count == 0)
+        {
+            AddSubjectMail(certificate.SubjectData, names);
+        }
+
         foreach (GeneralName name in names)
         {
             bool constrained = false;
@@ -456,11 +462,52 @@ internal sealed class NameConstraints
         return true;
     }
 
+    private static void AddSubjectMail(ReadOnlyMemory<byte> subjectData, List<GeneralName> names)
+    {
+        AsnReader sequence = new AsnReader(subjectData, AsnEncodingRules.DER).ReadSequence();
+        while (sequence.HasData)
+        {
+            AsnReader set = sequence.ReadSetOf(skipSortOrderValidation: true);
+            while (set.HasData)
+            {
+                AsnReader attribute = set.ReadSequence();
+                if (attribute.ReadObjectIdentifier() == "1.2.840.113549.1.9.1")
+                {
+                    names.Add(new GeneralName(GeneralName.Email, MailAddress(attribute)));
+                }
+            }
+        }
+    }
+
+    // The address in ASCII, as the constraints have theirs; empty when it is no string that can be read as that.
+    private static ReadOnlyMemory<byte> MailAddress(AsnReader attribute)
+    {
+        Asn1Tag tag = attribute.PeekTag();
+        if (tag.TagClass != TagClass.Universal || (UniversalTagNumber)tag.TagValue
+            is not (UniversalTagNumber.IA5String or UniversalTagNumber.UTF8String or UniversalTagNumber.PrintableString
+            or UniversalTagNumber.BMPString or UniversalTagNumber.T61String or UniversalTagNumber.VisibleString))
+        {
+            return default;
+        }
+
+        try
+        {
+            string address = Certificate.ReadText(attribute, (UniversalTagNumber)tag.TagValue);
+            return Ascii.IsValid(address) ? Encoding.ASCII.GetBytes(address) : default;
+        }
+        catch (AsnContentException)
+        {
+            return default;
+        }
+    }
+
     // Null when this form of name is not compared, which counts as outside the permitted and inside the excluded.
     private static bool? Within(GeneralName name, GeneralName subtree)
     {
         switch (name.Type)
         {
+            case GeneralName.Email when name.Value.IsEmpty:
+                return null;
             case GeneralName.Directory:
                 return Certificate.Canonical(name.Value) is string full && Certificate.Canonical(subtree.Value) is string prefix
                     ? full.StartsWith(prefix, StringComparison.Ordinal)
@@ -489,7 +536,13 @@ internal sealed class NameConstraints
                 string limit = Encoding.ASCII.GetString(subtree.Value.Span);
                 if (name.Type == GeneralName.Uri)
                 {
-                    value = System.Uri.TryCreate(value, UriKind.Absolute, out System.Uri? uri) ? uri.Host : "";
+                    // A URI that gives no host cannot be shown to lie outside an excluded subtree.
+                    if (!System.Uri.TryCreate(value, UriKind.Absolute, out System.Uri? uri) || uri.Host.Length == 0)
+                    {
+                        return null;
+                    }
+
+                    value = uri.Host;
                 }
 
                 if (name.Type == GeneralName.Email && !limit.Contains('@', StringComparison.Ordinal))

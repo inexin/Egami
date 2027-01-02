@@ -8,8 +8,8 @@ namespace Egami.ContentCredentials;
 /// <summary>
 /// A manifest store in an ISO base media file, such as a HEIF, HEIC or AVIF image (C2PA A.5): a top-level <c>uuid</c> box after
 /// <c>ftyp</c>, and a BMFF hash (16.3.2) that leaves it out. Everything after the box moves, so the offsets that point after it are
-/// changed to what they will be before the file is hashed: those of <c>iloc</c>, <c>stco</c> and <c>co64</c>. The hash holds each
-/// box with its offset in the file (two-pass approach of 16.3.2.2).
+/// changed to what they will be before the file is hashed: those of <c>iloc</c>, <c>stco</c>, <c>co64</c> and the <c>CTBO</c> box
+/// of a Canon CR3. The hash holds each box with its offset in the file (two-pass approach of 16.3.2.2).
 /// </summary>
 internal sealed class BmffEmbedding : StoreEmbedding
 {
@@ -267,6 +267,11 @@ internal sealed class BmffEmbedding : StoreEmbedding
                         ReadChunks(reader, offsets, fields);
                     }
                 }
+
+                foreach (BmffBox uuid in root.Children.Where(c => c.Type == "uuid"))
+                {
+                    ReadCanonOffsets(reader, uuid, fields);
+                }
             }
 
             if (fields.Count > MaxOffsets)
@@ -289,6 +294,50 @@ internal sealed class BmffEmbedding : StoreEmbedding
 
         return level;
     }
+
+    // Canon's CR3 keeps, in a uuid box of moov, a CTBO box that names top-level boxes by offset and size: an entry count, then per
+    // entry an index, an 8-byte offset and an 8-byte size (layout read from camera files). An entry that is not used is all zero.
+    private static void ReadCanonOffsets(AssetReader reader, BmffBox uuid, List<OffsetField> fields)
+    {
+        Span<byte> head = stackalloc byte[20];
+        if (uuid.Size < uuid.Header + 16 || !reader.TryRead(uuid.Offset + uuid.Header, head[..16]) || !head[..16].SequenceEqual(CanonUserType))
+        {
+            return;
+        }
+
+        foreach (BmffBox box in BmffBoxes.Read(reader, uuid.Offset + uuid.Header + 16, uuid.End).Where(b => b.Type == "CTBO"))
+        {
+            long contentAt = box.Offset + box.Header;
+            if (box.End - contentAt < 4 || !reader.TryRead(contentAt, head[..4]))
+            {
+                throw new CorruptDataException("BMFF", contentAt, "A CTBO box is cut off.");
+            }
+
+            long count = BinaryPrimitives.ReadUInt32BigEndian(head);
+            if (count > (box.End - contentAt - 4) / 20 || count > MaxOffsets)
+            {
+                throw new CorruptDataException("BMFF", contentAt, "A CTBO box lists more entries than it holds.");
+            }
+
+            for (long i = 0; i < count; i++)
+            {
+                long at = contentAt + 4 + (i * 20);
+                if (!reader.TryRead(at, head))
+                {
+                    throw new CorruptDataException("BMFF", at, "A CTBO box is cut off.");
+                }
+
+                long value = (long)Math.Min(BinaryPrimitives.ReadUInt64BigEndian(head[4..]), long.MaxValue / 2);
+                if (value != 0)
+                {
+                    fields.Add(new OffsetField(at + 4, 8, value, Math.Min(value, reader.Length)));
+                }
+            }
+        }
+    }
+
+    // 85c0b687-820f-11e0-8111-f4ce462b6a48, the uuid box of Canon's CR3.
+    private static ReadOnlySpan<byte> CanonUserType => [0x85, 0xc0, 0xb6, 0x87, 0x82, 0x0f, 0x11, 0xe0, 0x81, 0x11, 0xf4, 0xce, 0x46, 0x2b, 0x6a, 0x48];
 
     // stco and co64: a full box, an entry count, then one offset per chunk.
     private static void ReadChunks(AssetReader reader, BmffBox box, List<OffsetField> fields)

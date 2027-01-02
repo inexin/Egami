@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 using Egami.ContentCredentials;
 
 using static Egami.Tests.Credentials.C2paSigned;
@@ -169,6 +171,32 @@ public class C2paUpdateSigningTests
         Assert.Equal(3, again.Store.Manifests.Count);
         Assert.Equal(second.ManifestLabel, again.Store.ActiveManifest!.Label);
         Assert.Equal(result.ManifestLabel, again.Store.Manifests[1].Label);
+    }
+
+    // 11.5.3.4: a box to maintain in the store of an update box is still there when the update box is written again.
+    [Fact]
+    public void AnotherUpdateKeepsTheBoxesOfTheUpdateBox()
+    {
+        byte[] source = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "images", "avif/duck-420-q60.avif"));
+        byte[] updated = Update(Sign(source).File).File;
+        byte[] extra = C2paBuilder.Box("jumb", C2paBuilder.Box("jumd", C2paBuilder.Uuid("zzzz"), [3], "com.example.keep"u8.ToArray(), [0]), C2paBuilder.Box("free", [1, 2, 3]));
+
+        // The update box is the last of the file: its 35 bytes of headers, then the store, whose description comes first.
+        int box = updated.AsSpan().LastIndexOf(ManifestSigner.C2paUserType) - 8;
+        int store = box + 35;
+        int at = store + 8 + BinaryPrimitives.ReadInt32BigEndian(updated.AsSpan(store + 8));
+        byte[] file = [.. updated[..at], .. extra, .. updated[at..]];
+        foreach (int length in (int[])[box, store])
+        {
+            BinaryPrimitives.WriteInt32BigEndian(file.AsSpan(length), BinaryPrimitives.ReadInt32BigEndian(file.AsSpan(length)) + extra.Length);
+        }
+
+        Assert.Equal(extra, Assert.Single(Verify(file).Store.KeptBoxes).ToArray());
+
+        C2paVerification verification = Verify(Update(file).File);
+
+        Assert.Empty(Failures(verification));
+        Assert.Equal(extra, Assert.Single(verification.Store.KeptBoxes).ToArray());
     }
 
     // The purposes of the top-level C2PA boxes of an ISO base media file, in order.

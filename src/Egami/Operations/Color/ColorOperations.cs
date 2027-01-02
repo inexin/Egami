@@ -493,6 +493,9 @@ internal static class ColorKernels
         return tables;
     }
 
+    // The most stages whose columns are kept on the stack.
+    private const int MaxStackStages = 64;
+
     /// <summary>
     /// Applies the stages to 4-byte pixels, four pixels per step in two 256-bit vectors. With <paramref name="prefixTables"/>,
     /// each byte first maps through its channel's float table (the chain's leading per-channel stages) instead of dividing by 255.
@@ -503,7 +506,9 @@ internal static class ColorKernels
         if (Vector256.IsHardwareAccelerated && source.Length >= 16)
         {
             // Each channel is broadcast within its pixel's half, so every lane adds its five terms in the scalar order.
-            Span<Vector256<float>> w = stackalloc Vector256<float>[stages.Length * 5];
+            // A long chain is too much for a worker's stack: its columns are borrowed.
+            Vector256<float>[]? borrowed = stages.Length > MaxStackStages ? ArrayPool<Vector256<float>>.Shared.Rent(stages.Length * 5) : null;
+            Span<Vector256<float>> w = borrowed is null ? stackalloc Vector256<float>[stages.Length * 5] : borrowed.AsSpan(0, stages.Length * 5);
             for (int s = 0; s < stages.Length; s++)
             {
                 for (int k = 0; k < 5; k++)
@@ -512,39 +517,52 @@ internal static class ColorKernels
                 }
             }
 
-            Vector256<float> scale = Vector256.Create(1f / 255f);
-            if (prefixTables is not null && prefixTables.Length < 4 * 256)
+            i = Apply4Vectors(source, destination, w, prefixTables);
+            if (borrowed is not null)
             {
-                throw new ArgumentException("The prefix tables are too short.");
-            }
-
-            ref float t = ref prefixTables is null ? ref Unsafe.NullRef<float>() : ref MemoryMarshal.GetArrayDataReference(prefixTables);
-            ref byte src = ref MemoryMarshal.GetReference(source);
-            ref byte dst = ref MemoryMarshal.GetReference(destination);
-            for (; i <= source.Length - 16; i += 16)
-            {
-                Vector256<float> fa, fb;
-                if (prefixTables is null)
-                {
-                    (Vector256<ushort> lo, _) = Vector256.Widen(Vector256.Create(Vector128.LoadUnsafe(ref src, (nuint)i), Vector128<byte>.Zero));
-                    (Vector256<uint> a, Vector256<uint> b) = Vector256.Widen(lo);
-                    fa = Vector256.ConvertToSingle(a.AsInt32()) * scale;
-                    fb = Vector256.ConvertToSingle(b.AsInt32()) * scale;
-                }
-                else
-                {
-                    fa = Lookup(ref t, ref Unsafe.Add(ref src, i));
-                    fb = Lookup(ref t, ref Unsafe.Add(ref src, i + 8));
-                }
-
-                Vector256<int> ra = Vector256.ConvertToInt32(Transform(fa, w));
-                Vector256<int> rb = Vector256.ConvertToInt32(Transform(fb, w));
-                Vector256<ushort> words = Vector256.Narrow(ra.AsUInt32(), rb.AsUInt32());
-                Vector256.Narrow(words, words).GetLower().StoreUnsafe(ref dst, (nuint)i);
+                ArrayPool<Vector256<float>>.Shared.Return(borrowed);
             }
         }
 
         Apply4Scalar(source[i..], destination[i..], stages, prefixTables);
+    }
+
+    // The loop of Apply4, by itself so that its columns are one span to it wherever they are kept. Returns the bytes done.
+    private static int Apply4Vectors(ReadOnlySpan<byte> source, Span<byte> destination, ReadOnlySpan<Vector256<float>> w, float[]? prefixTables)
+    {
+        int i = 0;
+        Vector256<float> scale = Vector256.Create(1f / 255f);
+        if (prefixTables is not null && prefixTables.Length < 4 * 256)
+        {
+            throw new ArgumentException("The prefix tables are too short.");
+        }
+
+        ref float t = ref prefixTables is null ? ref Unsafe.NullRef<float>() : ref MemoryMarshal.GetArrayDataReference(prefixTables);
+        ref byte src = ref MemoryMarshal.GetReference(source);
+        ref byte dst = ref MemoryMarshal.GetReference(destination);
+        for (; i <= source.Length - 16; i += 16)
+        {
+            Vector256<float> fa, fb;
+            if (prefixTables is null)
+            {
+                (Vector256<ushort> lo, _) = Vector256.Widen(Vector256.Create(Vector128.LoadUnsafe(ref src, (nuint)i), Vector128<byte>.Zero));
+                (Vector256<uint> a, Vector256<uint> b) = Vector256.Widen(lo);
+                fa = Vector256.ConvertToSingle(a.AsInt32()) * scale;
+                fb = Vector256.ConvertToSingle(b.AsInt32()) * scale;
+            }
+            else
+            {
+                fa = Lookup(ref t, ref Unsafe.Add(ref src, i));
+                fb = Lookup(ref t, ref Unsafe.Add(ref src, i + 8));
+            }
+
+            Vector256<int> ra = Vector256.ConvertToInt32(Transform(fa, w));
+            Vector256<int> rb = Vector256.ConvertToInt32(Transform(fb, w));
+            Vector256<ushort> words = Vector256.Narrow(ra.AsUInt32(), rb.AsUInt32());
+            Vector256.Narrow(words, words).GetLower().StoreUnsafe(ref dst, (nuint)i);
+        }
+
+        return i;
     }
 
     /// <summary>Reads two pixels' floats from the prefix tables: a byte index never leaves its 256-entry table.</summary>

@@ -111,7 +111,8 @@ internal sealed class McpCatalog
             Annotations = new ToolAnnotations
             {
                 ReadOnlyHint = !tool.Writes,
-                DestructiveHint = tool.Writes ? tool.Parameters.Any(p => p.Name == "in_place") : null,
+                // Every tool that writes may replace a file that is there.
+                DestructiveHint = tool.Writes ? true : null,
                 IdempotentHint = true,
                 OpenWorldHint = false,
             },

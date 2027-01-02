@@ -12,6 +12,30 @@ public class ColorTests
 
     public static TheoryData<string> Adjustments() => ["brightness", "contrast", "saturation", "hue", "sepia", "grayscale", "grayscale601", "invert", "opacity"];
 
+    // A chain too long for the stack to hold its stages' vectors, on a thread with a small one, in a process of its own.
+    [Fact]
+    public void AVeryLongColorChainRuns()
+    {
+        if (!ChildProcess.IsChild)
+        {
+            ChildProcess.AssertPasses(typeof(ColorTests), nameof(AVeryLongColorChainRuns));
+            return;
+        }
+
+        ChildProcess.OnSmallStack(() =>
+        {
+            using Raster<Rgba8> raster = Raster.Create(16, 2, new Rgba8(255, 0, 0, 255), EgamiContext.Default with { MaxParallelism = 1 });
+            raster.Apply(o =>
+            {
+                for (int i = 0; i < 3000; i++)
+                {
+                    o.Saturation(1.01f);
+                }
+            });
+            Assert.Equal(new Rgba8(255, 0, 0, 255), raster.Frames[0].Plane.Row(0)[0]);
+        });
+    }
+
     [Theory]
     [MemberData(nameof(Adjustments))]
     public void AdjustmentsFollowTheirFormulas(string name)

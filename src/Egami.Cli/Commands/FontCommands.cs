@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.CommandLine;
 using System.Globalization;
 using System.Text;
@@ -540,12 +541,17 @@ internal static class FontCommands
     {
         if (requested is { } format)
         {
+            if (template is null && OwnFormat(session, input) != format)
+            {
+                throw new UsageException($"{input.File.Display}: --in-place writes a file over in its own format; give -o to write {Extension(format)}.");
+            }
+
             return format;
         }
 
         if (template is null)
         {
-            return ParseFormat(input.File.Extension, quiet: true) ?? fallback;
+            return OwnFormat(session, input) ?? fallback;
         }
 
         if (template.IsStdout || template.IsFolder(session))
@@ -556,6 +562,26 @@ internal static class FontCommands
         string file = System.IO.Path.GetFileName(template.Resolve(input.File, Extension(fallback)));
         return ParseFormat(System.IO.Path.GetExtension(file).TrimStart('.'), quiet: true)
             ?? throw new UsageException($"'{file}' does not end in a font extension; add --format, such as --format {Extension(fallback)}.");
+    }
+
+    // The format of a file that is written in place: what its name says, or for a name that says none, what it starts with.
+    private static FontFileFormat? OwnFormat(CliSession session, InputSource input)
+    {
+        if (ParseFormat(input.File.Extension, quiet: true) is { } named)
+        {
+            return named;
+        }
+
+        ReadOnlySpan<byte> data = input.File.Path is null ? default : input.Bytes(session).Span;
+        return data.Length < 4 ? null : BinaryPrimitives.ReadUInt32BigEndian(data) switch
+        {
+            0x774F4632 => FontFileFormat.Woff2,
+            0x774F4646 => FontFileFormat.Woff,
+            0x74746366 => FontFileFormat.Ttc,
+            0x4F54544F => FontFileFormat.Otf,
+            0x00010000 or 0x74727565 => FontFileFormat.Ttf,
+            _ => null,
+        };
     }
 
     /// <summary>Parses a format name or extension; <see langword="null"/> for none, or for an unknown name when <paramref name="quiet"/>.</summary>

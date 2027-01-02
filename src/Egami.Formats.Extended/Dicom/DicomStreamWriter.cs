@@ -300,8 +300,9 @@ internal static class DicomValue
                     case DicomVR.SS: BinaryPrimitives.WriteInt16LittleEndian(at, short.Parse(p, c)); break;
                     case DicomVR.UL: BinaryPrimitives.WriteUInt32LittleEndian(at, uint.Parse(p, c)); break;
                     case DicomVR.SL: BinaryPrimitives.WriteInt32LittleEndian(at, int.Parse(p, c)); break;
-                    case DicomVR.FL: BinaryPrimitives.WriteSingleLittleEndian(at, float.Parse(p, c)); break;
-                    case DicomVR.FD: BinaryPrimitives.WriteDoubleLittleEndian(at, double.Parse(p, c)); break;
+                    // Without thousands separators: a decimal comma is then refused, not read as a larger number.
+                    case DicomVR.FL: BinaryPrimitives.WriteSingleLittleEndian(at, float.Parse(p, System.Globalization.NumberStyles.Float, c)); break;
+                    case DicomVR.FD: BinaryPrimitives.WriteDoubleLittleEndian(at, double.Parse(p, System.Globalization.NumberStyles.Float, c)); break;
                     case DicomVR.UV: BinaryPrimitives.WriteUInt64LittleEndian(at, ulong.Parse(p, c)); break;
                     case DicomVR.SV: BinaryPrimitives.WriteInt64LittleEndian(at, long.Parse(p, c)); break;
                     default:

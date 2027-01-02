@@ -16,7 +16,10 @@ internal sealed class McpServerHost : IDisposable
     private readonly int _maxInputs;
     private readonly string? _limit;
     private readonly SemaphoreSlim _rootsLock = new(1, 1);
-    private PathPolicy? _policy;
+    private Allowed? _policy;
+
+    // Counts the client's notices that its roots changed: a policy holds for the count it was read at.
+    private int _rootsVersion;
     private McpServer? _server;
 
     private McpServerHost(CliHostSession session, McpCatalog catalog, IReadOnlyList<string> allow, int maxInputs, string? limit)
@@ -69,7 +72,7 @@ internal sealed class McpServerHost : IDisposable
                 [
                     new(NotificationMethods.RootsListChangedNotification, (_, _) =>
                     {
-                        _policy = null;
+                        Interlocked.Increment(ref _rootsVersion);
                         return ValueTask.CompletedTask;
                     }),
                 ],
@@ -144,63 +147,84 @@ internal sealed class McpServerHost : IDisposable
     /// <summary>The folders calls may use: the client's roots and <c>--allow</c>, or the working folder when there are neither.</summary>
     private async Task<PathPolicy> PolicyAsync(CancellationToken cancellationToken)
     {
-        if (_policy is { } known)
+        if (_policy is { } known && known.Version == Volatile.Read(ref _rootsVersion))
         {
-            return known;
+            return known.Policy;
         }
 
         await _rootsLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (_policy is { } again)
+            // The roots may change while they are read, and then they are read again. A client that never stops changing them
+            // gets its latest answer, which is not kept.
+            for (int tries = 1; ; tries++)
             {
-                return again;
-            }
-
-            List<string> folders = [.. _allow];
-
-            // Roots are deprecated from protocol version 2026-07-28 (SEP-2577); clients on earlier versions still offer them, and
-            // they are the only way such a client says which folders the user opened. Without them, --allow decides.
-#pragma warning disable MCP9005
-            if (_server is { ClientCapabilities.Roots: not null } server)
-            {
-                try
+                int version = Volatile.Read(ref _rootsVersion);
+                if (_policy is { } again && again.Version == version)
                 {
-                    ListRootsResult roots = await server.RequestRootsAsync(new ListRootsRequestParams(), cancellationToken).ConfigureAwait(false);
-                    foreach (Root root in roots.Roots)
-                    {
-                        if (Uri.TryCreate(root.Uri, UriKind.Absolute, out Uri? uri) && uri.IsFile)
-                        {
-                            folders.Add(uri.LocalPath);
-                        }
-                    }
-                }
-                catch (McpException error)
-                {
-                    _session.Warn($"the client did not list its roots: {error.Message}");
-                }
-            }
-#pragma warning restore MCP9005
-
-            if (folders.Count == 0)
-            {
-                // Some assistants start servers in the root of the disk; that is never a folder to hand over silently.
-                if (string.Equals(Path.GetPathRoot(_session.WorkingDirectory), _session.WorkingDirectory, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new McpException($"{_catalog.Set.Name} mcp has no folder to work in: the assistant opened none and the working folder is the root of the disk. Start it with --allow <folder>.");
+                    return again.Policy;
                 }
 
-                folders.Add(_session.WorkingDirectory);
-            }
+                PathPolicy policy = await ReadPolicyAsync(cancellationToken).ConfigureAwait(false);
+                bool current = version == Volatile.Read(ref _rootsVersion);
+                if (current)
+                {
+                    _policy = new Allowed(policy, version);
+                }
 
-            PathPolicy policy = new(folders, _session.WorkingDirectory, _catalog.Set.Name);
-            _session.Info($"allowed folders: {string.Join(", ", policy.Folders)}");
-            _policy = policy;
-            return policy;
+                if (current || tries == 4)
+                {
+                    _session.Info($"allowed folders: {string.Join(", ", policy.Folders)}");
+                    return policy;
+                }
+            }
         }
         finally
         {
             _rootsLock.Release();
         }
     }
+
+    private async Task<PathPolicy> ReadPolicyAsync(CancellationToken cancellationToken)
+    {
+        List<string> folders = [.. _allow];
+
+        // Roots are deprecated from protocol version 2026-07-28 (SEP-2577); clients on earlier versions still offer them, and
+        // they are the only way such a client says which folders the user opened. Without them, --allow decides.
+#pragma warning disable MCP9005
+        if (_server is { ClientCapabilities.Roots: not null } server)
+        {
+            try
+            {
+                ListRootsResult roots = await server.RequestRootsAsync(new ListRootsRequestParams(), cancellationToken).ConfigureAwait(false);
+                foreach (Root root in roots.Roots)
+                {
+                    if (Uri.TryCreate(root.Uri, UriKind.Absolute, out Uri? uri) && uri.IsFile)
+                    {
+                        folders.Add(uri.LocalPath);
+                    }
+                }
+            }
+            catch (McpException error)
+            {
+                _session.Warn($"the client did not list its roots: {error.Message}");
+            }
+        }
+#pragma warning restore MCP9005
+
+        if (folders.Count == 0)
+        {
+            // Some assistants start servers in the root of the disk; that is never a folder to hand over silently.
+            if (string.Equals(Path.GetPathRoot(_session.WorkingDirectory), _session.WorkingDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new McpException($"{_catalog.Set.Name} mcp has no folder to work in: the assistant opened none and the working folder is the root of the disk. Start it with --allow <folder>.");
+            }
+
+            folders.Add(_session.WorkingDirectory);
+        }
+
+        return new PathPolicy(folders, _session.WorkingDirectory, _catalog.Set.Name);
+    }
+
+    private sealed record Allowed(PathPolicy Policy, int Version);
 }
