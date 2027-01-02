@@ -136,7 +136,10 @@ internal static class RawWhiteEstimate
                         }
 
                         int channel = cfa.Colors[((y & 1) * 2) + (x & 1)];
-                        block[channel] += Math.Max(0, value - black[((y % blackRows) * blackColumns) + (x % blackColumns)]);
+                        // The black pattern repeats from the active area's corner, as the develop takes it.
+                        int row = (((y - frame.Active.Y) % blackRows) + blackRows) % blackRows;
+                        int column = (((x - frame.Active.X) % blackColumns) + blackColumns) % blackColumns;
+                        block[channel] += Math.Max(0, value - black[(row * blackColumns) + column]);
                         blockCount[channel]++;
                     }
                 }

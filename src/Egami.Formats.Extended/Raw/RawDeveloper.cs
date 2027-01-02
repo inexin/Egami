@@ -26,7 +26,7 @@ internal sealed class RawDeveloper
         _options = options;
         Rect active = frame.Active;
         // An area one pixel wide or high has no 2 × 2 block to halve, so it develops at its own size.
-        _half = half && frame.Cfa is not null && active.Width >= 2 && active.Height >= 2;
+        _half = half && active.Width >= 2 && active.Height >= 2;
         Target = target;
         (double cx, double cy, double cw, double ch) = frame.Crop;
         int scale = _half ? 2 : 1;
@@ -135,7 +135,12 @@ internal sealed class RawDeveloper
         Memory<float> rgb = Cast(rgbOwner, pw * ph * 3);
         if (cfa is null)
         {
-            ToRgb(mosaic.Span, rgb.Span, samples);
+            if (_half)
+            {
+                Halve(mosaic.Span, aw, ah, samples);
+            }
+
+            ToRgb(mosaic.Span[..(pw * ph * samples)], rgb.Span, samples);
         }
         else if (_half)
         {
@@ -499,6 +504,23 @@ internal sealed class RawDeveloper
             for (int c = 0; c < 3; c++)
             {
                 rgb[(i * 3) + c] = source[(i * samples) + Math.Min(c, samples - 1)];
+            }
+        }
+    }
+
+    /// <summary>Averages each 2 × 2 block of pixels without a colour filter array, in place at the start of the plane.</summary>
+    private static void Halve(Span<float> values, int width, int height, int samples)
+    {
+        int stride = width * samples, at = 0;
+        for (int y = 0; y < height / 2; y++)
+        {
+            for (int x = 0; x < width / 2; x++)
+            {
+                for (int c = 0; c < samples; c++)
+                {
+                    int i = (y * 2 * stride) + (x * 2 * samples) + c;
+                    values[at++] = (values[i] + values[i + samples] + values[i + stride] + values[i + stride + samples]) * 0.25f;
+                }
             }
         }
     }

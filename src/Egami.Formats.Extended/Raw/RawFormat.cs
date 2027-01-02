@@ -95,7 +95,10 @@ public enum RawOutput
     /// </summary>
     Mosaic,
 
-    /// <summary>A develop at half the width and height, each 2 × 2 block of the mosaic one pixel: about four times faster, and no demosaicing.</summary>
+    /// <summary>
+    /// A develop at half the width and height, each 2 × 2 block of the mosaic one pixel: about four times faster, and no
+    /// demosaicing. A file without a color filter array, such as a LinearRaw DNG, averages each 2 × 2 block.
+    /// </summary>
     HalfSize,
 }
 
