@@ -788,6 +788,10 @@ internal sealed partial class SvgResolver
             return null;
         }
 
+        // The nearest element that declares the line draws it; the outermost says what text the line runs through. Declared
+        // outside the text element, it is the text element's, and runs through all of it.
+        (SvgTextTree Node, SvgStyle Style)? nearest = null;
+        SvgTextTree outermost = root;
         for (SvgTextTree? n = node; n is not null; n = n.Parent)
         {
             if (n.IsText || !styles.TryGetValue(n, out var s))
@@ -795,13 +799,28 @@ internal sealed partial class SvgResolver
                 continue;
             }
 
-            if (Declares(s.Css, line) || n == root)
+            bool declares = Declares(s.Css, line);
+            if (declares || n == root)
             {
-                return new SvgTextDecoration(n.Element!, s.Style);
+                nearest ??= (n, s.Style);
+            }
+
+            if (declares)
+            {
+                outermost = n;
             }
         }
 
-        return null;
+        for (CssComputedStyle? css = styles[root].Css.Parent; css is not null; css = css.Parent)
+        {
+            if (Declares(css, line))
+            {
+                outermost = root;
+                break;
+            }
+        }
+
+        return nearest is var (declaring, style) ? new SvgTextDecoration(declaring.Element!, style, outermost.Element!) : null;
     }
 
     /// <summary>A textPath's path (its href's shape or its own path attribute) in the text's coordinates, and its startOffset.</summary>
