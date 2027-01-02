@@ -23,6 +23,7 @@ internal static class Batch
         int done = 0, failed = 0, limited = 0, finished = 0;
         bool usage = false;
         UsageException? usageError = null;
+        Lock progressLock = new();
 
         void One(InputFile file, ParallelLoopState? state)
         {
@@ -59,7 +60,11 @@ internal static class Batch
             }
             finally
             {
-                session.Progress?.Invoke(Interlocked.Increment(ref finished), inputs.Count);
+                // Counted and reported together, so the count a listener sees only goes up.
+                lock (progressLock)
+                {
+                    session.Progress?.Invoke(++finished, inputs.Count);
+                }
             }
         }
 

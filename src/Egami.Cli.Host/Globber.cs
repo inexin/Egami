@@ -60,6 +60,13 @@ internal static class Globber
             else
             {
                 (string root, string[] segments) = Split(session, pattern);
+
+                // A pattern that ends in ** means every file below, as **/* does.
+                if (segments is [.., "**"])
+                {
+                    segments = [.. segments, "*"];
+                }
+
                 if (Directory.Exists(root))
                 {
                     new Walker(session, root, segments, found, everyFile: false).Run();
@@ -232,9 +239,9 @@ internal static class Globber
             {
                 return Directory.GetFiles(folder);
             }
-            catch (UnauthorizedAccessException) when (!everyFile)
+            catch (UnauthorizedAccessException) when (!everyFile || folder != root)
             {
-                // A pattern skips what it may not read; a folder given by name says so.
+                // A folder below that may not be read is skipped; one given by name says so.
                 return [];
             }
         }
@@ -251,7 +258,7 @@ internal static class Globber
                     ShouldIncludePredicate = static (ref FileSystemEntry entry) => entry.IsDirectory,
                 }];
             }
-            catch (UnauthorizedAccessException) when (!everyFile)
+            catch (UnauthorizedAccessException) when (!everyFile || folder != root)
             {
                 return [];
             }
