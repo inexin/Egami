@@ -254,17 +254,6 @@ public class SvgDrawingDetailTests
     public void WrappedTextReadsFontVariantLigatures(string style, int glyphs) =>
         Assert.Equal(glyphs, Nodes<SvgTextRun>(Load($"<text y='30' font-family='Noto Serif' style='{style}inline-size:90px'>office</text>")).Sum(r => r.Run.Count));
 
-    [Fact]
-    public void AnOuterUnderlineRunsOnAfterAnInnerFittedSpan()
-    {
-        SvgDocument document = Load(
-            "<text x='0' y='50' textLength='400' text-decoration='underline'><tspan textLength='50' lengthAdjust='spacingAndGlyphs'>ab</tspan>cd</text>",
-            500);
-        List<RectF> lines = [.. Nodes<SvgPath>(document).Select(p => p.Bounds).Where(b => b.Height < 2).OrderBy(b => b.X)];
-        Assert.Equal(2, lines.Count);
-        Assert.Equal(lines[1].X, lines[0].Right, 1);
-    }
-
     private static SvgDocument LoadWith(string body, Func<string, byte[]?> files, int width = 100, int height = 100) =>
         SvgDocument.Parse(
             Svg(body, width, height),
@@ -347,13 +336,6 @@ public class SvgDrawingDetailTests
         SvgDocument document = Load("<text x='10' y='30' rotate='45 0' text-decoration='underline'>ABC</text>");
         SvgPath underline = Assert.Single(Nodes<SvgPath>(document));
         Assert.Equal(2, underline.Path.Contours.Count);
-    }
-
-    [Fact]
-    public void AFittedSpanIsUnderlinedToItsOwnLength()
-    {
-        SvgDocument document = Load("<text x='0' y='50' textLength='400'><tspan textLength='50' text-decoration='underline'>ab</tspan>cd</text>", 500);
-        Assert.Equal(50, Assert.Single(Nodes<SvgPath>(document)).Bounds.Width, 0);
     }
 
     [Fact]

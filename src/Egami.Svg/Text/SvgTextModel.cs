@@ -27,7 +27,7 @@ internal enum SvgBaselineShiftKind : byte
 }
 
 /// <summary>Where a text decoration (underline, overline, line-through) takes its paint: the element that declared it.</summary>
-internal sealed record SvgTextDecoration(SvgElement Element, SvgStyle Style, int Depth);
+internal sealed record SvgTextDecoration(SvgElement Element, SvgStyle Style);
 
 /// <summary>A textLength, the element that gives it and how deep that lies in the text.</summary>
 internal sealed record SvgTextLength(SvgElement Element, int Depth, float Target, bool SpacingAndGlyphs);

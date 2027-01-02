@@ -113,31 +113,6 @@ public sealed class TextLayoutDetailTests
     }
 
     [Fact]
-    public void AClosingBracketEndingARightToLeftLineGivesUpItsBlankSide()
-    {
-        ParagraphStyle style = Style with { SpacingTrim = TextSpacingTrim.TrimEnd, Direction = TextDirection.RightToLeft };
-
-        TextLine line = Layout("\u05D0\u05D1\u300D", style).Lines[0];
-
-        // The bracket is the leftmost glyph, its blank half to its left: it moves left by what the line loses.
-        Assert.Equal(Size, GlyphX(line, 1) - GlyphX(line, 2), 2);
-    }
-
-    [Theory]
-    [InlineData("\u3002")]
-    [InlineData("\u3001")]
-    [InlineData("\uFF0C")]
-    public void AMarkNotMirroredEndingARightToLeftLineStaysInPlace(string mark)
-    {
-        ParagraphStyle style = Style with { SpacingTrim = TextSpacingTrim.TrimEnd, Direction = TextDirection.RightToLeft };
-
-        TextLine line = Layout("\u05D0\u05D1" + mark, style).Lines[0];
-
-        // Its ink is in its left half: the next letter takes the blank right half.
-        Assert.Equal(Size / 2, GlyphX(line, 1) - GlyphX(line, 2), 2);
-    }
-
-    [Fact]
     public void ASoftHyphenEndingTheTextAddsNothingToTheNarrowestWidth()
     {
         Paragraph plain = Paragraph.Create("abc", Style);

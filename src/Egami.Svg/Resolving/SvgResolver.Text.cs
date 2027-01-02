@@ -793,7 +793,7 @@ internal sealed partial class SvgResolver
 
             if (Declares(s.Css, line) || n == root)
             {
-                return new SvgTextDecoration(n.Element!, s.Style, n.Depth);
+                return new SvgTextDecoration(n.Element!, s.Style);
             }
         }
 
