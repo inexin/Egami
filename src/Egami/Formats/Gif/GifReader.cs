@@ -386,6 +386,7 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
         /// <summary>Reads one block. Returns false when the walk ends: the trailer, the end of the file, or the last frame wanted.</summary>
         private bool Step(int first, int end)
         {
+            _input.CancellationToken.ThrowIfCancellationRequested();
             {
                 long at = _input.Position;
                 int block;
@@ -730,7 +731,8 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
             int size = _input.ReadByte();
             Span<byte> identifier = stackalloc byte[255];
             _input.ReadExactly(identifier[..size]);
-            string name = Encoding.ASCII.GetString(identifier[..size]);
+            // Latin-1 keeps every byte, as the 3 authentication code bytes are binary.
+            string name = Encoding.Latin1.GetString(identifier[..size]);
             if (name == "XMP DataXMP")
             {
                 ReadXmp(at);
@@ -982,6 +984,11 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
             int right = Math.Min(left + width, Width);
             for (int r = 0; r * width < written; r++)
             {
+                if ((r & 63) == 0)
+                {
+                    _input.CancellationToken.ThrowIfCancellationRequested();
+                }
+
                 int y = top + (interlaced ? InterlacedRow(r, height) : r);
                 if (y >= Height || left >= Width)
                 {

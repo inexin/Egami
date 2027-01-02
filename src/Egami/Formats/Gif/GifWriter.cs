@@ -825,7 +825,7 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter, Quantization.
 
             foreach (GifApplicationExtension extension in details?.OtherExtensions ?? [])
             {
-                byte[] identifier = Encoding.ASCII.GetBytes(extension.Identifier);
+                byte[] identifier = Encoding.Latin1.GetBytes(extension.Identifier);
                 // Content Credentials are bound to the bytes of the file they were read from, which this is not.
                 if (identifier.Length != 11 || extension.Identifier.StartsWith("C2PA_GIF", StringComparison.Ordinal))
                 {
