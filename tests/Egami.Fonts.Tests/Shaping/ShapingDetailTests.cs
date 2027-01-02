@@ -36,6 +36,28 @@ public sealed class ShapingDetailTests
     public void AValueThatIsNeitherANumberNorOnOrOffIsRefused(string text) => Assert.False(FontFeature.TryParse(text, out _));
 
     [Fact]
+    public void RunsThatDifferOnlyInAFeaturesPositionsShareAPlan()
+    {
+        Typeface face = Typeface.FromMemory(TestFonts.Bytes("DejaVuSans.ttf"));
+        Font font = new(face, 16);
+        ushort f = font.Shape("f").Glyphs[0];
+        OpenTypeLayoutTables tables = OpenTypeLayoutTables.For(face);
+        int before = tables.PlanCount;
+
+        for (int start = 0; start <= 2; start += 2)
+        {
+            ShapingOptions options = new() { Features = [new FontFeature(new FontTag("liga"), 0, start, start + 2)] };
+            GlyphRun shaped = font.Shape("fifi", options);
+
+            // The pair in the range stays two letters, the other is a ligature.
+            Assert.Equal(3, shaped.Count);
+            Assert.Equal(f, shaped.Glyphs[start == 0 ? 0 : 1]);
+        }
+
+        Assert.Equal(before + 1, tables.PlanCount);
+    }
+
+    [Fact]
     public void AClassIsIntersectedApartAtARulesFirstAndLaterPositions()
     {
         // Context format 2: glyphs 10 and 11 are class 1, but only 10 is covered. The rule 1, 1 calls lookup 1 at its first

@@ -86,10 +86,11 @@ internal static class RunShaper
         int[] coords = font.NormalizedCoordinates;
         int[] variations = [font.Layout.Gsub.FindFeatureVariations(coords), font.Layout.Gpos.FindFeatureVariations(coords)];
         string languages = request.LanguageTags.Length == 0 ? "" : string.Join(",", request.LanguageTags);
-        string features = request.Features.Length == 0 ? "" : string.Join(",", request.Features.Select(f => $"{f.Tag}:{f.Value}:{f.Start}:{f.End}"));
+        // A plan holds no positions (each run sets its masks from its own), so runs that differ only there share one.
+        string features = request.Features.Length == 0 ? "" : string.Join(",", request.Features.Select(f => $"{f.Tag}:{f.Value}:{(f.IsGlobal ? 1 : 0)}"));
         ShapePlanKey key = new(script, direction, languages, features, variations[0], variations[1]);
         ShapePlan plan = font.Layout.GetPlan(key, _ => ShapePlan.Create(font, script, direction, OtShaper.ScriptTags(script), request.LanguageTags, request.Features, variations));
-        OtShaper.Shape(plan, font, buffer);
+        OtShaper.Shape(plan, font, buffer, request.Features);
     }
 
     /// <summary>HarfBuzz's guess: the script of the first character that is not Common, Inherited or Unknown.</summary>

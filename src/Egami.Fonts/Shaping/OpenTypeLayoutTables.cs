@@ -56,6 +56,8 @@ internal sealed class OpenTypeLayoutTables
 
     public KernTable Kern { get; }
 
+    public int PlanCount => _plans.Count;
+
     public static OpenTypeLayoutTables For(Typeface face) => s_tables.GetValue(face, f => new OpenTypeLayoutTables(f));
 
     /// <summary>The plan for a key, built once and kept (up to a bound) for later runs.</summary>

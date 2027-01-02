@@ -79,7 +79,7 @@ internal static class OtShaper
     }
 
     /// <summary>Shapes the characters in <paramref name="buffer"/> (code points with clusters) into positioned glyphs.</summary>
-    public static void Shape(ShapePlan plan, ShapeFont font, LayoutBuffer buffer)
+    public static void Shape(ShapePlan plan, ShapeFont font, LayoutBuffer buffer, FeatureSetting[] features)
     {
         LayoutDirection targetDirection = buffer.Direction;
         buffer.Enter();
@@ -90,7 +90,7 @@ internal static class OtShaper
             FormClusters(buffer);
             EnsureNativeDirection(buffer, plan.Script);
             plan.Shaper.PreprocessText(plan, buffer, font);
-            SubstitutePre(plan, font, buffer, targetDirection);
+            SubstitutePre(plan, font, buffer, targetDirection, features);
             Position(plan, font, buffer);
             SubstitutePost(plan, font, buffer);
             PropagateFlags(buffer);
@@ -441,11 +441,11 @@ internal static class OtShaper
         }
     }
 
-    private static void SetupMasks(ShapePlan plan, ShapeFont font, LayoutBuffer buffer)
+    private static void SetupMasks(ShapePlan plan, ShapeFont font, LayoutBuffer buffer, FeatureSetting[] features)
     {
         SetupMasksFraction(plan, buffer);
         plan.Shaper.SetupMasks(plan, buffer, font);
-        foreach (FeatureSetting feature in plan.UserFeatures)
+        foreach (FeatureSetting feature in features)
         {
             if (!feature.IsGlobal)
             {
@@ -455,12 +455,12 @@ internal static class OtShaper
         }
     }
 
-    private static void SubstitutePre(ShapePlan plan, ShapeFont font, LayoutBuffer buffer, LayoutDirection targetDirection)
+    private static void SubstitutePre(ShapePlan plan, ShapeFont font, LayoutBuffer buffer, LayoutDirection targetDirection, FeatureSetting[] features)
     {
         // Default substitution: mirroring, normalization, masks and glyph mapping.
         RotateChars(plan, font, buffer, targetDirection);
         Normalizer.Normalize(plan, buffer, font);
-        SetupMasks(plan, font, buffer);
+        SetupMasks(plan, font, buffer, features);
         if (plan.FallbackMarkPositioning)
         {
             Fallback.RecategorizeMarks(buffer);
