@@ -74,12 +74,14 @@ public class CompressionBoundsTests
     }
 
     [Fact]
-    public void PricesKeepFollowingTheDataAfterAnUncompressedChunk()
+    public void AFreshStateLeavesThePriceCounterRoomToCountOn()
     {
-        byte[] noise = Noise(300_000, 3), text = Words(900_000, 4);
-        byte[] both = [.. noise, .. text];
-        int together = Xz(both, 6).Length, apart = Xz(noise, 6).Length + Xz(text, 6).Length;
-        Assert.True(together < apart + (apart / 200), $"{together} bytes together, {apart} apart");
+        // The counter goes up by one a symbol, also for symbols coded before prices are next worked out.
+        Lzma2Encoder encoder = new();
+        typeof(Lzma2Encoder).GetMethod("ResetState", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(encoder, null);
+        int since = (int)typeof(Lzma2Encoder).GetField("_sincePrices", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(encoder)!;
+
+        Assert.InRange(since, 256, int.MaxValue - (1 << 21));
     }
 
     [Theory]

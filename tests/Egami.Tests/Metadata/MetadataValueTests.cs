@@ -66,6 +66,34 @@ public class MetadataValueTests
     }
 
     [Theory]
+    [InlineData(4026)]
+    [InlineData(4087)]
+    [InlineData(4390)]
+    [InlineData(4547)]
+    [InlineData(4647)]
+    [InlineData(4880)]
+    public void ProjectedCodesAmongTheGeographicOnesAreProjected(int epsg)
+    {
+        Assert.Equal(GeoCrs.Projected(epsg), GeoCrs.FromEpsg(epsg));
+    }
+
+    [Theory]
+    [InlineData(4167)]
+    [InlineData(4258)]
+    [InlineData(4326)]
+    [InlineData(4674)]
+    public void TheOtherCodesFrom4001To4999StayGeographic(int epsg)
+    {
+        Assert.Equal(GeoCrs.Geographic(epsg), GeoCrs.FromEpsg(epsg));
+    }
+
+    [Fact]
+    public void TheRangeHoldsTheProjectedCodesTheRegistryLists()
+    {
+        Assert.Equal(243, Enumerable.Range(4001, 999).Count(code => GeoCrs.FromEpsg(code).ModelType == GeoModelType.Projected));
+    }
+
+    [Theory]
     [InlineData(5)]
     [InlineData(50)]
     public void TheEnvelopesDestinationAndProductIdRepeat(int dataset)
