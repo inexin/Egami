@@ -373,7 +373,8 @@ internal static class SamsungDecoder
         private ulong _buffer;
         private int _count;
 
-        public readonly bool Overrun => _pos > _data.Length + 8;
+        /// <summary>Gets whether bits were read that the data's whole words do not hold.</summary>
+        public readonly bool Overrun => BitsRead > 32L * (_data.Length / 4);
 
         /// <summary>Gets the bits read so far.</summary>
         public readonly long BitsRead => (8L * _pos) - _count;

@@ -983,7 +983,8 @@ internal static class MakerDecoders
                         int start = packing == OlympusPacking.Interlaced ? (y % 2 == 0 ? y / 2 * rowBytes : oddStart + (y / 2 * rowBytes)) : y * rowBytes;
                         if (start + rowBytes > data.Length)
                         {
-                            break;
+                            // Interlaced, an odd row that is cut off comes before even rows that are all there.
+                            continue;
                         }
 
                         RawDecoder.Ints(data[start..], 12, true, pixels.U16Row(y));

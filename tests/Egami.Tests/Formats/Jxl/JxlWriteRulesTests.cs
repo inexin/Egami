@@ -325,6 +325,19 @@ public class JxlWriteRulesTests
         Assert.Equal(expected, back.Metadata.Hdr!.MaxContentLightLevel);
     }
 
+    [Theory]
+    [InlineData(true, 10000)]
+    [InlineData(false, 1000)]
+    public void ALossyModularHdrFileNamesItsPeak(bool pq, double expected)
+    {
+        using Raster<Rgb16> image = Raster.Create<Rgb16>(16, 16, new Rgb16(36000, 36000, 36000));
+        image.Metadata.CodePoints = pq ? ColorCodePoints.Rec2100Pq : ColorCodePoints.Rec2100Hlg;
+
+        using Raster back = Raster.Load(new MemoryStream(Save(image, new JxlWriterOptions { Lossless = false, LossyMode = JxlLossyMode.Modular })));
+
+        Assert.Equal(expected, back.Metadata.Hdr!.MaxContentLightLevel);
+    }
+
     private static Raster<Rgb8> Photo(int width, int height)
     {
         Raster<Rgb8> image = Raster.Create<Rgb8>(width, height);

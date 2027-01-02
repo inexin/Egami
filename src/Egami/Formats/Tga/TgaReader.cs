@@ -80,6 +80,11 @@ internal sealed partial class TgaReader : IFormatReader, IMetadataReader
 
         RasterMetadata metadata = new();
         Header header = ReadHeader(input, options, probe: true);
+        if (header.ExtensionInPixelsAt is long at)
+        {
+            ExtensionInPixels(input, header, options.Recovery == RecoveryMode.Strict, at);
+        }
+
         if (header.Rle && header.Extension is not null)
         {
             CheckExtensionAfterPackets(input, header, options.Recovery == RecoveryMode.Strict);
@@ -112,9 +117,10 @@ internal sealed partial class TgaReader : IFormatReader, IMetadataReader
         {
             header.Extension = null;
         }
-        else if (header.ExtensionOffset < end)
+        else if (header.Extension is not null && header.ExtensionOffset < end)
         {
             ExtensionInPixels(input, header, strict, header.ExtensionOffset);
+            header.Extension = null;
         }
     }
 
@@ -231,7 +237,8 @@ internal sealed partial class TgaReader : IFormatReader, IMetadataReader
 
         // Raw pixels end at a known place: a footer that starts before that is pixel data, as a stream that cannot seek sees it.
         Span<byte> footer = stackalloc byte[FooterLength];
-        if ((!header.Rle && length - FooterLength < input.Position + ((long)header.Width * header.Height * header.BytesPerPixel))
+        long rawEnd = header.Rle ? 0 : input.Position + ((long)header.Width * header.Height * header.BytesPerPixel);
+        if ((!header.Rle && length - FooterLength < rawEnd)
             || !input.TryReadAt(length - FooterLength, footer) || !footer[8..].SequenceEqual(FooterSignature))
         {
             return;
@@ -241,6 +248,13 @@ internal sealed partial class TgaReader : IFormatReader, IMetadataReader
         byte[] extension = new byte[ExtensionLength];
         if (offset >= HeaderLength && offset + ExtensionLength <= length - FooterLength && input.TryReadAt(offset, extension))
         {
+            // An extension area inside raw pixels is pixel data, which is settled before any pixel is decoded by it.
+            if (offset < rawEnd)
+            {
+                header.ExtensionInPixelsAt = offset;
+                return;
+            }
+
             header.Extension = extension;
             header.ExtensionOffset = offset;
         }
@@ -525,6 +539,9 @@ internal sealed partial class TgaReader : IFormatReader, IMetadataReader
 
         public byte[]? Extension { get; set; }
 
+        /// <summary>Gets or sets where an extension area that starts inside raw pixels was said to be, which is damage.</summary>
+        public long? ExtensionInPixelsAt { get; set; }
+
         /// <summary>Gets or sets where <see cref="Extension"/> was read from, on a seekable file.</summary>
         public long ExtensionOffset { get; set; }
 
@@ -730,6 +747,11 @@ internal sealed partial class TgaReader : IFormatReader, IMetadataReader
         /// </summary>
         public bool CheckExtension(long pixelEnd)
         {
+            if (header.ExtensionInPixelsAt is long at)
+            {
+                ExtensionInPixels(input, header, strict, at);
+            }
+
             if (header.Extension is null)
             {
                 return false;
@@ -744,6 +766,8 @@ internal sealed partial class TgaReader : IFormatReader, IMetadataReader
             if (!_damaged && header.ExtensionOffset < pixelEnd)
             {
                 ExtensionInPixels(input, header, strict, header.ExtensionOffset);
+                header.Extension = null;
+                return false;
             }
 
             return true;

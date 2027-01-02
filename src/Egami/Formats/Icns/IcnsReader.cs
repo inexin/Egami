@@ -62,7 +62,7 @@ internal sealed class IcnsReader : IFormatReader, IRowSourceReader, IMultiImageR
         return Run(input, options, (directory, _) =>
         {
             IcnsDirectory.Entry entry = directory.Candidates(options)[0];
-            input.Limits.CheckFrameSize(entry.Width, entry.Height);
+            input.Limits.CheckDimensions(entry.Width, entry.Height);
             return new RasterInfo
             {
                 Format = IcnsFormat.Info,
@@ -72,7 +72,7 @@ internal sealed class IcnsReader : IFormatReader, IRowSourceReader, IMultiImageR
                 FrameCount = 1,
                 ImageCount = directory.Entries.Count,
                 HasMetadata = false,
-                EstimatedBytes = (long)entry.Width * entry.Height * 4,
+                EstimatedBytes = ByteEstimate.Of(entry.Width, entry.Height, 4),
             };
         });
     }

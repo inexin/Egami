@@ -133,7 +133,13 @@ internal static class RawDenoise
 
         int at = profile.Length >= 6 ? Math.Min(color, (profile.Length / 2) - 1) * 2 : 0;
         double s = profile[at], o = profile[at + 1];
-        return s >= 0 && o >= 0 && s + o > 0 && double.IsFinite(s) && double.IsFinite(o) ? (s, o) : null;
+        if (!(s >= 0 && o >= 0 && s + o > 0 && double.IsFinite(s) && double.IsFinite(o)))
+        {
+            return null;
+        }
+
+        // Below this slope Anscombe divides by the offset's root, so the offset gets the floor Estimate's has.
+        return (s, s < 1e-9 ? Math.Max(o, 1e-8) : o);
     }
 
     /// <summary>

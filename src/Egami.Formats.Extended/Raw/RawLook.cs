@@ -18,6 +18,8 @@ internal sealed class RawLook
     private readonly float[]? _curve;
     private readonly float _gain;
     private readonly float[] _encode;
+    private readonly TransferFunction _transfer;
+    private readonly int _exactBelow;
 
     /// <summary>
     /// The default tone curve, as (input, output) pairs of linear values: measured from Adobe Camera Raw's default rendering (a
@@ -35,7 +37,11 @@ internal sealed class RawLook
     public RawLook(RawFrame frame, RawCamera camera, ColorProfile target, double exposure, bool profile, bool defaultCurve = false)
     {
         ColorPrimaries primaries = target.Primaries ?? ColorProfile.Srgb.Primaries!;
-        _encode = EncodeTable(target.Transfer ?? TransferFunction.Srgb);
+        _transfer = target.Transfer ?? TransferFunction.Srgb;
+        _encode = EncodeTable(_transfer);
+
+        // A curve with no linear toe is too steep near black for the table's first steps: those values are computed.
+        _exactBelow = Math.Abs((_encode[1] / 2) - _transfer.FromLinear(0.5 / EncodeSize)) > 0.25 / ushort.MaxValue ? 64 : 0;
         double[] toTarget = RawColor.Multiply(RawColor.XyzToRgb(primaries), RawColor.Adaptation(RawColor.D50, (primaries.White.X, primaries.White.Y)));
         _gain = (float)Math.Pow(2, exposure);
         RawProfile p = frame.Profile;
@@ -126,8 +132,8 @@ internal sealed class RawLook
     private const int EncodeSize = 1 << 16;
 
     /// <summary>
-    /// Returns the transfer function sampled at 65,537 even steps of 0 to 1; linear interpolation between them is within a
-    /// thousandth of a 16-bit step of the function itself.
+    /// Returns the transfer function sampled at 65,537 even steps of 0 to 1. Linear interpolation between them is close to the
+    /// function itself, except near black for a curve with no linear toe, where <see cref="Encode"/> computes the values.
     /// </summary>
     private static float[] EncodeTable(TransferFunction transfer) => Tables.GetValue(transfer, MakeTable);
 
@@ -154,6 +160,12 @@ internal sealed class RawLook
         {
             float f = values[i] * EncodeSize;
             int k = (int)f;
+            if (k < _exactBelow)
+            {
+                values[i] = (float)_transfer.FromLinear((double)values[i]);
+                continue;
+            }
+
             if (k >= EncodeSize)
             {
                 values[i] = table[EncodeSize];

@@ -37,7 +37,7 @@ internal static class Pfm
             Height = header.Height,
             Layout = layout,
             FrameCount = 1,
-            EstimatedBytes = (long)header.Width * header.Height * layout.BytesPerPixel,
+            EstimatedBytes = ByteEstimate.Of(header.Width, header.Height, layout.BytesPerPixel),
         };
     }
 
@@ -98,7 +98,7 @@ internal static class Pfm
 
         internal Encoder(Stream output, EncodeStart<TPixel> start)
         {
-            SaveLosses.Report(start, "PFM", SaveKeeps.Alpha | SaveKeeps.Wide | SaveKeeps.FloatingPoint);
+            SaveLosses.Report(start, "PFM", SaveKeeps.Wide | SaveKeeps.FloatingPoint);
             _gray = TPixel.Layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha or PixelChannelOrder.Alpha;
             _width = start.Width;
             int channels = _gray ? 1 : 3;

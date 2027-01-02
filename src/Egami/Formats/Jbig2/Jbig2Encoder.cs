@@ -283,11 +283,14 @@ public static class Jbig2Encoder
     /// <summary>Writes a page's segments: its information, its bitmap, its own symbols and the text region drawing them.</summary>
     private static void WritePage(MemoryStream output, Jbig2Page page, IReadOnlyList<Jbig2Symbol> shared, int pageNumber, ref int number, bool endOfPage)
     {
-        int stride = (page.Width + 7) / 8;
-        if (!page.Bitmap.IsEmpty && page.Bitmap.Length < (long)stride * page.Height)
+        long rowBytes = ((long)page.Width + 7) / 8;
+        if (!page.Bitmap.IsEmpty && page.Bitmap.Length < rowBytes * page.Height)
         {
-            throw new ArgumentException($"A {page.Width} by {page.Height} page's bitmap needs {(long)stride * page.Height} bytes.", nameof(page));
+            throw new ArgumentException($"A {page.Width} by {page.Height} page's bitmap needs {rowBytes * page.Height} bytes.", nameof(page));
         }
+
+        // A bitmap that holds its rows fits an int; without one the stride is not used.
+        int stride = (int)rowBytes;
 
         List<Jbig2Symbol> local = [.. page.Symbols];
         int total = shared.Count + local.Count;

@@ -25,17 +25,9 @@ internal static class RawAutoCa
         }
 
         int count = width * height * 3;
-        float[] detail = ArrayPool<float>.Shared.Rent(count);
-        float[] work = ArrayPool<float>.Shared.Rent(count);
-        try
-        {
-            return Correct(rgb, width, height, parallel, detail, work);
-        }
-        finally
-        {
-            ArrayPool<float>.Shared.Return(detail);
-            ArrayPool<float>.Shared.Return(work);
-        }
+        using PooledFloats detail = new(count);
+        using PooledFloats work = new(count);
+        return Correct(rgb, width, height, parallel, detail.Values, work.Values);
     }
 
     private static (double Red, double Blue)? Correct(Memory<float> rgb, int width, int height, ParallelOptions parallel, float[] detail, float[] work)
@@ -91,7 +83,8 @@ internal static class RawAutoCa
     private static void Detail(ReadOnlySpan<float> rgb, int width, int height, ParallelOptions parallel, float[] detail, float[] across)
     {
         int count = width * height * 3;
-        float[] source = ArrayPool<float>.Shared.Rent(count);
+        using PooledFloats rented = new(count);
+        float[] source = rented.Values;
         rgb[..count].CopyTo(source);
         RawParallel.For(0, height, parallel, y =>
         {
@@ -127,7 +120,6 @@ internal static class RawAutoCa
                 }
             }
         });
-        ArrayPool<float>.Shared.Return(source);
     }
 
     /// <summary>

@@ -670,18 +670,21 @@ public sealed class EpsFile
             return;
         }
 
+        // Warnings say where in the file, which the PostScript does not start after a binary header or leading whitespace.
+        Data.Span.Overlaps(ps, out int section);
+
         int end = ps[begin..].IndexOf("<?xpacket end="u8);
         int close = end < 0 ? -1 : ps[(begin + end)..].IndexOf("?>"u8);
         if (close < 0)
         {
-            _warnings.Add("Eps.XmpDamaged", "The XMP packet has no end marker; it was left out.", begin);
+            _warnings.Add("Eps.XmpDamaged", "The XMP packet has no end marker; it was left out.", section + begin);
             return;
         }
 
         int length = end + close + 2;
         if (length > limits.MaxMetadataBytes)
         {
-            _warnings.Add("Eps.XmpDamaged", $"The XMP packet of {length} bytes is larger than the metadata limit; it was left out.", begin);
+            _warnings.Add("Eps.XmpDamaged", $"The XMP packet of {length} bytes is larger than the metadata limit; it was left out.", section + begin);
             return;
         }
 

@@ -488,7 +488,7 @@ internal enum RawFrameKind
 }
 
 /// <summary>The layout of a raw-bitmap frame, from its own header or the <c>anih</c> header.</summary>
-internal sealed record RawFrame(RawFrameKind Kind, int Width, int Height, int Bits, DibLayout? Dib)
+internal sealed record RawFrame(RawFrameKind Kind, int Width, int Height, int Bits, int PixelOffset, DibLayout? Dib = null)
 {
     /// <summary>Reads a raw frame's layout; returns what is wrong with it, or <see langword="null"/>.</summary>
     internal static string? TryRead(ReadOnlySpan<byte> bytes, (int Width, int Height, int Bits) header, int index, out RawFrame? frame)
@@ -510,38 +510,85 @@ internal sealed record RawFrame(RawFrameKind Kind, int Width, int Height, int Bi
                 return $"Frame {index} is a BMP file of size {width}×{height}";
             }
 
-            frame = new RawFrame(RawFrameKind.BmpFile, width, (int)height, bits, null);
+            frame = new RawFrame(RawFrameKind.BmpFile, width, (int)height, bits, 0);
             return null;
         }
 
         if (bytes.Length >= 16 && BinaryPrimitives.ReadUInt32LittleEndian(bytes) is 12 or 40 or 52 or 56 or 108 or 124)
         {
+            // A DIB at the anih header's size counts the AND mask's rows too; any other is a plain bitmap.
+            int stored = BinaryPrimitives.ReadUInt32LittleEndian(bytes) == 12
+                ? BinaryPrimitives.ReadUInt16LittleEndian(bytes[6..])
+                : BinaryPrimitives.ReadInt32LittleEndian(bytes[8..]);
+            if (header.Height <= 0 || stored / 2 != header.Height || stored == header.Height)
+            {
+                return TryReadDib(bytes, index, out frame);
+            }
+
             string? problem = DibLayout.TryRead(bytes, index, out DibLayout? dib);
             if (problem is not null)
             {
                 return problem.Replace("Entry", "Frame", StringComparison.Ordinal).TrimEnd('.');
             }
 
-            // DibLayout halves the height, as icons count the mask's rows; a plain DIB at the header's size does not.
-            int fullHeight = dib!.HeaderSize == 12 ? BinaryPrimitives.ReadUInt16LittleEndian(bytes[6..]) : BinaryPrimitives.ReadInt32LittleEndian(bytes[8..]);
-            frame = header.Height > 0 && dib.Height == header.Height && fullHeight != header.Height
-                ? new RawFrame(RawFrameKind.IconDib, dib.Width, dib.Height, dib.Bits, dib)
-                : new RawFrame(RawFrameKind.Dib, dib.Width, fullHeight, dib.Bits, dib);
+            frame = new RawFrame(RawFrameKind.IconDib, dib!.Width, dib.Height, dib.Bits, dib.PixelOffset, dib);
             return null;
         }
 
         if (header.Bits is 24 or 32 && header.Width > 0 && header.Height > 0)
         {
             long stride = (((long)header.Width * header.Bits) + 31) / 32 * 4;
-            if (stride * header.Height > bytes.Length)
+            // Divided, as the product of two large sides can pass what a long holds.
+            if (stride > bytes.Length / header.Height)
             {
-                return $"Frame {index} holds {bytes.Length} bytes; {header.Width}×{header.Height} rows at {header.Bits} bits need {stride * header.Height}";
+                return $"Frame {index} holds {bytes.Length} bytes, too few for {header.Width}×{header.Height} rows at {header.Bits} bits";
             }
 
-            frame = new RawFrame(RawFrameKind.Rows, header.Width, header.Height, header.Bits, null);
+            frame = new RawFrame(RawFrameKind.Rows, header.Width, header.Height, header.Bits, 0);
             return null;
         }
 
         return $"Frame {index} is neither an icon nor a bitmap Egami can read";
+    }
+
+    /// <summary>
+    /// Reads a plain bitmap stored without its file header: every height, depth and compression the BMP reader reads, which it
+    /// checks against each other as it decodes.
+    /// </summary>
+    private static string? TryReadDib(ReadOnlySpan<byte> bytes, int index, out RawFrame? frame)
+    {
+        frame = null;
+        uint headerSize = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
+        if (headerSize > bytes.Length)
+        {
+            return $"Frame {index} ends inside its bitmap header";
+        }
+
+        bool core = headerSize == 12;
+        int width = core ? BinaryPrimitives.ReadUInt16LittleEndian(bytes[4..]) : BinaryPrimitives.ReadInt32LittleEndian(bytes[4..]);
+        int height = core ? BinaryPrimitives.ReadUInt16LittleEndian(bytes[6..]) : BinaryPrimitives.ReadInt32LittleEndian(bytes[8..]);
+        int bits = BinaryPrimitives.ReadUInt16LittleEndian(bytes[(core ? 10 : 14)..]);
+        uint compression = core ? 0 : BinaryPrimitives.ReadUInt32LittleEndian(bytes[16..]);
+        uint colorsUsed = core ? 0 : BinaryPrimitives.ReadUInt32LittleEndian(bytes[32..]);
+        if (width < 1 || height == 0 || height == int.MinValue)
+        {
+            return $"Frame {index} is a bitmap of size {width}×{height}";
+        }
+
+        if (bits is not (1 or 2 or 4 or 8 or 16 or 24 or 32) || compression > 6)
+        {
+            return $"Frame {index} is a bitmap of {bits} bits with compression {compression}, which Egami does not read";
+        }
+
+        int palette = bits <= 8 ? (colorsUsed == 0 || colorsUsed > 1u << bits ? 1 << bits : (int)colorsUsed) : (int)Math.Min(colorsUsed, 256);
+        int masks = headerSize != 40 || bits is not (16 or 32) ? 0 : compression == 3 ? 12 : compression == 6 ? 16 : 0;
+        long pixels = headerSize + masks + ((long)palette * (core ? 3 : 4));
+        if (pixels >= bytes.Length)
+        {
+            return $"Frame {index} ends before its pixels";
+        }
+
+        frame = new RawFrame(RawFrameKind.Dib, width, Math.Abs(height), bits, (int)pixels);
+        return null;
     }
 }

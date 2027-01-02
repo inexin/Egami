@@ -27,7 +27,8 @@ without it, a DNG opens as TIFF and only its preview pages load.
 
 - `Developed` (the default) runs the whole develop below.
 - `HalfSize` develops at half the width and height: each 2 × 2 block of the mosaic is one pixel, so there is no demosaicing and
-  the develop is about four times faster.
+  the develop is about four times faster. A file without a color filter array (a LinearRaw or monochrome DNG) averages each
+  2 × 2 block.
 - `Preview` returns an embedded preview as the camera or converter rendered it, the largest unless `PreviewIndex` picks
   another. A file without one gives a half-size develop.
 - `Mosaic` returns the sensor data as stored, nothing scaled, cropped or balanced, for a pipeline of your own; the pattern, the

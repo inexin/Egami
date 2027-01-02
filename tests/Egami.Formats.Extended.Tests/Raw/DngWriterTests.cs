@@ -175,6 +175,16 @@ public class DngWriterTests
     }
 
     [Fact]
+    public void ALinearRawPreviewIsRenderedAtHalfSize()
+    {
+        byte[] converted = Convert(new DngFile { Width = 64, Height = 48, LinearRaw = true }.Fill((_, _, _) => 20000).Build());
+
+        RawPreview preview = Details(converted).Previews.Single(p => p.Kind == RawPreviewKind.Jpeg);
+
+        Assert.Equal((32, 24), (preview.Width, preview.Height));
+    }
+
+    [Fact]
     public void TranscodeToDngKeepsTheMosaic()
     {
         byte[] raw = Source().Build();

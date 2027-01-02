@@ -43,6 +43,7 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
     {
         bool streams = Streams(input, options);
         Header header = ReadHeader(input, options);
+        input.Limits.CheckDimensions(header.Width, header.Height);
         PixelLayoutInfo layout = header.Natural;
         if (header.Embedded)
         {
@@ -59,7 +60,7 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
             BitsPerIndex = HasIndices(header) ? header.Bits : null,
             FrameCount = 1,
             HasMetadata = header.ProfileSize > 0,
-            EstimatedBytes = (long)header.Width * header.Height * layout.BytesPerPixel,
+            EstimatedBytes = ByteEstimate.Of(header.Width, header.Height, layout.BytesPerPixel),
             Access = streams ? RasterAccess.Streamed : RasterAccess.Buffered,
             WorkingBytes = streams ? WorkingBytes(header) : 0,
         };

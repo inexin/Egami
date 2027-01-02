@@ -54,6 +54,7 @@ internal sealed class RadianceReader : IFormatReader, IMetadataReader
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
         Header header = ReadHeader(input, null);
+        input.Limits.CheckDimensions(header.Width, header.Height);
         return new RasterInfo
         {
             Format = RadianceFormat.Info,
@@ -62,7 +63,7 @@ internal sealed class RadianceReader : IFormatReader, IMetadataReader
             Layout = RgbF32.Layout,
             FrameCount = 1,
             HasMetadata = true,
-            EstimatedBytes = (long)header.Width * header.Height * 12,
+            EstimatedBytes = ByteEstimate.Of(header.Width, header.Height, 12),
             WorkingBytes = (long)header.ScanLength * 4,
         };
     }
@@ -134,7 +135,8 @@ internal sealed class RadianceReader : IFormatReader, IMetadataReader
             }
 
             details?.HeaderLines.Add(line);
-            if (line.StartsWith('#'))
+            // A variable starts its line; indented lines are the headers of the pictures this one was made from.
+            if (line.StartsWith('#') || char.IsWhiteSpace(line[0]))
             {
                 continue;
             }
@@ -145,7 +147,7 @@ internal sealed class RadianceReader : IFormatReader, IMetadataReader
                 continue;
             }
 
-            string key = line[..equals].Trim();
+            string key = line[..equals].TrimEnd();
             string value = line[(equals + 1)..].Trim();
             switch (key)
             {

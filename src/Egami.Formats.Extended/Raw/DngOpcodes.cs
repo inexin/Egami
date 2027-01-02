@@ -335,7 +335,8 @@ internal static class DngOpcodes
         double cx = p.F64(), cy = p.F64();
         (double ox, double oy, double scale) = Center(plane, cx, cy);
         int planes = plane.Planes, width = plane.Width, height = plane.Height;
-        float[] source = ArrayPool<float>.Shared.Rent(width * height * planes);
+        using PooledFloats rented = new(width * height * planes);
+        float[] source = rented.Values;
         plane.Values.Span[..(width * height * planes)].CopyTo(source);
         double inv = plane.Scale;
         RawParallel.For(0, height, plane.Parallel, y =>
@@ -371,8 +372,6 @@ internal static class DngOpcodes
                 }
             }
         });
-
-        ArrayPool<float>.Shared.Return(source);
     }
 
     private static float Bilinear(float[] s, int w, int h, int planes, int c, double x, double y)

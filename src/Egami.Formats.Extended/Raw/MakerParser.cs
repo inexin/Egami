@@ -1556,6 +1556,11 @@ internal sealed class MakerNote(RawIfd ifd, byte[] bytes)
             if (b.StartsWith("OLYMPUS\0"u8) || b.StartsWith("OM SYSTEM\0"u8))
             {
                 int header = b[0] == 'O' && b[1] == 'L' ? 8 : 12;
+                if (b.Length <= header)
+                {
+                    return null;
+                }
+
                 bool be = b[header] == 'M';
                 RawTiff inner = new(tiff.Source, be, at);
                 return inner.ReadIfd(header + 4) is RawIfd ifd ? new MakerNote(ifd, bytes) : null;

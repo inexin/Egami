@@ -196,8 +196,7 @@ internal static class FormatPipeline
         try
         {
             // The HDR rendition comes from a whole load: rows as they are stored would be the SDR base.
-            bool hdr = options.Hdr is not null
-                && format.Reader is Jpeg.JpegReader or Avif.AvifReader or Heic.HeicReader or Jxl.JxlReader;
+            bool hdr = ReadsHdrWhole(format, options);
             if (hdr && Reshapes(options))
             {
                 throw new NotSupportedException("ReaderOptions.Hdr cannot be combined with Region or MinimumSize; load the HDR image, then crop or resize it.");
@@ -263,6 +262,10 @@ internal static class FormatPipeline
         return options.Region is not null || options.MinimumSize is not null;
     }
 
+    /// <summary>Gets whether rows come from a whole load because the HDR rendition was asked for.</summary>
+    private static bool ReadsHdrWhole(FormatInfo format, ReaderOptions options) =>
+        options.Hdr is not null && format.Reader is Jpeg.JpegReader or Avif.AvifReader or Heic.HeicReader or Jxl.JxlReader;
+
     /// <summary>Reads the header, then adds what a decoder with the same options would do: its access and working bytes.</summary>
     private static RasterInfo ProbeCore(FormatInfo format, EgamiInput input, ReaderOptions options)
     {
@@ -291,7 +294,7 @@ internal static class FormatPipeline
             info = info with { ImageCount = 1 };
         }
 
-        if (reader is Streaming.IRowSourceReader or IRowFormatReader && info.Access == RasterAccess.Streamed)
+        if (reader is Streaming.IRowSourceReader or IRowFormatReader && info.Access == RasterAccess.Streamed && !ReadsHdrWhole(format, options))
         {
             // A streaming reader reports its own working set.
             Streaming.ReadPlan streamed = Streaming.ReadPlan.Create(info.Width, info.Height, options.Region, options.MinimumSize, maxScale, step);
@@ -307,7 +310,10 @@ internal static class FormatPipeline
         Streaming.ReadPlan plan = Streaming.ReadPlan.Create(width, height, options.Region, options.MinimumSize, maxScale, step);
         long stage = plan.Factor == 1 ? 0 : (plan.Output.Width * 4L * sizeof(double)) + (plan.Region.Width * 16L);
         long buffer = (long)plan.ScaledSize.Width * plan.ScaledSize.Height * info.Layout.BytesPerPixel * Math.Max(1, info.FrameCount ?? 1);
-        return info with { Access = RasterAccess.Buffered, WorkingBytes = buffer + stage };
+        // A flattened PSD holds its canvases beside the result.
+        long canvases = reader is Psd.PsdReader && info.Access == RasterAccess.Buffered ? info.WorkingBytes : 0;
+        long held = canvases > long.MaxValue - buffer - stage ? long.MaxValue : canvases + buffer + stage;
+        return info with { Access = RasterAccess.Buffered, WorkingBytes = held };
     }
 
     /// <summary>Gets whether a format is one of Egami's own, which all say how many images they hold.</summary>

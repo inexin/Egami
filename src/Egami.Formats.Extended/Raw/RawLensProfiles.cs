@@ -60,14 +60,16 @@ internal static class RawLensProfiles
             return listing.Files;
         }
 
-        string[] directories = [folder, .. Directory.EnumerateDirectories(folder, "*", SearchOption.AllDirectories)];
+        // Every file, hidden ones too, as SearchOption.AllDirectories lists them; a subfolder that may not be read is passed by.
+        EnumerationOptions all = new() { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
+        string[] directories = [folder, .. Directory.EnumerateDirectories(folder, "*", all)];
         DateTime[] stamps = [.. directories.Select(Directory.GetLastWriteTimeUtc)];
-        string[] files = [.. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)];
+        string[] files = [.. Directory.EnumerateFiles(folder, "*", all)];
         Listings[folder] = (stamps, directories, files);
         return files;
     }
 
-    private static readonly ConcurrentDictionary<string, (DateTime Stamp, List<RawLensProfile> Profiles)> Cache = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, (DateTime Stamp, List<RawLensProfile> Profiles, string? Damage)> Cache = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Returns the profiles of the given folders and of the system and Adobe folders, each file read once per file time. With
@@ -86,7 +88,18 @@ internal static class RawLensProfiles
                 continue;
             }
 
-            foreach (string file in Files(folder))
+            string[] files;
+            try
+            {
+                files = Files(folder);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                warnings?.Add("LensProfilesMissing", $"The lens profile folder {folder} could not be listed ({e.Message}).");
+                continue;
+            }
+
+            foreach (string file in files)
             {
                 string ext = Path.GetExtension(file).ToUpperInvariant();
                 if (ext is not (".XML" or ".LCP"))
@@ -103,19 +116,31 @@ internal static class RawLensProfiles
                 if (!Cache.TryGetValue(file, out var cached) || cached.Stamp != stamp)
                 {
                     List<RawLensProfile> profiles;
+                    string? damage = null;
                     try
                     {
                         XDocument xml = XDocument.Load(file, LoadOptions.None);
                         profiles = ext == ".LCP" ? Lcp(xml) : Lensfun(xml);
                     }
-                    catch (Exception e) when (e is XmlException or IOException or UnauthorizedAccessException or FormatException || MakerDecoders.Malformed(e))
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                     {
+                        // A file that is locked or may not be read now is tried again next time.
                         warnings?.Add("LensProfileDamaged", $"The lens profile file {file} could not be read ({e.Message}).");
+                        continue;
+                    }
+                    catch (Exception e) when (e is XmlException or FormatException || MakerDecoders.Malformed(e))
+                    {
+                        damage = $"The lens profile file {file} could not be read ({e.Message}).";
                         profiles = [];
                     }
 
-                    cached = (stamp, profiles);
+                    cached = (stamp, profiles, damage);
                     Cache[file] = cached;
+                }
+
+                if (cached.Damage is not null)
+                {
+                    warnings?.Add("LensProfileDamaged", cached.Damage);
                 }
 
                 all.AddRange(cached.Profiles);

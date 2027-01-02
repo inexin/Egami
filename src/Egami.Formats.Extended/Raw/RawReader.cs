@@ -597,16 +597,26 @@ internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageRe
                     }
                     else if (p.Jpeg && file.Source.Ensure(p.Offset + p.Length))
                     {
-                        ReadOnlyMemory<byte> bytes = RawJpeg.Repaired(file.Source.Data.AsMemory((int)p.Offset, (int)Math.Min(p.Length, 64 * 1024)));
-                        try
+                        // The JPEG's own size and layout are what a load gives, whatever the IFD says. Its frame header usually
+                        // lies in the first 64 KB; large profiles and indexes can push it past them.
+                        for (long take = Math.Min(p.Length, 64 * 1024); ; take = p.Length)
                         {
-                            // The JPEG's own size and layout are what a load gives, whatever the IFD says.
-                            RasterInfo info = Raster.Probe(bytes, JpegFormat.Info, input.Context with { Formats = [JpegFormat.Info] });
-                            natural = info.Layout.ChannelCount == 1 ? Natural.Gray8 : Natural.Rgb8;
-                            (width, height) = (info.Width, info.Height);
-                        }
-                        catch (EgamiException)
-                        {
+                            ReadOnlyMemory<byte> bytes = RawJpeg.Repaired(file.Source.Data.AsMemory((int)p.Offset, (int)take));
+                            try
+                            {
+                                RasterInfo info = Raster.Probe(bytes, JpegFormat.Info, input.Context with { Formats = [JpegFormat.Info] });
+                                natural = info.Layout.ChannelCount == 1 ? Natural.Gray8 : Natural.Rgb8;
+                                (width, height) = (info.Width, info.Height);
+                            }
+                            catch (EgamiException) when (take < p.Length)
+                            {
+                                continue;
+                            }
+                            catch (EgamiException)
+                            {
+                            }
+
+                            break;
                         }
                     }
 

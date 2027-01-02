@@ -50,7 +50,10 @@ internal sealed class PnmWriter : IFormatWriter, IRowFormatWriter
 
         internal Encoder(Stream output, EncodeStart<TPixel> start, PnmWriterOptions pnm, PnmKind kind)
         {
-            SaveLosses.Report(start, "Netpbm", SaveKeeps.Alpha | SaveKeeps.Wide | SaveKeeps.Comment);
+            SaveKeeps keeps = SaveKeeps.Comment
+                | (kind == PnmKind.Pam ? SaveKeeps.Alpha : SaveKeeps.None)
+                | (kind == PnmKind.Bitmap ? SaveKeeps.None : SaveKeeps.Wide);
+            SaveLosses.Report(start, "Netpbm", keeps);
             PixelLayoutInfo layout = TPixel.Layout;
             bool gray = layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha;
             _kind = kind;

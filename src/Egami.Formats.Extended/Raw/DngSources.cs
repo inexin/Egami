@@ -297,8 +297,9 @@ internal static class DngSources
         frame.MakerNote = details.MakerNote.IsEmpty ? null : details.MakerNote.ToArray();
         frame.Orientation = Orientation(raster.Metadata, details.StoredOrientation);
         frame.Linearization = isFloat ? null : details.Linearization;
-        frame.BlackDeltaH = details.BlackDeltaH?.Length == active.Width ? details.BlackDeltaH : null;
-        frame.BlackDeltaV = details.BlackDeltaV?.Length == active.Height ? details.BlackDeltaV : null;
+        // One delta per column or row of the active area, or of the whole image, as a reader takes them.
+        frame.BlackDeltaH = details.BlackDeltaH?.Length is int dh && (dh == active.Width || dh == raster.Width) ? details.BlackDeltaH : null;
+        frame.BlackDeltaV = details.BlackDeltaV?.Length is int dv && (dv == active.Height || dv == raster.Height) ? details.BlackDeltaV : null;
         (frame.Opcodes1, frame.Opcodes2, frame.Opcodes3) = (details.Opcodes1, details.Opcodes2, details.Opcodes3);
         if (RawCameraTable.Find(details.Make, details.Model) is RawCameraEntry camera)
         {

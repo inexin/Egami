@@ -453,6 +453,56 @@ internal static class RawDemosaic
     }
 
     /// <summary>
+    /// The green <see cref="XTrans"/> gives a red or blue place, where mirroring may have left a side, or a whole axis, without
+    /// a green.
+    /// </summary>
+    private static float GreenAtEdge(float[] m, byte[] colour, int i, int st)
+    {
+        const float Epsilon = 1e-5f;
+        int e = colour[i + 1] == 1 ? 1 : 2, w = colour[i - 1] == 1 ? 1 : 2;
+        int n = colour[i - st] == 1 ? 1 : 2, so = colour[i + st] == 1 ? 1 : 2;
+        bool east = colour[i + e] == 1, west = colour[i - w] == 1;
+        bool north = colour[i - (n * st)] == 1, south = colour[i + (so * st)] == 1;
+        float ge = m[i + e], gw = m[i - w], gn = m[i - (n * st)], gs = m[i + (so * st)];
+
+        // A side with no green takes the other side's.
+        if (!east)
+        {
+            (ge, e) = (gw, w);
+        }
+        else if (!west)
+        {
+            (gw, w) = (ge, e);
+        }
+
+        if (!north)
+        {
+            (gn, n) = (gs, so);
+        }
+        else if (!south)
+        {
+            (gs, so) = (gn, n);
+        }
+
+        float horizontal = ((ge * w) + (gw * e)) / (e + w);
+        float vertical = ((gn * so) + (gs * n)) / (n + so);
+
+        // An axis with no green at all takes the other axis's.
+        if (!east && !west)
+        {
+            horizontal = vertical;
+        }
+        else if (!north && !south)
+        {
+            vertical = horizontal;
+        }
+
+        float dh = Math.Abs(ge - gw) + (Math.Abs(m[i + 2 + e] - m[i + e] + m[i - w] - m[i - 2 - w]) * 0.5f) + Epsilon;
+        float dv = Math.Abs(gn - gs) + (Math.Abs(m[i + ((2 + so) * st)] - gs + gn - m[i - ((2 + n) * st)]) * 0.5f) + Epsilon;
+        return ((horizontal * dv) + (vertical * dh)) / (dh + dv);
+    }
+
+    /// <summary>
     /// Fujifilm's 6 × 6 X-Trans pattern, Egami's own method: green first, at each red or blue sample, from the nearest greens
     /// left and right and above and below, the two axes weighted against their gradients so edges are followed rather than
     /// crossed; then red and blue as colour differences from green, averaged over that colour's samples within two pixels,
@@ -492,11 +542,33 @@ internal static class RawDemosaic
                 int e = colour[i + 1] == 1 ? 1 : 2, w = colour[i - 1] == 1 ? 1 : 2;
                 int n = colour[i - st] == 1 ? 1 : 2, so = colour[i + st] == 1 ? 1 : 2;
                 float ge = m[i + e], gw = m[i - w], gn = m[i - (n * st)], gs = m[i + (so * st)];
+
                 float horizontal = ((ge * w) + (gw * e)) / (e + w);
                 float vertical = ((gn * so) + (gs * n)) / (n + so);
+
                 float dh = Math.Abs(ge - gw) + (Math.Abs(m[i + 2 + e] - m[i + e] + m[i - w] - m[i - 2 - w]) * 0.5f) + Epsilon;
                 float dv = Math.Abs(gn - gs) + (Math.Abs(m[i + ((2 + so) * st)] - gs + gn - m[i - ((2 + n) * st)]) * 0.5f) + Epsilon;
                 g[i] = ((horizontal * dv) + (vertical * dh)) / (dh + dv);
+            }
+        }
+
+        // Mirroring at the image's edge can break the pattern, so the places by an edge are done again.
+        for (int r = Pad - Margin; r < rows - Pad + Margin; r++)
+        {
+            int yy = y0 - Pad + r;
+            bool edgeRow = yy < Margin || yy >= s.Height - Margin;
+            for (int c = Pad - Margin; c < width + Pad + Margin; c++)
+            {
+                if (!edgeRow && c == Pad + Margin)
+                {
+                    c = Math.Max(c, width + Pad - Margin);
+                }
+
+                int i = (r * st) + c;
+                if (colour[i] != 1)
+                {
+                    g[i] = GreenAtEdge(m, colour, i, st);
+                }
             }
         }
 

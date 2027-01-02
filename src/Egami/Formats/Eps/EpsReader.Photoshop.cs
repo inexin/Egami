@@ -77,10 +77,14 @@ internal sealed partial class EpsReader
 
                 if (image.Depth == 1)
                 {
-                    // A bitmap: 1 is white, as the image operator draws one bit with its default decode.
-                    for (int x = 0; x < image.Width; x++)
+                    // One bit a sample, a plane a channel: 1 is the full value, as the image operator's default decode has it.
+                    for (int c = 0; c < channels; c++)
                     {
-                        pixels[x] = (row[x >> 3] & (0x80 >> (x & 7))) != 0 ? (byte)255 : (byte)0;
+                        ReadOnlySpan<byte> plane = row.AsSpan((int)(c * rowBytes), (int)rowBytes);
+                        for (int x = 0; x < image.Width; x++)
+                        {
+                            pixels[(x * channels) + c] = (plane[x >> 3] & (0x80 >> (x & 7))) != 0 ? (byte)255 : (byte)0;
+                        }
                     }
                 }
                 else if (interleaved)

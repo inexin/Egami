@@ -217,6 +217,8 @@ internal static class MetadataEditor
 
             if (context.Diagnostics is Action<EgamiDiagnostic> handler)
             {
+                metadata.WarningList.Bind(handler);
+                metadata.WarningList.Flush();
                 warnings.Bind(handler);
                 warnings.Flush();
             }

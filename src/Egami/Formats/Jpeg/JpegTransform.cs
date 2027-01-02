@@ -382,7 +382,8 @@ internal static class JpegTransformer
                 (_h[i], _v[i]) = Gray ? (1, 1) : _transpose ? (v, h) : (h, v);
             }
 
-            // One scan holds every component, and T.81 B.2.3 allows it 10 blocks a unit: factors common to all are dropped.
+            // T.81 B.2.3 allows an interleaved scan 10 blocks a unit: factors common to all are dropped, and past that each
+            // component gets a scan of its own.
             if (!Gray && _h.Zip(_v, (h, v) => h * v).Sum() > 10)
             {
                 int across = _h.Aggregate(CommonFactor), down = _v.Aggregate(CommonFactor);
@@ -452,6 +453,9 @@ internal static class JpegTransformer
         private int BlocksPerMcu => _h.Select((h, i) => h * _v[i]).Sum();
 
         private bool Single => _source.Length == 1;
+
+        /// <summary>Gets whether the components are too large a unit for one scan, so each is written in its own.</summary>
+        private bool Separate => !Single && BlocksPerMcu > 10;
 
         /// <summary>
         /// Returns the result's size along one axis. A mirrored axis with a partial MCU inside the area is trimmed back to whole
@@ -546,6 +550,10 @@ internal static class JpegTransformer
             if (options.Progressive)
             {
                 WriteProgressive(writer, input, options.Arithmetic);
+            }
+            else if (Separate)
+            {
+                WriteSeparate(writer, options.Arithmetic, options.OptimizeHuffman || deep);
             }
             else if (options.Arithmetic)
             {
@@ -674,6 +682,108 @@ internal static class JpegTransformer
             coder.Finish();
         }
 
+        /// <summary>Writes one sequential scan per component, each over that component's own blocks (T.81 A.2.2).</summary>
+        private void WriteSeparate(JpegBitWriter writer, bool arithmetic, bool optimize)
+        {
+            short[] row = new short[McusX * BlocksPerMcu * 64];
+            JpegHuffmanCodes[] dc = [JpegHuffmanCodes.DcLuma, JpegHuffmanCodes.DcChroma];
+            JpegHuffmanCodes[] ac = [JpegHuffmanCodes.AcLuma, JpegHuffmanCodes.AcChroma];
+            if (!arithmetic)
+            {
+                if (optimize)
+                {
+                    long[] counts = new long[2 * 512];
+                    for (int i = 0; i < _source.Length; i++)
+                    {
+                        int predictor = 0;
+                        int t = Table(i);
+                        foreach (int at in OwnBlocks(i, row))
+                        {
+                            JpegBlockCoder.Count(row.AsSpan(at, 64), ref predictor, counts.AsSpan(t * 512, 256), counts.AsSpan((t * 512) + 256, 256));
+                        }
+                    }
+
+                    for (int t = 0; t < 2; t++)
+                    {
+                        dc[t] = JpegHuffmanCodes.Optimal(counts.AsSpan(t * 512, 256));
+                        ac[t] = JpegHuffmanCodes.Optimal(counts.AsSpan((t * 512) + 256, 256));
+                    }
+                }
+
+                for (int t = 0; t < 2; t++)
+                {
+                    Huffman(writer, 0, t, dc[t]);
+                    Huffman(writer, 1, t, ac[t]);
+                }
+            }
+
+            bool wide = _header.Precision > 8;
+            for (int i = 0; i < _source.Length; i++)
+            {
+                int t = Table(i);
+                JpegWriter.Segment(writer, JpegMarker.Sos, [1, (byte)_header.Components[_source[i]].Id, (byte)((t << 4) | t), 0, 63, 0]);
+                JpegArithmeticEncoder? coder = arithmetic ? new(writer) : null;
+                int predictor = 0;
+                foreach (int at in OwnBlocks(i, row))
+                {
+                    if (coder is not null)
+                    {
+                        coder.EncodeBlock(row.AsSpan(at, 64), i, ref predictor, t, t);
+                    }
+                    else if (wide)
+                    {
+                        JpegBlockCoder.EncodeWide(writer, row.AsSpan(at, 64), ref predictor, dc[t], ac[t]);
+                    }
+                    else
+                    {
+                        JpegBlockCoder.Encode(writer, row.AsSpan(at, 64), ref predictor, dc[t], ac[t]);
+                    }
+                }
+
+                coder?.Finish();
+                if (coder is null)
+                {
+                    writer.Align();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Returns where each of component <paramref name="i"/>'s blocks inside the image lies in <paramref name="row"/>, filling
+        /// it with each MCU row in turn.
+        /// </summary>
+        private IEnumerable<int> OwnBlocks(int i, short[] row)
+        {
+            (int wide, int high) = BlocksOf(i);
+            int offset = 0;
+            for (int c = 0; c < i; c++)
+            {
+                offset += _h[c] * _v[c];
+            }
+
+            int unit = BlocksPerMcu; // sums on each read
+            for (int by = 0; by < high; by++)
+            {
+                if (by % _v[i] == 0)
+                {
+                    FillRow(by / _v[i], row);
+                }
+
+                for (int bx = 0; bx < wide; bx++)
+                {
+                    yield return (((bx / _h[i]) * unit) + offset + ((by % _v[i]) * _h[i]) + (bx % _h[i])) * 64;
+                }
+            }
+        }
+
+        /// <summary>Returns the blocks of component <paramref name="i"/> across and down that hold samples of the image.</summary>
+        private (int Wide, int High) BlocksOf(int i)
+        {
+            int samplesX = (int)((((long)Width * _h[i]) + _maxH - 1) / _maxH);
+            int samplesY = (int)((((long)Height * _v[i]) + _maxV - 1) / _maxV);
+            return ((samplesX + 7) / 8, (samplesY + 7) / 8);
+        }
+
         /// <summary>Writes the progressive scans from every MCU row, made first and held, counted against the memory limit.</summary>
         private void WriteProgressive(JpegBitWriter writer, EgamiInput input, bool arithmetic)
         {
@@ -690,15 +800,21 @@ internal static class JpegTransformer
             int offset = 0;
             for (int i = 0; i < _source.Length; i++)
             {
-                int samplesX = (int)((((long)Width * _h[i]) + _maxH - 1) / _maxH);
-                int samplesY = (int)((((long)Height * _v[i]) + _maxV - 1) / _maxV);
-                components[i] = new(_header.Components[_source[i]].Id, _h[i], _v[i], Table(i), (samplesX + 7) / 8, (samplesY + 7) / 8, offset);
+                (int wide, int high) = BlocksOf(i);
+                components[i] = new(_header.Components[_source[i]].Id, _h[i], _v[i], Table(i), wide, high, offset);
                 offset += _h[i] * _v[i];
             }
 
             JpegProgressiveEncoder encoder = new(components, McusX, McusY, 0, my => rows[my]);
             bool ycbcr = !Gray && _header.ColorSpace == JpegColorSpace.YCbCr;
-            encoder.Write(writer, JpegProgressiveEncoder.Script(components.Length, ycbcr), JpegWriter.Segment, arithmetic);
+            JpegProgressiveEncoder.Scan[] script = JpegProgressiveEncoder.Script(components.Length, ycbcr);
+            if (Separate)
+            {
+                // Only the DC scans are interleaved.
+                script = [.. script.SelectMany(s => s.Components.Select(c => s with { Components = [c] }))];
+            }
+
+            encoder.Write(writer, script, JpegWriter.Segment, arithmetic);
         }
 
         private static int Table(int i) => i == 0 ? 0 : 1;

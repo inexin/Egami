@@ -226,7 +226,7 @@ internal static class SaveLosses
                     PixelConvert.Convert<TPixel, RgbaF32>(raster.Frames[f].Row(y), pixels);
                     foreach (RgbaF32 p in pixels)
                     {
-                        peak = MathF.Max(peak, MathF.Max(p.R, MathF.Max(p.G, p.B)));
+                        peak = float.MaxNumber(peak, float.MaxNumber(p.R, float.MaxNumber(p.G, p.B)));
                     }
                 }
             }
