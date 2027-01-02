@@ -232,7 +232,7 @@ M, Y, K for four and 1, 2 for two.</p>
   <h4 class="section">Exceptions</h4>
   <dl class="parameters">
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
-    <dd><p>A count, the precision or the predictor is out of range.</p>
+    <dd><p>A count, the precision or the predictor is out of range, or <code class="paramref">restartInterval</code> is below 0 or above 65,535.</p>
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
     <dd><p><code class="paramref">samples</code> is not 1 to 65535 whole rows.</p>
@@ -245,7 +245,7 @@ M, Y, K for four and 1, 2 for two.</p>
 
   <h3 id="Egami_Formats_Jpeg_JpegLosslessWriter_WriteCfa_System_IO_Stream_System_ReadOnlySpan_System_UInt16__System_Int32_System_Int32_System_Int32_" data-uid="Egami.Formats.Jpeg.JpegLosslessWriter.WriteCfa(System.IO.Stream,System.ReadOnlySpan{System.UInt16},System.Int32,System.Int32,System.Int32)">
   WriteCfa(Stream, ReadOnlySpan&lt;ushort&gt;, int, int, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegLosslessWriter.cs/#L84"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegLosslessWriter.cs/#L86"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a colour filter array mosaic, rows of <code class="paramref">width</code> photosites, as DNG lays its lossless JPEG tiles out:

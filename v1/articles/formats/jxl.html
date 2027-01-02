@@ -147,8 +147,9 @@ decodes only the groups it touches.</p>
 </tr>
 </tbody>
 </table>
-<p><code>SampleImage.Load</code> gives an integer image's samples at its own bits per sample, as coded (see
-<a href="index.html#stored-samples">Stored samples</a>).</p>
+<p><code>SampleImage.Load</code> gives an integer image's samples at its own bits per sample, as coded, alpha at its own bits too (see
+<a href="index.html#stored-samples">Stored samples</a>). It throws <code>NotSupportedException</code> for integer color whose alpha is float or over
+16 bits.</p>
 <h2 id="animations-layers-and-previews">Animations, layers and previews</h2>
 <p>Animations load as their blended frames with delays and loop count. <code>JxlImage.ReadLayers</code> gives the frames before blending, each
 a <code>JxlLayer</code> with its offset, duration and <code>JxlLayerBlend</code> mode, for an editor; <code>JxlImage.ReadPreview</code> gives the preview a file
@@ -317,7 +318,8 @@ and find LZ77 copies, and 10 tries every predictor under one context tree for th
 cjxl's at each effort. Effort 10 is slow, as cjxl's is (seconds a megapixel), and keeps the whole image in memory. From
 effort 5, shapes that repeat, such as the letters of a screenshot, are coded once as patches, in pictures of any size. The ICC profile (or an
 enumerated space: sRGB, linear, HDR, or one named by code points, primaries or gamma), EXIF, XMP and orientation are kept; EXIF and XMP go in Brotli-compressed (<code>brob</code>)
-boxes, as cjxl writes them, in lossless and lossy files alike.</p>
+boxes, as cjxl writes them, in lossless and lossy files alike. A lossless PQ or HLG file names its peak as
+<code>HdrMetadata.MaxContentLightLevel</code>, or 10,000 nits (PQ) and 1,000 nits (HLG) without one.</p>
 <pre><code class="lang-csharp">// Lossy JPEG XL at cjxl's default: quality 90, which is distance 1.0 (visually lossless).
 using Raster photo = Raster.Load(&quot;duck.png&quot;);
 photo.Save(&quot;duck-lossy.jxl&quot;, new JxlWriterOptions { Lossless = false });
@@ -336,7 +338,9 @@ efforts cost several times effort 7, as cjxl's do. Large images are coded in 204
 bounded, except at efforts 8 and 9 above distance 0.5 and always at 10, which code the whole image at once.</p>
 <p>A CMYK raster (<code>Cmyk8</code> or <code>Cmyk16</code> with a CMYK ICC profile) is the exception: XYB cannot hold its inks, so a lossy save codes
 them as they are, black as an extra channel, as <a href="#lossy-without-xyb"><code>LossyMode</code> <code>Rgb</code></a> does. Such files can be bigger, are
-not progressive whatever <code>Progressive</code> says, and are coded from the whole raster at once.</p>
+not progressive whatever <code>Progressive</code> says, and are coded from the whole raster at once. The CMYK profile is written even
+with <code>StripMetadata</code>, as the inks mean nothing without it (a lossless or Modular save then converts the raster to RGB).</p>
+<p>A lossy save codes an infinite float sample as the brightest value (darkest, if negative) its color space holds.</p>
 <p>From effort 8 the encoder also looks for thin curves, such as the strokes of line art, sketches and wires against the sky, and
 codes them as JPEG XL splines: a curve through a few control points with its color and width along it, which the decoder
 draws over the image. The curves are taken out of the image before the rest is coded, and kept only when the blocks they
@@ -382,7 +386,8 @@ scan.Save(&quot;scan-modular.jxl&quot;, new JxlWriterOptions { Lossless = false,
 </code></pre>
 <p><code>Distance</code> and <code>Quality</code> mean what they do for <code>Perceptual</code>, but the files of the three modes differ in size at one distance;
 compare them by the measure you care about. Both modes write still images only (an animation throws
-<code>NotSupportedException</code>; set <code>FirstFrameOnly</code> for its first frame) and read the whole raster at once rather than row by row.</p>
+<code>NotSupportedException</code>; set <code>FirstFrameOnly</code> for its first frame; <a href="#layers"><code>WriteLayers</code></a> takes <code>Rgb</code> but not
+<code>Modular</code>) and read the whole raster at once rather than row by row.</p>
 <h3 id="gain-maps">Gain maps</h3>
 <p>A raster loaded from a file with a gain map keeps it, and saving as JPEG XL writes it back in a jhgm box, as libjxl's
 <code>JxlGainMapBundle</code> holds it (the map as a lossless codestream). <code>GainMap</code> makes one for an HDR raster: the raster stays the
@@ -413,7 +418,7 @@ animation.Save(&quot;first.jxl&quot;, new JxlWriterOptions { Lossless = true, Fi
 </code></pre><h3 id="layers">Layers</h3>
 <p><code>JxlImage.WriteLayers</code> writes <code>JxlLayer</code>s as one frame each, for an editor: each at its own place on the canvas (offsets can be
 negative or reach past it), with its <code>JxlLayerBlend</code> mode (replace, blend, add, multiply-add or multiply), duration and name,
-blended onto the layers below. <code>ReadLayers</code> gives every field back, and <code>Load</code> gives the image they make. All layers take the
+blended onto the layers below. <code>X</code> and <code>Y</code> run from -536,880,256 to 536,880,255. <code>ReadLayers</code> gives every field back, and <code>Load</code> gives the image they make. All layers take the
 first one's pixel format, with alpha when any layer has it, and a layer in another color space is converted to the first
 one's; the file is lossless unless the options ask for lossy, and
 animated when a layer has a duration.</p>
@@ -437,7 +442,8 @@ IReadOnlyList&lt;JxlLayer&gt; read = JxlImage.ReadLayers(&quot;layered.jxl&quot;
 </code></pre><h3 id="extra-channels-1">Extra channels</h3>
 <p><code>ExtraChannels</code> writes more channels beside the pixels: a <code>JxlExtraChannelImage</code> each, a <code>JxlExtraChannel</code> description (kind,
 name, 1 to 24 integer bits or a 16 or 32-bit float, subsampling 0 to 3, and a spot color's color) with its samples as a
-<code>Raster&lt;GrayF32&gt;</code> at the subsampled size. They are coded lossless in lossless and lossy files alike, after the raster's own
+<code>Raster&lt;GrayF32&gt;</code> at the subsampled size. A file holds at most 256, alpha and black among them; more throws
+<code>ArgumentException</code>. They are coded lossless in lossless and lossy files alike, after the raster's own
 alpha, and <code>ReadExtraChannel</code> gives them back exactly. Still images only. A CMYK raster (<code>Cmyk8</code> or <code>Cmyk16</code> with a CMYK ICC
 profile) keeps its black channel in lossless files too.</p>
 <pre><code class="lang-csharp">// A depth map written beside the color, 16 bits, at half the size each way.

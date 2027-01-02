@@ -176,7 +176,7 @@ using Raster thumbnail = Raster.Load("duck.jxl", options: new JxlReaderOptions {
 
   <h3 id="Egami_Formats_Jxl_JxlImage_ReadExtraChannel_System_IO_Stream_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Jxl.JxlImage.ReadExtraChannel(System.IO.Stream,System.Int32,Egami.Formats.ReaderOptions,Egami.EgamiContext)">
   ReadExtraChannel(Stream, int, ReaderOptions?, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jxl/JxlImage.cs/#L273"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jxl/JxlImage.cs/#L275"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads one extra channel from a stream; see <a class="xref" href="Egami.Formats.Jxl.JxlImage.html#Egami_Formats_Jxl_JxlImage_ReadExtraChannel_System_String_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext_">ReadExtraChannel(string, int, ReaderOptions?, EgamiContext?)</a>.</p>
@@ -248,7 +248,7 @@ using Raster plain = Raster.Load("sprite.jxl", options: new JxlReaderOptions { R
 
   <h3 id="Egami_Formats_Jxl_JxlImage_ReadExtraChannel_System_String_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Jxl.JxlImage.ReadExtraChannel(System.String,System.Int32,Egami.Formats.ReaderOptions,Egami.EgamiContext)">
   ReadExtraChannel(string, int, ReaderOptions?, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jxl/JxlImage.cs/#L255"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jxl/JxlImage.cs/#L257"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads one extra channel, such as depth, a selection mask, thermal data or a spot color, into a gray raster at the image
@@ -825,7 +825,7 @@ if (((JxlDetails)image.Metadata.FormatDetails!).HasJpegReconstruction)
 
   <h3 id="Egami_Formats_Jxl_JxlImage_WriteLayers_System_IO_Stream_System_Int32_System_Int32_System_Collections_Generic_IReadOnlyList_Egami_Formats_Jxl_JxlLayer__Egami_Formats_Jxl_JxlWriterOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Jxl.JxlImage.WriteLayers(System.IO.Stream,System.Int32,System.Int32,System.Collections.Generic.IReadOnlyList{Egami.Formats.Jxl.JxlLayer},Egami.Formats.Jxl.JxlWriterOptions,Egami.EgamiContext)">
   WriteLayers(Stream, int, int, IReadOnlyList&lt;JxlLayer&gt;, JxlWriterOptions?, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jxl/JxlImage.cs/#L207"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jxl/JxlImage.cs/#L209"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes layers to a stream; see <a class="xref" href="Egami.Formats.Jxl.JxlImage.html#Egami_Formats_Jxl_JxlImage_WriteLayers_System_String_System_Int32_System_Int32_System_Collections_Generic_IReadOnlyList_Egami_Formats_Jxl_JxlLayer__Egami_Formats_Jxl_JxlWriterOptions_Egami_EgamiContext_">WriteLayers(string, int, int, IReadOnlyList&lt;JxlLayer&gt;, JxlWriterOptions?, EgamiContext?)</a>.</p>
@@ -891,10 +891,13 @@ IReadOnlyList&lt;JxlLayer&gt; read = JxlImage.ReadLayers("layered.jxl");</code><
     <dd><p><code class="paramref">stream</code> or <code class="paramref">layers</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>, or holds <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
-    <dd><p><code class="paramref">width</code> or <code class="paramref">height</code> is not positive, or above 2³⁰.</p>
+    <dd><p><code class="paramref">width</code> or <code class="paramref">height</code> is not positive, or above 2³⁰, or a layer's <a class="xref" href="Egami.Formats.Jxl.JxlLayer.html#Egami_Formats_Jxl_JxlLayer_X">X</a> or <a class="xref" href="Egami.Formats.Jxl.JxlLayer.html#Egami_Formats_Jxl_JxlLayer_Y">Y</a> is outside −536,880,256 to 536,880,255.</p>
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
     <dd><p><code class="paramref">layers</code> is empty, or a layer lasts longer than 2³² − 1 ms.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>The options ask for lossy layers with <a class="xref" href="Egami.Formats.Jxl.JxlLossyMode.html#Egami_Formats_Jxl_JxlLossyMode_Modular">Modular</a>, which writes still images only, or with <a class="xref" href="Egami.Formats.Jxl.JxlLossyMode.html#Egami_Formats_Jxl_JxlLossyMode_Rgb">Rgb</a> and <a class="xref" href="Egami.Formats.Jxl.JxlWriterOptions.html#Egami_Formats_Jxl_JxlWriterOptions_Progressive">Progressive</a>.</p>
 </dd>
   </dl>
 
@@ -904,7 +907,7 @@ IReadOnlyList&lt;JxlLayer&gt; read = JxlImage.ReadLayers("layered.jxl");</code><
 
   <h3 id="Egami_Formats_Jxl_JxlImage_WriteLayers_System_String_System_Int32_System_Int32_System_Collections_Generic_IReadOnlyList_Egami_Formats_Jxl_JxlLayer__Egami_Formats_Jxl_JxlWriterOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Jxl.JxlImage.WriteLayers(System.String,System.Int32,System.Int32,System.Collections.Generic.IReadOnlyList{Egami.Formats.Jxl.JxlLayer},Egami.Formats.Jxl.JxlWriterOptions,Egami.EgamiContext)">
   WriteLayers(string, int, int, IReadOnlyList&lt;JxlLayer&gt;, JxlWriterOptions?, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jxl/JxlImage.cs/#L187"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jxl/JxlImage.cs/#L188"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes layers as one frame each, so that <a class="xref" href="Egami.Formats.Jxl.JxlImage.html#Egami_Formats_Jxl_JxlImage_ReadLayers_System_String_Egami_Formats_ReaderOptions_Egami_EgamiContext_">ReadLayers(string, ReaderOptions?, EgamiContext?)</a> gives them back
@@ -975,10 +978,13 @@ IReadOnlyList&lt;JxlLayer&gt; read = JxlImage.ReadLayers("layered.jxl");</code><
     <dd><p><code class="paramref">path</code> or <code class="paramref">layers</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>, or holds <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
-    <dd><p><code class="paramref">width</code> or <code class="paramref">height</code> is not positive, or above 2³⁰.</p>
+    <dd><p><code class="paramref">width</code> or <code class="paramref">height</code> is not positive, or above 2³⁰, or a layer's <a class="xref" href="Egami.Formats.Jxl.JxlLayer.html#Egami_Formats_Jxl_JxlLayer_X">X</a> or <a class="xref" href="Egami.Formats.Jxl.JxlLayer.html#Egami_Formats_Jxl_JxlLayer_Y">Y</a> is outside −536,880,256 to 536,880,255.</p>
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
     <dd><p><code class="paramref">layers</code> is empty, or a layer lasts longer than 2³² − 1 ms.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>The options ask for lossy layers with <a class="xref" href="Egami.Formats.Jxl.JxlLossyMode.html#Egami_Formats_Jxl_JxlLossyMode_Modular">Modular</a>, which writes still images only, or with <a class="xref" href="Egami.Formats.Jxl.JxlLossyMode.html#Egami_Formats_Jxl_JxlLossyMode_Rgb">Rgb</a> and <a class="xref" href="Egami.Formats.Jxl.JxlWriterOptions.html#Egami_Formats_Jxl_JxlWriterOptions_Progressive">Progressive</a>.</p>
 </dd>
   </dl>
 
