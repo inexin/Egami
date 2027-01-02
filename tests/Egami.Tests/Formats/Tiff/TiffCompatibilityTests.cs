@@ -91,16 +91,10 @@ public class TiffCompatibilityTests
     [Fact]
     public void DamagedDeflateDataKeepsWhatCameBeforeTheDamage()
     {
-        byte[] data = new byte[8000];
+        // A stored Deflate block of 4000 bytes, not the last, then a block of the reserved type.
+        byte[] data = new byte[4000];
         new Random(1).NextBytes(data);
-        using MemoryStream packed = new();
-        using (ZLibStream zlib = new(packed, CompressionLevel.Fastest, leaveOpen: true))
-        {
-            zlib.Write(data);
-        }
-
-        byte[] damaged = packed.ToArray();
-        damaged[^1] ^= 0xFF;
+        byte[] damaged = [0x78, 0x01, 0x00, 0xA0, 0x0F, 0x5F, 0xF0, .. data, 0x07];
         byte[] output = new byte[data.Length];
 
         int written = TiffDecoder.Inflate(damaged, output);
@@ -214,10 +208,9 @@ public class TiffCompatibilityTests
         encoder.Dispose();
         encoder.Dispose();
 
-        byte[] first = ArrayPool<byte>.Shared.Rent(10_000);
-        byte[] second = ArrayPool<byte>.Shared.Rent(10_000);
+        byte[][] rented = [.. Enumerable.Range(0, 12).Select(_ => ArrayPool<byte>.Shared.Rent(10_000))];
 
-        Assert.NotSame(first, second);
+        Assert.Equal(rented.Length, rented.Distinct().Count());
     }
 
     [Fact]

@@ -27,7 +27,7 @@ public class PsdCompatibilityTests
 
         using PsdDocument document = Read(File([], global: global));
 
-        Assert.Single(document.Layers);
+        Assert.Equal("L", Assert.Single(document.Layers).Info.Name);
     }
 
     [Fact]
