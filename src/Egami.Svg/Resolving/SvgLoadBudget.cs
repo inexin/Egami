@@ -9,6 +9,7 @@ namespace Egami.Svg.Resolving;
 internal sealed class SvgLoadBudget(SafetyLimits limits)
 {
     private long _bytes = limits.MaxTotalBytes;
+
     // How often an SVG image with something left out for its place may be loaded again for another place.
     private const int MaxReloads = 32;
 
