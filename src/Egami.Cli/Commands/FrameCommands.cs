@@ -49,7 +49,7 @@ internal static class FrameCommands
             InputSource source = new(file);
             using Raster animation = source.Load(session);
             Raster frames = animation is Raster<Rgba8> or Raster<Rgba16> ? animation
-                : animation.Layout.BitsPerChannel <= 8 ? animation.As<Rgba8>() : animation.As<Rgba16>();
+                : animation.Layout.NeedsWideSamples ? animation.As<Rgba16>() : animation.As<Rgba8>();
             try
             {
                 SaveSpec save = new(null, result.GetValue(format), ImageOptions.SetValues(result.GetValue(set)), new Dictionary<string, string>());
@@ -142,7 +142,7 @@ internal static class FrameCommands
                     throw new UsageException($"Every frame must be {first.Width}x{first.Height}; {files[at].Display} is {odd.Width}x{odd.Height}. Resize them first, for example with 'egami resize --size {first.Width}x{first.Height}!'.");
                 }
 
-                bool deep = stills.Any(s => s.Layout.BitsPerChannel > 8);
+                bool deep = stills.Any(s => s.Layout.NeedsWideSamples);
                 using Raster animation = deep ? Assemble<Rgba16>(stills, each, perFrame) : Assemble<Rgba8>(stills, each, perFrame);
                 animation.Metadata.LoopCount = result.GetValue(loop);
                 Dictionary<string, string> common = [];

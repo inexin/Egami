@@ -233,6 +233,26 @@ public sealed class CommandBehaviorTests : IDisposable
     }
 
     [Fact]
+    public void FramesOfTenBitPicturesKeepThem()
+    {
+        using (Raster<Rgb10A2> picture = Raster.Create<Rgb10A2>(8, 8))
+        {
+            using FileStream file = File.Create(_tool.PathOf("a.dds"));
+            picture.Save(file, Egami.Formats.Extended.Dds.DdsFormat.Info);
+        }
+
+        File.Copy(_tool.PathOf("a.dds"), _tool.PathOf("b.dds"));
+
+        ToolRun split = _tool.Run("frames", "split", "a.dds", "-o", "f{frame}.png");
+        Assert.True(split.Code == 0, split.Error);
+        Assert.Equal(16, Raster.Probe(_tool.PathOf("f0.png")).Layout.BitsPerChannel);
+
+        ToolRun join = _tool.Run("frames", "join", "a.dds", "b.dds", "-o", "joined.png");
+        Assert.True(join.Code == 0, join.Error);
+        Assert.Equal(16, Raster.Probe(_tool.PathOf("joined.png")).Layout.BitsPerChannel);
+    }
+
+    [Fact]
     public void JoinReadsItsFirstFrameFromStandardInput()
     {
         string name = _tool.Copy(Png);

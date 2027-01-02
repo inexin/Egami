@@ -15,6 +15,9 @@ namespace Egami.Drawing;
 /// </example>
 public sealed class PathBuilder
 {
+    // Past this radius an arc's points are measured in doubles from where it starts.
+    private const double WideRadius = 1e5;
+
     private readonly List<Vector2> _points = [];
     private readonly List<PathVerb> _verbs = [];
     private readonly List<Vector2> _arc = [];
@@ -197,7 +200,7 @@ public sealed class PathBuilder
         }
 
         // A far center does not fit a float well enough to add the ellipse's offsets to it.
-        if (Math.Max(rx, ry) > 1e5)
+        if (Math.Max(rx, ry) > WideRadius)
         {
             AppendWideArc(start, rx, ry, sinPhi, cosPhi, theta1, sweep, end);
         }
@@ -237,7 +240,8 @@ public sealed class PathBuilder
         }
 
         // Lines that nearly run together are beyond what the float directions below can tell apart.
-        if (Math.Abs(cross) <= 1e-3 * la * lb)
+        // A huge radius needs doubles too: its center is too far out for a float.
+        if (Math.Abs(cross) <= 1e-3 * la * lb || radius > WideRadius)
         {
             return NarrowArcTo(corner, a, b, radius);
         }
@@ -287,7 +291,15 @@ public sealed class PathBuilder
         // The arc turns by what the two lines leave of a half turn, from the first touch point to the second.
         double start = Math.Atan2(-ny, -nx), sweep = -side * (Math.PI - (2 * half));
         LineTo(t1);
-        AppendArc(center, new Vector2(radius), 0, start, sweep, t2);
+        if (radius > WideRadius)
+        {
+            AppendWideArc(t1, radius, radius, 0, 1, start, sweep, t2);
+        }
+        else
+        {
+            AppendArc(center, new Vector2(radius), 0, start, sweep, t2);
+        }
+
         return this;
     }
 

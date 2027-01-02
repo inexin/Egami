@@ -42,6 +42,59 @@ public class DrawingBehaviorTests
     }
 
     [Fact]
+    public void ABevelOnAnInkCanvasLiesWhereTheShapeIsFilled()
+    {
+        InkCanvasOptions options = new() { Drawing = new() { PixelOffset = PixelOffset.None } };
+        Path square = Path.Rect(new RectF(10, 10, 20, 20));
+        using InkRaster filled = Fill(c => c.FillPath(square, White));
+        using InkRaster bevelled = Fill(c => c.FillBevel(square, new SolidPaint(White), new Bevel()));
+
+        for (int y = 0; y < 40; y++)
+        {
+            Assert.Equal(filled.Alpha.Row8(y).ToArray(), bevelled.Alpha.Row8(y).ToArray());
+        }
+
+        InkRaster Fill(Action<InkCanvas> draw)
+        {
+            InkRaster raster = new(InkSet.FromProfile(ColorProfile.Fogra39), 40, 40);
+            using InkCanvas canvas = new(raster, options);
+            draw(canvas);
+            return raster;
+        }
+    }
+
+    [Theory]
+    [InlineData(1002)]
+    [InlineData(1020)]
+    public void ACornerArcOfAHugeRadiusLeavesAndMeetsItsLines(float rise)
+    {
+        Vector2 corner = new(1000, 1000), end = corner + new Vector2(1000, rise);
+
+        Path path = new PathBuilder().MoveTo(0, 0).ArcTo(corner, end, 1e7f).ToPath();
+
+        // The start, the line's end, then one cubic: its handles lie along the two lines.
+        ReadOnlySpan<Vector2> points = path.Points;
+        Assert.Equal(5, points.Length);
+        Assert.InRange(points[2].Y - points[2].X, -0.05f, 0.05f);
+        Vector2 along = Vector2.Normalize(end - corner), off = points[3] - corner;
+        Assert.InRange((off.X * along.Y) - (off.Y * along.X), -0.05f, 0.05f);
+    }
+
+    [Fact]
+    public void AThinGdiPlusPenDrawsNoDotsWithSquareCaps()
+    {
+        CanvasOptions options = new() { Antialiasing = Antialiasing.GdiPlus };
+        Path line = new PathBuilder().MoveTo(2, 2).LineTo(18, 18).ToPath();
+        using Raster<Rgba8> square = Dots(LineCap.Square);
+        using Raster<Rgba8> round = Dots(LineCap.Round);
+
+        AssertClose(round, square, 0);
+
+        Raster<Rgba8> Dots(LineCap cap)
+            => Draw(20, 20, c => c.StrokePath(line, new Stroke(1) { Cap = cap, Dash = new DashPattern([0, 4]) }, new SolidPaint(White)), options);
+    }
+
+    [Fact]
     public void AMeshDrawnThroughAnImageReturnsItsMemory()
     {
         Backend backend = new();
