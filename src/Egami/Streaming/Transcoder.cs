@@ -50,9 +50,18 @@ internal sealed class PathTarget(string path, WriterOptions? options) : ITransco
 
         WriterOptions writerOptions = FormatPipeline.OptionsForPath(format, path, options) ?? WriterOptions.Default;
         bool converted = false;
-        using (FileStream output = new(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+        FileStream output = new(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+        try
         {
-            converted = converter.TryConvert(input, inputFormat, output, writerOptions, context);
+            using (output)
+            {
+                converted = converter.TryConvert(input, inputFormat, output, writerOptions, context);
+            }
+        }
+        catch
+        {
+            File.Delete(path);
+            throw;
         }
 
         if (!converted)
@@ -234,13 +243,14 @@ internal static class Transcoder
         span.Tag(plan.Planned);
 
         Restart(input, replay, start, context);
+        cancellationToken.ThrowIfCancellationRequested();
         if (Convertible(build, options) && target.TryConvert(source, inputFormat, context))
         {
             return;
         }
         if (plan.WholeImage is Action<RasterOps> whole)
         {
-            using Raster raster = Raster.Load(source, context, plan.Options);
+            using Raster raster = FormatPipeline.Load(source, context, plan.Options, cancellationToken);
             raster.Apply(whole, cancellationToken);
             target.Save(raster, async: false, cancellationToken).GetAwaiter().GetResult();
             return;
@@ -281,6 +291,7 @@ internal static class Transcoder
         span.Tag(plan.Planned);
 
         Restart(input, replay, start, context);
+        cancellationToken.ThrowIfCancellationRequested();
         if (Convertible(build, options) && target.TryConvert(source, inputFormat, context))
         {
             return;

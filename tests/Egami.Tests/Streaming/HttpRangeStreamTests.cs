@@ -249,6 +249,22 @@ public sealed class HttpRangeStreamTests
         return file.ToArray();
     }
 
+    [Fact]
+    public async Task MovingToTheNextFrameOfARemoteImageTakesTheToken()
+    {
+        using Raster<Rgb8> animation = Raster.Create<Rgb8>(4, 4);
+        animation.Frames.Add(animation.Frames[0]);
+        using MemoryStream gif = new();
+        animation.Save(gif, Egami.Formats.Gif.GifFormat.Info);
+        Server server = new(gif.ToArray());
+        using HttpRangeStream stream = server.Open();
+        using RasterDecoder decoder = await RasterDecoder.OpenAsync(stream, cancellationToken: TestContext.Current.CancellationToken);
+        using CancellationTokenSource cancel = new();
+        await cancel.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await decoder.NextFrameAsync(cancel.Token));
+    }
+
     /// <summary>A web server in a handler: it answers range requests on one file and counts them.</summary>
     private sealed class Server(byte[] file) : HttpMessageHandler
     {
