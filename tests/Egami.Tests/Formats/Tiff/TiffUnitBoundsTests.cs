@@ -224,6 +224,52 @@ public class TiffUnitBoundsTests
 
     private static (int Tag, int Type, uint[] Values) Long(int tag, params uint[] values) => (tag, 4, values);
 
+    [Fact]
+    public void JpegStripsOfAnRgbPageAreNotConvertedWhateverTheirMarkersSay()
+    {
+        // The stream has a JFIF segment and holds YCbCr (84, 114, 211); the page calls its samples RGB.
+        using Raster<Rgb8> source = Raster.Create<Rgb8>(16, 16, new Rgb8(200, 30, 60));
+        using MemoryStream jpeg = new();
+        source.Save(jpeg, Egami.Formats.Jpeg.JpegFormat.Info);
+
+        using Raster<Rgb8> raster = Raster.Load<Rgb8>(RgbPage(jpeg.ToArray()));
+
+        Rgb8 p = raster.GetPixel(8, 8);
+        Assert.InRange(p.R, 82, 86);
+        Assert.InRange(p.G, 112, 116);
+        Assert.InRange(p.B, 209, 213);
+    }
+
+    [Fact]
+    public void JpegStripsOfAnRgbPageWithAnExtraSampleAreNotConverted()
+    {
+        using Raster<Cmyk8> source = Raster.Create<Cmyk8>(16, 16, new Cmyk8(10, 200, 100, 40));
+        using MemoryStream jpeg = new();
+        source.Save(jpeg, Egami.Formats.Jpeg.JpegFormat.Info, new Egami.Formats.Jpeg.JpegWriterOptions { ColorType = Egami.Formats.Jpeg.JpegColorType.Ycck });
+        byte[] transformed = jpeg.ToArray();
+
+        // The same stream with its Adobe segment saying there is no color transform.
+        byte[] plain = (byte[])transformed.Clone();
+        int adobe = plain.AsSpan().IndexOf("Adobe"u8);
+        Assert.Equal(2, plain[adobe + 11]);
+        plain[adobe + 11] = 0;
+
+        using Raster<Rgba8> expected = Raster.Load<Rgba8>(RgbPage(plain, Short(338, 2)));
+        using Raster<Rgba8> raster = Raster.Load<Rgba8>(RgbPage(transformed, Short(338, 2)));
+
+        Assert.Equal(expected.GetPixel(8, 8), raster.GetPixel(8, 8));
+    }
+
+    // A 16 x 16 page of one JPEG strip whose samples are RGB, and with an extra tag one more.
+    private static byte[] RgbPage(byte[] jpeg, params (int Tag, int Type, uint[] Values)[] extra)
+    {
+        int samples = 3 + extra.Length;
+        return Tiff(
+            [jpeg],
+            offsets => [Long(256, 16), Long(257, 16), Short(258, [.. Enumerable.Repeat((ushort)8, samples)]), Short(259, 7), Short(262, 2),
+                Long(273, offsets[0]), Short(277, (ushort)samples), Long(278, 16), Long(279, (uint)jpeg.Length), .. extra]);
+    }
+
     // A classic little-endian TIFF: the data blocks, then one IFD of the tags made from the blocks' offsets.
     private static byte[] Tiff(byte[][] blocks, Func<uint[], (int Tag, int Type, uint[] Values)[]> tags)
     {

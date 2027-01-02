@@ -82,6 +82,10 @@ internal static class JpegGainMapWriter
             packet.Remove(name);
         }
 
+        // Readers look for these three names as Ultra HDR writes them.
+        packet.Prefixes[HdrgmNamespace] = "hdrgm";
+        packet.Prefixes[ContainerNamespace] = "Container";
+        packet.Prefixes[ItemNamespace] = "Item";
         packet.Set(new XmpName(HdrgmNamespace, "Version"), "1.0");
         XmpArray directory = new(XmpArrayKind.Sequence);
         directory.Add(Item("Primary", null));
@@ -197,6 +201,7 @@ internal static class JpegGainMapWriter
     internal static XmpData MapXmp(GainMapInfo info)
     {
         XmpData xmp = new();
+        xmp.Prefixes[HdrgmNamespace] = "hdrgm";
         xmp.Set(new XmpName(HdrgmNamespace, "Version"), "1.0");
         Values("GainMapMin", info.GainMapMin);
         Values("GainMapMax", info.GainMapMax);

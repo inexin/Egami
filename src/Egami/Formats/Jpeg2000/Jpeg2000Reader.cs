@@ -114,12 +114,12 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
                 planes += (long)w * h * (depth > 8 ? 2 : 1);
             }
 
-            long decode = WorkingBytes(stream, reduce, pixels.Needed(stream.Components.Length, stream.MainCod.Mct == 1));
+            long decode = WorkingBytes(stream, reduce, pixels.Needed(stream.Components.Length, stream.UsesComponentTransform));
             return (RasterAccess.Buffered, decode + planes + (width * height * pixels.Layout.BytesPerPixel));
         }
 
         (int[] starts, _) = Bands(stream, reduce, Banded(stream, reduce));
-        return (RasterAccess.Streamed, WorkingBytesOf(stream, reduce, starts, pixels.Needed(stream.Components.Length, stream.MainCod.Mct == 1)));
+        return (RasterAccess.Streamed, WorkingBytesOf(stream, reduce, starts, pixels.Needed(stream.Components.Length, stream.UsesComponentTransform)));
     }
 
     private static Jpeg2000Components Mode(ReaderOptions options) => options is Jpeg2000ReaderOptions j ? j.Components : Jpeg2000Components.Color;
@@ -150,12 +150,13 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         J2kPixels pixels = J2kPixels.Create(file, stream.Components, Mode(options));
-        bool[] needed = pixels.Needed(stream.Components.Length, stream.MainCod.Mct == 1);
+        bool[] needed = pixels.Needed(stream.Components.Length, stream.UsesComponentTransform);
         J2kImage image = Decode(input, stream, options, needed);
-        J2kGrid grid = J2kGrid.Create(stream, 0, needed);
-        Raster<TPixel> raster = input.CreateRaster<TPixel>(grid.Width, grid.Height);
+        Raster<TPixel>? raster = null;
         try
         {
+            J2kGrid grid = J2kGrid.Create(stream, 0, needed);
+            raster = input.CreateRaster<TPixel>(grid.Width, grid.Height);
             if (pixels.Model == J2kModel.Sycc && PlaneFormat(stream, pixels) is (ChromaFormat format, int depth) && format != ChromaFormat.Yuv444)
             {
                 // Subsampled sYCC: chroma upsampled with the YUV kernels, as JPEG's is (design question 9).
@@ -182,7 +183,7 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
         }
         catch
         {
-            raster.Dispose();
+            raster?.Dispose();
             throw;
         }
         finally

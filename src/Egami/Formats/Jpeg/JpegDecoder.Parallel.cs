@@ -53,6 +53,10 @@ internal sealed partial class JpegDecoder<TPixel>
         (_rowBuffer, _sampleBuffer, _sums) = RentBuffers();
     }
 
+    // Reading the rest of the file ahead is only for speed: without room for it under the limit, decode as the bytes come.
+    private static bool RoomToReadAhead(EgamiInput input, int size)
+        => input.Memory.LiveBytes + size <= input.Context.Limits.MaxTotalBytes;
+
     /// <summary>Returns how many cores to use for <paramref name="units"/> pieces of work: none for small images or one thread.</summary>
     private int Cores(EgamiInput input, int units, int perCore)
     {
@@ -150,7 +154,11 @@ internal sealed partial class JpegDecoder<TPixel>
 
         // The rest of the file, read once; each core reads its own part of it.
         int size = (int)(length - input.Position);
-        input.CheckMemory(size);
+        if (!RoomToReadAhead(input, size))
+        {
+            return false;
+        }
+
         byte[] bytes = _scanBytes = ArrayPool<byte>.Shared.Rent(size);
         size = input.Read(bytes.AsSpan(0, size));
         reader.Dispose();
@@ -349,9 +357,13 @@ internal sealed partial class JpegDecoder<TPixel>
             return false;
         }
 
-        input.Emit(DiagnosticLevel.Debug, "Parallel.Bands", $"The JPEG's scans are decoded together, as a pipeline on up to {cores} threads.");
         int size = (int)(length - input.Position);
-        input.CheckMemory(size);
+        if (!RoomToReadAhead(input, size))
+        {
+            return false;
+        }
+
+        input.Emit(DiagnosticLevel.Debug, "Parallel.Bands", $"The JPEG's scans are decoded together, as a pipeline on up to {cores} threads.");
         byte[] bytes = _scanBytes = ArrayPool<byte>.Shared.Rent(size);
         size = input.Read(bytes.AsSpan(0, size));
         reader.Dispose();

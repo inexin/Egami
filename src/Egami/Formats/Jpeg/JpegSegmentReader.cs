@@ -979,13 +979,32 @@ internal static class JpegSegmentReader
     private sealed class ExtendedXmpParts(string guid, uint total)
     {
         private readonly byte[] _data = new byte[total];
-        private long _filled;
+        private readonly List<(int Offset, int Length)> _parts = [];
 
         internal string Guid => guid;
 
         internal uint Total => total;
 
-        internal bool IsComplete => _filled >= _data.Length;
+        // Whether the parts together reach every byte: one given twice counts once.
+        internal bool IsComplete
+        {
+            get
+            {
+                _parts.Sort();
+                int end = 0;
+                foreach ((int offset, int length) in _parts)
+                {
+                    if (offset > end)
+                    {
+                        return false;
+                    }
+
+                    end = Math.Max(end, offset + length);
+                }
+
+                return end >= _data.Length;
+            }
+        }
 
         internal byte[] Data => _data;
 
@@ -994,7 +1013,7 @@ internal static class JpegSegmentReader
             if (offset < _data.Length && part.Length <= _data.Length - offset)
             {
                 part.CopyTo(_data.AsSpan((int)offset));
-                _filled += part.Length;
+                _parts.Add(((int)offset, part.Length));
             }
         }
     }

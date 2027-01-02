@@ -19,6 +19,7 @@ internal readonly record struct JxlParallel(int Threads, CancellationToken Cance
         {
             for (int i = 0; i < count; i++)
             {
+                CancellationToken.ThrowIfCancellationRequested();
                 body(i);
             }
 

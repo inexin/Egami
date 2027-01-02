@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 using Egami.Metadata;
 using Egami.Pixels;
 using Egami.Streaming;
@@ -15,6 +17,17 @@ internal sealed partial class JpegReader : IRowSourceReader, IIncrementalFormatR
     [ThreadStatic]
     internal static bool ForcePullPipeline;
 
+    private static readonly ConditionalWeakTable<EgamiInput, HeaderScan> HeaderScans = [];
+
+    private sealed class HeaderScan
+    {
+        internal long Offset { get; set; } = 2;
+
+        internal bool RowsAtEnd { get; set; }
+
+        internal int Components { get; set; }
+    }
+
     public HeaderState HeaderStatus(EgamiInput input, ReaderOptions options)
     {
         // The HDR rendition is made from the whole file.
@@ -25,12 +38,15 @@ internal sealed partial class JpegReader : IRowSourceReader, IIncrementalFormatR
 
         // SOI, then marker segments by their lengths, through the first SOS, which is where Open stops. A progressive frame, or a
         // first scan without every component, yields no row until the last scan.
+        // Each call carries on from the last marker the one before it got to.
         Span<byte> bytes = stackalloc byte[4];
-        long offset = 2;
-        bool rowsAtEnd = false;
-        int components = 0;
+        HeaderScan scan = HeaderScans.GetOrCreateValue(input);
+        long offset = scan.Offset;
+        bool rowsAtEnd = scan.RowsAtEnd;
+        int components = scan.Components;
         while (true)
         {
+            (scan.Offset, scan.RowsAtEnd, scan.Components) = (offset, rowsAtEnd, components);
             if (!input.TryPeekAt(offset, bytes[..2]))
             {
                 return HeaderState.NotYet;

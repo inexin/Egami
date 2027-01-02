@@ -110,8 +110,13 @@ internal sealed class J2kPixels
         if (model == J2kModel.Lab)
         {
             // CIELab parameters (T.801 M.11.7.4): ranges and offsets of L, a and b, then the illuminant; defaults for an absent EP.
-            _lab = labParameters.Length >= 6 ? [labParameters[0], labParameters[1], labParameters[2], labParameters[3], labParameters[4], labParameters[5]] : [];
-            _labWhite = Colors.Chromaticity.D50.ToXyz();
+            // Offsets are kept against each channel's own full scale, as the samples are.
+            double[] full = [.. color.Take(3).Select(c => (double)((1L << c.Precision) - 1))];
+            bool given = labParameters.Length >= 6 && labParameters[0] != 0 && labParameters[2] != 0 && labParameters[4] != 0;
+            _lab = given
+                ? [labParameters[0], labParameters[1] / full[0], labParameters[2], labParameters[3] / full[1], labParameters[4], labParameters[5] / full[2]]
+                : [100, 0, 170, Math.Pow(2, color[1].Precision - 1) / full[1], 200, (Math.Pow(2, color[2].Precision - 2) + Math.Pow(2, color[2].Precision - 3)) / full[2]];
+            _labWhite = Illuminant(labParameters.Length >= 7 ? labParameters[6] : 0x00443530).ToXyz();
             _labToRgb = Colors.ColorValueMath.XyzToRgb * Colors.Matrix3d.Bradford(_labWhite, Colors.Chromaticity.D65.ToXyz());
         }
     }
@@ -596,31 +601,38 @@ internal sealed class J2kPixels
         }
     }
 
+    /// <summary>The white of an EP illuminant word (M.11.7.4): a CIE illuminant or a daylight temperature; D50 for one not known.</summary>
+    private static Colors.Chromaticity Illuminant(uint word)
+    {
+        double kelvin = word & 0xFFFF;
+        if (word >> 16 == 0x4354 && kelvin is >= 4000 and <= 25000)
+        {
+            // The CIE daylight locus.
+            double x = kelvin <= 7000
+                ? (-4.6070e9 / Math.Pow(kelvin, 3)) + (2.9678e6 / Math.Pow(kelvin, 2)) + (0.09911e3 / kelvin) + 0.244063
+                : (-2.0064e9 / Math.Pow(kelvin, 3)) + (1.9018e6 / Math.Pow(kelvin, 2)) + (0.24748e3 / kelvin) + 0.237040;
+            return new Colors.Chromaticity(x, (-3 * x * x) + (2.870 * x) - 0.275);
+        }
+
+        return word switch
+        {
+            0x00443635 => Colors.Chromaticity.D65,
+            0x00443735 => new(0.29902, 0.31485),
+            0x00005341 => new(0.44758, 0.40745),
+            0x00005343 => new(0.31006, 0.31616),
+            0x00004632 => new(0.37208, 0.37529),
+            0x00004637 => new(0.31292, 0.32933),
+            0x00463131 => new(0.38052, 0.37713),
+            _ => Colors.Chromaticity.D50,
+        };
+    }
+
     /// <summary>CIELab (scaled 0 to 1 by the sample range) to gamma-encoded sRGB, with T.801's default ranges unless EP gives them.</summary>
     private (double R, double G, double B) Lab(double l, double a, double b)
     {
-        double rl = 100;
-        double ol = 0;
-        double ra = 170;
-        double oa = 0.5;
-        double rb = 200;
-        double ob = 0.375;
-        if (_lab.Length == 6 && _lab[0] != 0 && _lab[2] != 0 && _lab[4] != 0)
-        {
-            // EP gives ranges and offsets in sample units; the offsets are taken against the full scale.
-            int bits = _color[0].Precision;
-            double full = (1L << bits) - 1;
-            rl = _lab[0];
-            ol = _lab[1] / full;
-            ra = _lab[2];
-            oa = _lab[3] / full;
-            rb = _lab[4];
-            ob = _lab[5] / full;
-        }
-
-        double lightness = (l - ol) * rl;
-        double ca = (a - oa) * ra;
-        double cb = (b - ob) * rb;
+        double lightness = (l - _lab[1]) * _lab[0];
+        double ca = (a - _lab[3]) * _lab[2];
+        double cb = (b - _lab[5]) * _lab[4];
         Colors.Vector3d xyz = Colors.Cie.LabToXyz(new Colors.Vector3d(lightness, ca, cb), _labWhite);
         Colors.Vector3d linear = _labToRgb * xyz;
         return (Encode(linear.X), Encode(linear.Y), Encode(linear.Z));

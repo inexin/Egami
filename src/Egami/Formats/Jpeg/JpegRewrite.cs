@@ -701,9 +701,10 @@ internal sealed class JpegRewrite : MetadataRewrite
             }
 
             byte[] bytes = Encoding.UTF8.GetBytes(entry.Value);
-            for (int at = 0; at < bytes.Length; at += MaxPayload)
+            for (int at = 0, length; at < bytes.Length; at += length)
             {
-                segments.Add(Make(Kind.Comment, JpegMarker.Com, default, bytes.AsMemory(at, Math.Min(MaxPayload, bytes.Length - at))));
+                length = JpegWriter.CommentPart(bytes.AsSpan(at), MaxPayload);
+                segments.Add(Make(Kind.Comment, JpegMarker.Com, default, bytes.AsMemory(at, length)));
             }
         }
 

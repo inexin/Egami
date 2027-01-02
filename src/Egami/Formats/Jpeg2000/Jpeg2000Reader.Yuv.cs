@@ -16,7 +16,7 @@ internal sealed partial class Jpeg2000Reader : IYuvFormatReader
             J2kPixels pixels = J2kPixels.Create(file, stream.Components, Mode(options));
             (ChromaFormat format, int depth) = PlaneFormat(stream, pixels) ?? throw new NotSupportedException(
                 "This JPEG 2000 image is not sYCC or gray without a palette at 8, 10, 12 or 16 bits with 4:2:0, 4:2:2 or 4:4:4 sampling, so it has no YUV planes; load it with Raster.Load.");
-            J2kImage image = Decode(input, stream, options, pixels.Needed(stream.Components.Length, stream.MainCod.Mct == 1));
+            J2kImage image = Decode(input, stream, options, pixels.Needed(stream.Components.Length, stream.UsesComponentTransform));
             bool truncated = image.Truncated;
             int missing = image.MissingTiles;
             YuvRaster planes;

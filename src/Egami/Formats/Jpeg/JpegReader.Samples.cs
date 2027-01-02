@@ -24,6 +24,7 @@ internal sealed partial class JpegReader : ISampleFormatReader
         {
             // Read the three components as they are stored: as an RGB file, which has no conversion.
             header.AdobeTransform = 0;
+            header.HasJfif = false;
             header.Details.ColorSpace = JpegColorSpace.Rgb;
         }
 

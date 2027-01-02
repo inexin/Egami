@@ -52,7 +52,7 @@ internal sealed partial class Jpeg2000Reader : ISampleFormatReader
                 WarnPlanes(input, metadata, file, image.Truncated, image.MissingTiles);
 
                 SampleComponent[] described = [.. components.Select(c => new SampleComponent(c.Precision, c.Signed))];
-                return new SampleImage(grid.Width, grid.Height, described, Color(metadata, count), samples, metadata);
+                return new SampleImage(grid.Width, grid.Height, described, Color(metadata, file, count), samples, metadata);
             }
             finally
             {
@@ -62,8 +62,10 @@ internal sealed partial class Jpeg2000Reader : ISampleFormatReader
     }
 
     /// <summary>Says what the components are from the file's color specification, or from their count in a bare codestream.</summary>
-    private static SampleColor Color(RasterMetadata metadata, int count)
+    private static SampleColor Color(RasterMetadata metadata, Jp2File? file, int count)
     {
+        // From the file's own profile: the metadata has none when it is not read, or for Components.Raw.
+        ReadOnlyMemory<byte> icc = file?.Icc ?? default;
         if (metadata.FormatDetails is not Jpeg2000Details details || details.HasPalette)
         {
             return SampleColor.Unknown;
@@ -74,7 +76,14 @@ internal sealed partial class Jpeg2000Reader : ISampleFormatReader
             Jpeg2000ColorSpace.Gray when count <= 2 => SampleColor.Gray,
             Jpeg2000ColorSpace.Srgb when count is 3 or 4 => SampleColor.Rgb,
             Jpeg2000ColorSpace.Sycc when count is 3 or 4 => SampleColor.YCbCr,
-            Jpeg2000ColorSpace.Unspecified or Jpeg2000ColorSpace.Icc => count switch
+            Jpeg2000ColorSpace.Icc => icc.Length < 20 ? SampleColor.Unknown
+                : System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(icc.Span[16..]) switch
+                {
+                    0x47524159 when count <= 2 => SampleColor.Gray,
+                    0x52474220 when count is 3 or 4 => SampleColor.Rgb,
+                    _ => SampleColor.Unknown,
+                },
+            Jpeg2000ColorSpace.Unspecified => count switch
             {
                 1 or 2 => SampleColor.Gray,
                 3 or 4 => SampleColor.Rgb,

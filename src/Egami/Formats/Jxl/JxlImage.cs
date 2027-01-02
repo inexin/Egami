@@ -179,8 +179,9 @@ public static class JxlImage
     /// <param name="options">The options, or <see langword="null"/> for lossless at the default effort; <see cref="JxlWriterOptions.FirstFrameOnly"/> is ignored.</param>
     /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> or <paramref name="layers"/> is <see langword="null"/>, or holds <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="width"/> or <paramref name="height"/> is not positive, or above 2³⁰.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="width"/> or <paramref name="height"/> is not positive, or above 2³⁰, or a layer's <see cref="JxlLayer.X"/> or <see cref="JxlLayer.Y"/> is outside −536,880,256 to 536,880,255.</exception>
     /// <exception cref="ArgumentException"><paramref name="layers"/> is empty, or a layer lasts longer than 2³² − 1 ms.</exception>
+    /// <exception cref="NotSupportedException">The options ask for lossy layers with <see cref="JxlLossyMode.Modular"/>, which writes still images only, or with <see cref="JxlLossyMode.Rgb"/> and <see cref="JxlWriterOptions.Progressive"/>.</exception>
     /// <example>
     /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Jxl.cs" region="write-layers"/>
     /// </example>
@@ -199,8 +200,9 @@ public static class JxlImage
     /// <param name="options">The options, or <see langword="null"/> for lossless at the default effort.</param>
     /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="stream"/> or <paramref name="layers"/> is <see langword="null"/>, or holds <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="width"/> or <paramref name="height"/> is not positive, or above 2³⁰.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="width"/> or <paramref name="height"/> is not positive, or above 2³⁰, or a layer's <see cref="JxlLayer.X"/> or <see cref="JxlLayer.Y"/> is outside −536,880,256 to 536,880,255.</exception>
     /// <exception cref="ArgumentException"><paramref name="layers"/> is empty, or a layer lasts longer than 2³² − 1 ms.</exception>
+    /// <exception cref="NotSupportedException">The options ask for lossy layers with <see cref="JxlLossyMode.Modular"/>, which writes still images only, or with <see cref="JxlLossyMode.Rgb"/> and <see cref="JxlWriterOptions.Progressive"/>.</exception>
     /// <example>
     /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Jxl.cs" region="write-layers"/>
     /// </example>

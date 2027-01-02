@@ -55,7 +55,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             }
 
             SaveKeeps animationKeeps = SaveKeeps.Alpha | SaveKeeps.Wide | SaveKeeps.FloatingPoint | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Icc | SaveKeeps.GainMap | SaveKeeps.Frames;
-            SaveLosses.Report(start, "JPEG XL", animationKeeps | (lossless ? SaveKeeps.None : SaveKeeps.Cmyk));
+            SaveLosses.Report(start, "JPEG XL", animationKeeps | (!lossless && HasInks<TPixel>(start.Metadata.GetColorProfile()) ? SaveKeeps.Cmyk : SaveKeeps.None));
             return new AnimationEncoder<TPixel>(output, start, jxl, lossless);
         }
 
@@ -76,10 +76,10 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             }
 
             start.Refuse("JPEG XL", $"Lossy encoding with JxlLossyMode.{jxl.LossyMode}", "Save from a whole raster.");
-            bool cmykInk = (TPixel.Layout == Cmyk8.Layout || TPixel.Layout == Cmyk16.Layout) && start.Metadata.GetColorProfile().Model == ColorModel.Cmyk
-                && !jxl.StripMetadata && !jxl.ProfileToWrite(start.Metadata).IsEmpty;
+            bool cmykInk = WritesInks<TPixel>(start.Metadata, jxl);
+            bool coded = modular ? cmykInk : HasInks<TPixel>(start.Metadata.GetColorProfile());
             SaveKeeps kept = SaveKeeps.Alpha | SaveKeeps.Wide | SaveKeeps.FloatingPoint | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Icc | SaveKeeps.GainMap | frames;
-            SaveLosses.Report(start, "JPEG XL", kept | (modular ? (cmykInk ? SaveKeeps.Cmyk : SaveKeeps.None) : SaveKeeps.Cmyk));
+            SaveLosses.Report(start, "JPEG XL", kept | (coded ? SaveKeeps.Cmyk : SaveKeeps.None));
             SaveReporter.Current?.Claim();
             return modular ? new Encoder<TPixel>(output, start, jxl, extras, cmykInk, jxl.EffectiveDistance) : new LossyEncoder<TPixel>(output, start, jxl, extras);
         }
@@ -90,25 +90,31 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             // XYB cannot hold inks: a CMYK raster is coded from its own samples, and so whole.
             bool inks = HasInks<TPixel>(start.Metadata.GetColorProfile());
             JxlLossySettings settings = LossySettings(jxl, start.Context.MaxParallelism, inks);
-            bool chunked = extras.Count == 0 && JxlChunkedFrame.Applies(start.Width, start.Height, settings, TPixel.Layout.HasAlpha && jxl.AlphaDistance > 0);
+            // Large images only: a smaller one drops opaque alpha once its rows are gathered.
+            bool alpha = TPixel.Layout.HasAlpha;
+            bool chunked = extras.Count == 0 && JxlChunkedFrame.Applies(start.Width, start.Height, settings, alpha && jxl.AlphaDistance > 0);
+            if (chunked && alpha && !jxl.KeepOpaqueAlpha && start.Whole is Raster<TPixel> whole && IsOpaque(whole))
+            {
+                alpha = false;
+                chunked = JxlChunkedFrame.Applies(start.Width, start.Height, settings, false);
+            }
             if (!chunked)
             {
                 start.Refuse("JPEG XL", extras.Count > 0 ? "Writing extra channels" : "Lossy encoding of an image this small, at this distance, or with these options", "Save from a whole raster.");
             }
 
-            SaveLosses.Report(start, "JPEG XL", SaveKeeps.Alpha | SaveKeeps.Wide | SaveKeeps.FloatingPoint | SaveKeeps.Cmyk | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Icc | SaveKeeps.GainMap | frames);
+            SaveLosses.Report(start, "JPEG XL", SaveKeeps.Alpha | SaveKeeps.Wide | SaveKeeps.FloatingPoint | (inks ? SaveKeeps.Cmyk : SaveKeeps.None) | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Icc | SaveKeeps.GainMap | frames);
             if (!chunked || inks)
             {
                 // The rows are only gathered; the encode at the end counts its own stages.
                 SaveReporter.Current?.Claim();
             }
 
-            return chunked && !inks ? new ChunkedLossyEncoder<TPixel>(output, start, jxl, settings) : new LossyEncoder<TPixel>(output, start, jxl, extras);
+            return chunked && !inks ? new ChunkedLossyEncoder<TPixel>(output, start, jxl, settings, alpha) : new LossyEncoder<TPixel>(output, start, jxl, extras);
         }
 
         start.Refuse("JPEG XL", "Lossless encoding", "Save from a whole raster.");
-        bool cmyk = (TPixel.Layout == Cmyk8.Layout || TPixel.Layout == Cmyk16.Layout) && start.Metadata.GetColorProfile().Model == ColorModel.Cmyk
-            && !jxl.StripMetadata && !jxl.ProfileToWrite(start.Metadata).IsEmpty;
+        bool cmyk = WritesInks<TPixel>(start.Metadata, jxl);
         SaveKeeps keeps = SaveKeeps.Alpha | SaveKeeps.Wide | SaveKeeps.FloatingPoint | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Icc | SaveKeeps.GainMap | frames;
         SaveLosses.Report(start, "JPEG XL", keeps | (cmyk ? SaveKeeps.Cmyk : SaveKeeps.None));
         SaveReporter.Current?.Claim();
@@ -276,7 +282,8 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         }
 
         ReadOnlyMemory<byte> icc = options.ProfileToWrite(metadata, gray);
-        if (!icc.IsEmpty && !options.StripMetadata)
+        // A black channel says nothing without its CMYK profile, so that stays when metadata is stripped.
+        if (!icc.IsEmpty && (!options.StripMetadata || black))
         {
             ColorProfile? profile = null;
             try
@@ -310,8 +317,9 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             return (new JxlColorEncoding(), icc.ToArray());
         }
 
-        // Without an ICC profile the primaries and gamma say what the colors are; a stripped profile leaves sRGB.
-        return metadata.IccProfile.IsEmpty ? EncodingOf(metadata.GetColorProfile(), gray) : (new JxlColorEncoding(), null);
+        // Without an ICC profile the primaries and gamma say what the colors are; a stripped profile leaves sRGB, except for PQ and
+        // HLG, whose samples would mean something else by far under it.
+        return metadata.IccProfile.IsEmpty || own.IsHdr ? EncodingOf(own, gray) : (new JxlColorEncoding(), null);
     }
 
     /// <summary>
@@ -328,7 +336,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     {
         if (profile.Transfer is not TransferFunction transfer || (!gray && profile.Primaries is null))
         {
-            return (new JxlColorEncoding(), profile.ToIcc());
+            return (new JxlColorEncoding(), IccOf(profile, gray));
         }
 
         uint curve = 0, gamma = 0;
@@ -354,7 +362,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
                 gamma = (uint)Math.Round(1e7 / transfer.ParametricValues!.Value.G);
                 break;
             default:
-                return (new JxlColorEncoding(), profile.ToIcc());
+                return (new JxlColorEncoding(), IccOf(profile, gray));
         }
 
         Chromaticity white = profile.White;
@@ -379,6 +387,10 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         return (encoding, null);
 
         static bool Near(Chromaticity a, Chromaticity b) => Math.Abs(a.X - b.X) < 1e-4 && Math.Abs(a.Y - b.Y) < 1e-4;
+
+        // A gray file's ICC profile is a gray one.
+        static byte[] IccOf(ColorProfile profile, bool gray)
+            => (gray && profile.Model != ColorModel.Gray ? ColorProfile.CreateGray(profile.Transfer!, profile.White) : profile).ToIcc();
     }
 
     /// <summary>
@@ -695,6 +707,10 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             {
                 input = input with { HasBlack = true, Black = _black, BlackBitDepth = input.BitDepth };
             }
+            if (lossyDistance == 0)
+            {
+                input = input with { IntensityTarget = LosslessPeak(metadata, options) };
+            }
             byte[]? exif = strip || metadata.Exif is null ? null : metadata.Exif.ToBytes().ToArray();
             byte[]? xmp = strip || metadata.Xmp.IsEmpty ? null : metadata.Xmp.ToArray();
 
@@ -812,6 +828,24 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         }
     }
 
+    /// <summary>
+    /// Gets the cd/m² a lossless file's header names: for PQ and HLG what the HDR metadata says, else 10,000 and 1,000 as lossy
+    /// files name; 255 otherwise.
+    /// </summary>
+    private static float LosslessPeak(RasterMetadata metadata, WriterOptions options)
+    {
+        ColorProfile profile = metadata.GetColorProfile();
+        if (!profile.IsHdr || profile.Transfer is not TransferFunction transfer)
+        {
+            return 255;
+        }
+
+        // The field is a half float, and readers refuse 0: a level too small for one takes the default.
+        return !options.StripMetadata && metadata.Hdr?.MaxContentLightLevel is double light && light > 0 && JxlBitWriter.F16Bits((float)Math.Min(light, 65504)) != 0
+            ? (float)Math.Min(light, 65504)
+            : transfer.Equals(TransferFunction.Pq) ? 10000 : 1000;
+    }
+
     /// <summary>Gets the lossy encoder's settings from the options.</summary>
     private static JxlLossySettings LossySettings(JxlWriterOptions options, int parallelism, bool samples) => new()
     {
@@ -829,6 +863,13 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     private static bool HasInks<TPixel>(ColorProfile profile)
         where TPixel : unmanaged, IPixelType<TPixel>
         => profile.Model == ColorModel.Cmyk && (TPixel.Layout == Cmyk8.Layout || TPixel.Layout == Cmyk16.Layout);
+
+    /// <summary>
+    /// Gets whether a lossless or Modular file holds inks: with <see cref="WriterOptions.StripMetadata"/> it holds RGB.
+    /// </summary>
+    private static bool WritesInks<TPixel>(RasterMetadata metadata, JxlWriterOptions options)
+        where TPixel : unmanaged, IPixelType<TPixel>
+        => HasInks<TPixel>(metadata.GetColorProfile()) && !options.StripMetadata && !options.ProfileToWrite(metadata).IsEmpty;
 
     /// <summary>Gets whether lossy VarDCT codes the samples as they are rather than in XYB.</summary>
     private static bool CodesSamples<TPixel>(JxlWriterOptions options, RasterMetadata metadata)
@@ -878,9 +919,11 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         private int _written;
         private int _chunkRow;
 
-        internal ChunkedLossyEncoder(Stream output, EncodeStart<TPixel> start, JxlWriterOptions options, JxlLossySettings settings)
+        private readonly bool _hasAlpha;
+
+        internal ChunkedLossyEncoder(Stream output, EncodeStart<TPixel> start, JxlWriterOptions options, JxlLossySettings settings, bool alpha)
         {
-            (_output, _start, _options) = (output, start, options);
+            (_output, _start, _options, _hasAlpha) = (output, start, options, alpha);
             _parallel = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, start.Context.MaxParallelism) };
             _profile = XybProfile(start.Metadata);
             JxlLinearRows probe = new(1, 1, _profile, TPixel.Layout);
@@ -902,11 +945,11 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
                     PixelChannelType.Float32 => new JxlBitDepth(32, 8),
                     _ => new JxlBitDepth(16, 0),
                 },
-                Alpha = TPixel.Layout.HasAlpha ? [] : null,
+                Alpha = alpha ? [] : null,
                 AlphaBitDepth = new JxlBitDepth(_alphaBits, 0),
                 IntensityTarget = probe.IntensityTarget,
             };
-            int extras = TPixel.Layout.HasAlpha ? 1 : 0;
+            int extras = alpha ? 1 : 0;
             _frame = new JxlChunkedFrame(start.Width, start.Height, header, settings, probe.IntensityTarget, extras);
         }
 
@@ -953,7 +996,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
                 int left = Math.Max(0, x0 - Border), right = Math.Min(width, x1 + Border);
                 int pw = right - left, ph = bottom - top;
                 JxlLinearRows rows = new(pw, ph, _profile, TPixel.Layout);
-                int[]? alpha = TPixel.Layout.HasAlpha ? new int[pw * ph] : null;
+                int[]? alpha = _hasAlpha ? new int[pw * ph] : null;
                 int first = _first;
                 Parallel.For(top, bottom, _parallel, y =>
                 {
@@ -982,6 +1025,27 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             _rows.RemoveRange(0, drop);
             _first += drop;
         }
+    }
+
+    /// <summary>Gets whether every alpha sample of the first frame is opaque at the depth it would be written at.</summary>
+    private static bool IsOpaque<TPixel>(Raster<TPixel> raster)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        bool eight = TPixel.Layout.ChannelType == PixelChannelType.Unorm8;
+        Rgba16[] row = new Rgba16[raster.Width];
+        for (int y = 0; y < raster.Height; y++)
+        {
+            PixelConvert.Convert(raster.Row(y), row.AsSpan());
+            foreach (Rgba16 p in row)
+            {
+                if (eight ? (p.A + 128) / 257 != 255 : p.A != ushort.MaxValue)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /// <summary>One row converted to the intermediate type the planes are filled from.</summary>
@@ -1344,7 +1408,8 @@ public sealed class JxlWriterOptions : WriterOptions
     /// <summary>
     /// Gets extra channels to write after the raster's own alpha (and black, for CMYK), such as depth, a selection mask, thermal
     /// data or a spot color: each coded lossless, in lossless and lossy files alike. Still images only; an animation refuses
-    /// them. Defaults to <see langword="null"/>, none. Channels of a loaded file are not on its raster: read them with
+    /// them. A file holds at most 256 extra channels, the raster's alpha and black among them; past that the save throws
+    /// <see cref="ArgumentException"/>. Defaults to <see langword="null"/>, none. Channels of a loaded file are not on its raster: read them with
     /// <see cref="JxlImage.ReadExtraChannel(string, int, ReaderOptions?, EgamiContext?)"/> and pass them here to keep them.
     /// </summary>
     public IReadOnlyList<JxlExtraChannelImage>? ExtraChannels { get; init; }
@@ -1395,6 +1460,6 @@ public sealed class JxlWriterOptions : WriterOptions
             return true;
         }
 
-        return metadata.FormatDetails is JxlDetails jxl && !jxl.IsXybEncoded && !jxl.HasJpegReconstruction;
+        return metadata.FormatDetails is JxlDetails jxl && !jxl.IsXybEncoded && !jxl.HasJpegReconstruction && !jxl.IsVarDct;
     }
 }

@@ -278,10 +278,73 @@ internal sealed class JxlLinearRows
         }
     }
 
+    private static bool HasInfinity<TPixel>(ReadOnlySpan<TPixel> row)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        if (TPixel.Layout.ChannelType == PixelChannelType.Float32)
+        {
+            ReadOnlySpan<float> samples = MemoryMarshal.Cast<TPixel, float>(row);
+            return samples.IndexOfAny(float.PositiveInfinity, float.NegativeInfinity) >= 0;
+        }
+
+        if (TPixel.Layout.ChannelType == PixelChannelType.Float16)
+        {
+            // The bits of +∞ and −∞.
+            return MemoryMarshal.Cast<TPixel, ushort>(row).IndexOfAny((ushort)0x7C00, (ushort)0xFC00) >= 0;
+        }
+
+        return false;
+    }
+
+    // An infinite color sample becomes the brightest a transfer function takes (signal 1), or for linear light the largest
+    // kept; a negative one black, or the most negative. Alpha stays as it is, and premultiplied color is replaced by that
+    // value times alpha.
+    private static void ReplaceInfinities<TPixel>(Span<TPixel> row, bool signal)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        int channels = TPixel.Layout.ChannelCount;
+        int colors = TPixel.Layout.HasAlpha ? channels - 1 : channels;
+        bool premultiplied = TPixel.Layout.Alpha == AlphaKind.Premultiplied;
+        if (TPixel.Layout.ChannelType == PixelChannelType.Float32)
+        {
+            Span<float> samples = MemoryMarshal.Cast<TPixel, float>(row);
+            float most = signal ? 1 : MaxSample;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                if (i % channels < colors && float.IsInfinity(samples[i]))
+                {
+                    float cover = premultiplied ? Math.Clamp(samples[i - (i % channels) + colors], 0, 1) : 1;
+                    samples[i] = (samples[i] > 0 ? most : signal ? 0 : -most) * cover;
+                }
+            }
+        }
+        else
+        {
+            Span<Half> samples = MemoryMarshal.Cast<TPixel, Half>(row);
+            Half most = signal ? (Half)1 : Half.MaxValue;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                if (i % channels < colors && Half.IsInfinity(samples[i]))
+                {
+                    Half cover = premultiplied ? Half.Clamp(samples[i - (i % channels) + colors], Half.Zero, Half.One) : Half.One;
+                    samples[i] = (Half.IsPositive(samples[i]) ? most : signal ? Half.Zero : -most) * cover;
+                }
+            }
+        }
+    }
+
     /// <summary>Converts row <paramref name="y"/> into the planes; rows may be added from several threads at once.</summary>
     internal void Add<TPixel>(ReadOnlySpan<TPixel> row, int y)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
+        if (HasInfinity(row))
+        {
+            // Before the transfer function and the matrix, which would make NaN of it, and so black.
+            TPixel[] finite = row.ToArray();
+            ReplaceInfinities(finite.AsSpan(), _pq || _grayHdr || _primaries is not null);
+            row = finite;
+        }
+
         int at = y * _width;
         float[][] color = Image.Color;
         if (Image.IsGray)

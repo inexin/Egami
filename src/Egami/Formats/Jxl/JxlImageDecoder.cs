@@ -45,6 +45,38 @@ internal static class JxlImageDecoder
         return Natural(input, file, layout => Shown(layout, input, options, file, codestream, forceFloat: false));
     }
 
+    /// <summary>
+    /// Decodes for stored samples: the natural raster and, when the alpha channel is deeper than its pixel type holds, that
+    /// channel by itself. Floating-point alpha and alpha above 16 bits have no stored samples here.
+    /// </summary>
+    internal static (Raster Raster, Raster<GrayF32>? Alpha) DecodeForSamples(EgamiInput input, ReaderOptions options)
+    {
+        (JxlFile file, byte[] codestream) = Open(input, options);
+        JxlImageHeader h = file.Header;
+        JxlBitDepth? alpha = h.AlphaIndex >= 0 ? h.ExtraChannels[h.AlphaIndex].BitDepth : null;
+        bool whole = !h.BitDepth.IsFloat && h.BitDepth.BitsPerSample <= 16;
+        if (whole && alpha is JxlBitDepth a && (a.IsFloat || a.BitsPerSample > 16))
+        {
+            throw new NotSupportedException($"This JPEG XL image has {(a.IsFloat ? "floating-point" : $"{a.BitsPerSample}-bit")} alpha; stored samples are given for integer samples up to 16 bits.");
+        }
+
+        Raster raster = Natural(input, file, layout => Shown(layout, input, options, file, codestream, forceFloat: false));
+        if (!whole || alpha is not JxlBitDepth deep || deep.BitsPerSample <= raster.Layout.BitsPerChannel)
+        {
+            return (raster, null);
+        }
+
+        try
+        {
+            return (raster, Shown<GrayF32>(input, options, file, codestream, forceFloat: true, extra: h.AlphaIndex));
+        }
+        catch
+        {
+            raster.Dispose();
+            throw;
+        }
+    }
+
     /// <summary>Decodes into <typeparamref name="TPixel"/>, through the natural type.</summary>
     internal static Raster<TPixel> Decode<TPixel>(EgamiInput input, ReaderOptions options)
         where TPixel : unmanaged, IPixelType<TPixel>
@@ -1144,7 +1176,7 @@ internal static class JxlImageDecoder
 
         if (file.Container.GainMap is byte[] bundle && input.Context is EgamiContext context)
         {
-            JxlGainMap.Read(context, bundle, metadata);
+            JxlGainMap.Read(context, bundle, metadata, input.CancellationToken);
         }
 
         if (file.Container.Exif is byte[] exif)

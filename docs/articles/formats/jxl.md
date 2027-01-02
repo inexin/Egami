@@ -41,8 +41,9 @@ decodes only the groups it touches.
 | `RenderSpotColors` | `true` | Mixes spot color channels into the color as djxl does; `false` leaves the color as coded |
 | `LinearOutput` | `false` | Gives linear light in float, in the file's own primaries, instead of its encoded color space |
 
-`SampleImage.Load` gives an integer image's samples at its own bits per sample, as coded (see
-[Stored samples](index.md#stored-samples)).
+`SampleImage.Load` gives an integer image's samples at its own bits per sample, as coded, alpha at its own bits too (see
+[Stored samples](index.md#stored-samples)). It throws `NotSupportedException` for integer color whose alpha is float or over
+16 bits.
 
 ## Animations, layers and previews
 
@@ -118,7 +119,8 @@ and find LZ77 copies, and 10 tries every predictor under one context tree for th
 cjxl's at each effort. Effort 10 is slow, as cjxl's is (seconds a megapixel), and keeps the whole image in memory. From
 effort 5, shapes that repeat, such as the letters of a screenshot, are coded once as patches, in pictures of any size. The ICC profile (or an
 enumerated space: sRGB, linear, HDR, or one named by code points, primaries or gamma), EXIF, XMP and orientation are kept; EXIF and XMP go in Brotli-compressed (`brob`)
-boxes, as cjxl writes them, in lossless and lossy files alike.
+boxes, as cjxl writes them, in lossless and lossy files alike. A lossless PQ or HLG file names its peak as
+`HdrMetadata.MaxContentLightLevel`, or 10,000 nits (PQ) and 1,000 nits (HLG) without one.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#save-lossy)]
 
@@ -134,7 +136,10 @@ bounded, except at efforts 8 and 9 above distance 0.5 and always at 10, which co
 
 A CMYK raster (`Cmyk8` or `Cmyk16` with a CMYK ICC profile) is the exception: XYB cannot hold its inks, so a lossy save codes
 them as they are, black as an extra channel, as [`LossyMode` `Rgb`](#lossy-without-xyb) does. Such files can be bigger, are
-not progressive whatever `Progressive` says, and are coded from the whole raster at once.
+not progressive whatever `Progressive` says, and are coded from the whole raster at once. The CMYK profile is written even
+with `StripMetadata`, as the inks mean nothing without it (a lossless or Modular save then converts the raster to RGB).
+
+A lossy save codes an infinite float sample as the brightest value (darkest, if negative) its color space holds.
 
 From effort 8 the encoder also looks for thin curves, such as the strokes of line art, sketches and wires against the sky, and
 codes them as JPEG XL splines: a curve through a few control points with its color and width along it, which the decoder
@@ -175,7 +180,8 @@ ICC profile kept as it is, gray as gray (narrow-range gray expanded to full rang
 
 `Distance` and `Quality` mean what they do for `Perceptual`, but the files of the three modes differ in size at one distance;
 compare them by the measure you care about. Both modes write still images only (an animation throws
-`NotSupportedException`; set `FirstFrameOnly` for its first frame) and read the whole raster at once rather than row by row.
+`NotSupportedException`; set `FirstFrameOnly` for its first frame; [`WriteLayers`](#layers) takes `Rgb` but not
+  `Modular`) and read the whole raster at once rather than row by row.
 
 ### Gain maps
 
@@ -204,7 +210,7 @@ streamed encode.
 
 `JxlImage.WriteLayers` writes `JxlLayer`s as one frame each, for an editor: each at its own place on the canvas (offsets can be
 negative or reach past it), with its `JxlLayerBlend` mode (replace, blend, add, multiply-add or multiply), duration and name,
-blended onto the layers below. `ReadLayers` gives every field back, and `Load` gives the image they make. All layers take the
+blended onto the layers below. `X` and `Y` run from -536,880,256 to 536,880,255. `ReadLayers` gives every field back, and `Load` gives the image they make. All layers take the
 first one's pixel format, with alpha when any layer has it, and a layer in another color space is converted to the first
 one's; the file is lossless unless the options ask for lossy, and
 animated when a layer has a duration.
@@ -215,7 +221,8 @@ animated when a layer has a duration.
 
 `ExtraChannels` writes more channels beside the pixels: a `JxlExtraChannelImage` each, a `JxlExtraChannel` description (kind,
 name, 1 to 24 integer bits or a 16 or 32-bit float, subsampling 0 to 3, and a spot color's color) with its samples as a
-`Raster<GrayF32>` at the subsampled size. They are coded lossless in lossless and lossy files alike, after the raster's own
+`Raster<GrayF32>` at the subsampled size. A file holds at most 256, alpha and black among them; more throws
+`ArgumentException`. They are coded lossless in lossless and lossy files alike, after the raster's own
 alpha, and `ReadExtraChannel` gives them back exactly. Still images only. A CMYK raster (`Cmyk8` or `Cmyk16` with a CMYK ICC
 profile) keeps its black channel in lossless files too.
 

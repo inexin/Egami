@@ -380,6 +380,8 @@ internal sealed class JxlModularEncoder
 
         bool truncated = false;
         int hs = 0, vs = 0;
+        // A subsampled extra channel starts with shifts of its own, which count toward the limit a group sets.
+        List<(int H, int V)> shifts = [.. gi.Channels.Where((_, i) => !wide[i]).Select(c => (c.HShift, c.VShift)).Distinct()];
         for (int i = 0; i < steps.Count; i++)
         {
             if (steps[i].Horizontal)
@@ -391,8 +393,7 @@ internal sealed class JxlModularEncoder
                 vs++;
             }
 
-            int boost = Math.Min(hs, vs) >= 3 ? 3 : 0;
-            if (Math.Max(hs, vs) > 8 + boost)
+            if (shifts.Exists(s => Math.Max(hs + s.H, vs + s.V) > (Math.Min(hs + s.H, vs + s.V) >= 3 ? 11 : 8)))
             {
                 steps.RemoveRange(Math.Max(0, i - 1), steps.Count - Math.Max(0, i - 1));
                 truncated = true;
@@ -402,9 +403,11 @@ internal sealed class JxlModularEncoder
 
         List<int> component = [.. Enumerable.Range(0, n)];
         List<JxlSqueezeStep>? split = wide.Contains(true) ? [] : null;
+        // Where each planned channel's average is now: residuals inserted before a channel left whole move it along.
+        int[] places = [.. Enumerable.Range(0, n)];
         foreach (JxlSqueezeStep planned in steps)
         {
-            foreach (JxlSqueezeStep step in split is null ? [planned] : Runs(planned, wide))
+            foreach (JxlSqueezeStep step in split is null ? [planned] : Runs(planned, wide, places))
             {
                 split?.Add(step);
                 int offset = step.InPlace ? step.Begin + step.Count : gi.Channels.Count;
@@ -416,6 +419,10 @@ internal sealed class JxlModularEncoder
                     gi.Channels.Insert(at, res);
                     component.Insert(at, component[c]);
                     wide.Insert(at, false);
+                    for (int k = 0; k < places.Length; k++)
+                    {
+                        places[k] += places[k] >= at ? 1 : 0;
+                    }
                 }
             }
         }
@@ -643,6 +650,11 @@ internal sealed class JxlModularEncoder
                     if (sub[i].Property < 0)
                     {
                         sub[i] = sub[i] with { Multiplier = q };
+                    }
+                    else if (sub[i].Property >= 4)
+                    {
+                        // Learned on divided samples and tested on undivided ones; x and y (2 and 3) are not samples.
+                        sub[i] = sub[i] with { SplitValue = (int)Math.Clamp((long)sub[i].SplitValue * q, int.MinValue, int.MaxValue) };
                     }
                 }
 
@@ -1227,25 +1239,26 @@ internal sealed class JxlModularEncoder
     // Above this many bits (float32's) a squeeze's differences can pass 32 bits, so such a channel is left unsqueezed.
     private const int MaxSqueezedBits = 28;
 
-    // A step cut to the runs of channels it may squeeze, last first, so an earlier run's places stay as they were.
-    private static List<JxlSqueezeStep> Runs(JxlSqueezeStep step, List<bool> wide)
+    // A planned step, on channels by their number before any squeeze, cut to the runs of channels it may squeeze, at the places
+    // those channels have now; last first, so an earlier run's places stay as they were.
+    private static List<JxlSqueezeStep> Runs(JxlSqueezeStep step, List<bool> wide, int[] places)
     {
         List<JxlSqueezeStep> runs = [];
         for (int end = step.Begin + step.Count; end > step.Begin;)
         {
-            if (wide[end - 1])
+            if (wide[places[end - 1]])
             {
                 end--;
                 continue;
             }
 
             int begin = end - 1;
-            while (begin > step.Begin && !wide[begin - 1])
+            while (begin > step.Begin && !wide[places[begin - 1]] && places[begin - 1] == places[begin] - 1)
             {
                 begin--;
             }
 
-            runs.Add(new JxlSqueezeStep(step.Horizontal, step.InPlace, begin, end - begin));
+            runs.Add(new JxlSqueezeStep(step.Horizontal, step.InPlace, places[begin], end - begin));
             end = begin;
         }
 
@@ -1765,13 +1778,20 @@ internal sealed class JxlModularEncoder
 
         int remaining = gi.Channels.Count - gi.Meta - (did ? 1 : 0);
         int start = did ? 1 : 0;
-        for (int i = start; i < remaining + start; i++)
+        // Above effort 7 a palette must pay for itself; the estimate changes only when one is kept.
+        float cost = _effort >= 8 ? EstimateCost(gi, _parallel) : 0;
+
+        // The stream header counts at most 273 transforms; one is left for the color transform.
+        for (int i = start; i < remaining + start && gi.Transforms.Count < 272; i++)
         {
             JxlChannel ch = gi.Channels[gi.Meta + i];
             (int min, int max) = MinMax(ch.Data, _parallel);
             long colors = (long)max - min + 1;
             int limit = (int)Math.Min(MaxPaletteColors, Math.Min(pixels / 16, channelColorsPercent / 100.0 * colors));
-            Palette(gi, gi.Meta + i, 1, limit, 0);
+            if (Palette(gi, gi.Meta + i, 1, limit, cost) && _effort >= 8)
+            {
+                cost = EstimateCost(gi, _parallel);
+            }
         }
     }
 

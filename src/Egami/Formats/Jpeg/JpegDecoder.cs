@@ -1029,7 +1029,7 @@ internal sealed partial class JpegDecoder<TPixel> : IDisposable
                 int end = zeros == 0 ? se + 1 : BitOperations.TrailingZeroCount(zeros);
                 RefineAll(reader, ref bits, ref count, block, nonzero & Range(k, end - 1), p1, al);
                 k = end;
-                if (value != 0 && k <= 63)
+                if (value != 0 && k <= se)
                 {
                     block[k] = (short)value;
                     nonzero |= 1UL << k;

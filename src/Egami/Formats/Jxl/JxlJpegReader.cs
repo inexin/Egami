@@ -492,7 +492,7 @@ internal static class JxlJpegReader
             throw Corrupt(pos, "A JPEG DQT marker has no table.");
         }
 
-        while (pos < start + markerLen && jpg.Quant.Count < 4)
+        while (pos < start + markerLen)
         {
             Need(data, pos, 1);
             int b = data[pos++];
@@ -501,6 +501,11 @@ internal static class JxlJpegReader
             if (precision > 1 || index > 3)
             {
                 throw Corrupt(pos, $"A JPEG quantization table has precision {precision} and slot {index}.");
+            }
+
+            if (jpg.Quant.Count == 4)
+            {
+                throw new UnsupportedFormatException("JPEG XL keeps at most four quantization tables; this JPEG defines more.");
             }
 
             Need(data, pos, (precision + 1) * 64);

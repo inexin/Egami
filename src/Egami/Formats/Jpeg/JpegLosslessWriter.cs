@@ -31,7 +31,7 @@ public static class JpegLosslessWriter
     /// <param name="predictor">The T.81 predictor, 1 to 7, or <see langword="null"/> for the one that codes smallest.</param>
     /// <param name="restartInterval">The restart interval in pixels, rounded up to whole rows, or 0 for none.</param>
     /// <param name="arithmetic">Whether to code with the arithmetic coder (SOF11) instead of Huffman tables (SOF3).</param>
-    /// <exception cref="ArgumentOutOfRangeException">A count, the precision or the predictor is out of range.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A count, the precision or the predictor is out of range, or <paramref name="restartInterval"/> is below 0 or above 65,535.</exception>
     /// <exception cref="ArgumentException"><paramref name="samples"/> is not 1 to 65535 whole rows.</exception>
     public static void Write(Stream output, ReadOnlySpan<ushort> samples, int components, int width, int precision, int? predictor,
         int restartInterval = 0, bool arithmetic = false)
@@ -48,6 +48,8 @@ public static class JpegLosslessWriter
 
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(width, ushort.MaxValue);
+        ArgumentOutOfRangeException.ThrowIfNegative(restartInterval);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(restartInterval, ushort.MaxValue);
         int stride = width * components;
         if (samples.IsEmpty || samples.Length % stride != 0 || samples.Length / stride > ushort.MaxValue)
         {

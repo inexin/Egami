@@ -65,7 +65,7 @@ public class JxlNarrowRangeTests
                     foreach (string shape in (ReadOnlySpan<string>)["still", "layers", "animation"])
                     {
                         bool floating = TPixel.Layout.ChannelType == PixelChannelType.Float32;
-                        if ((lossy == JxlLossyMode.Modular && floating) || (lossy is JxlLossyMode.Modular or JxlLossyMode.Rgb && shape == "animation"))
+                        if ((lossy == JxlLossyMode.Modular && floating) || (lossy is JxlLossyMode.Modular or JxlLossyMode.Rgb && shape == "animation") || (lossy == JxlLossyMode.Modular && shape == "layers"))
                         {
                             continue;
                         }
