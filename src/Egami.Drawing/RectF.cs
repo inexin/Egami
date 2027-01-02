@@ -147,7 +147,9 @@ public readonly record struct RectF(float X, float Y, float Width, float Height)
     /// <returns>The moved rectangle.</returns>
     public RectF Offset(Vector2 offset) => new(X + offset.X, Y + offset.Y, Width, Height);
 
-    /// <summary>Returns the smallest integer rectangle holding this one: edges rounded outwards.</summary>
+    /// <summary>
+    /// Returns the smallest integer rectangle holding this one: edges rounded outwards, and held within a billion of zero.
+    /// </summary>
     /// <returns>The covering pixel rectangle; empty when this one is empty.</returns>
     public Rect RoundOut()
     {

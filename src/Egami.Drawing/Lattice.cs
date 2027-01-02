@@ -255,11 +255,12 @@ public sealed record class NinePatch(Raster Image, Lattice Lattice, Rect? Paddin
     /// <summary>
     /// Reads an Android nine-patch: the image has a one-pixel border whose opaque black pixels mark, on the top edge, the
     /// stretchable columns, on the left edge the stretchable rows, and on the right and bottom edges the content area. Other border
-    /// pixels must be fully transparent, as Android requires.
+    /// pixels must be fully transparent, but for opaque red ones on the right and bottom edges, which mark layout bounds and are
+    /// ignored.
     /// </summary>
     /// <param name="raster">The whole .9.png image, border included; its first frame is read.</param>
     /// <returns>The image inside the border, in the raster's pixel type, with its lattice and padding.</returns>
-    /// <exception cref="ArgumentException">The image is smaller than 3×3, or a border pixel is neither opaque black nor transparent.</exception>
+    /// <exception cref="ArgumentException">The image is smaller than 3×3, or a border pixel is one the summary does not allow.</exception>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Advanced.cs" region="lattice"/>
     /// </example>

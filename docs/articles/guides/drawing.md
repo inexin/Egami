@@ -240,7 +240,7 @@ center both ways, as Skia's drawImageNine. `DrawImageLattice` generalizes it: a 
 columns and rows that alternate fixed and stretchable, and each cell can draw its part of the image, nothing, or a fixed color
 (`LatticeCellKind`). Fixed parts shrink in proportion when the destination is too small for them. `NinePatch.FromAndroid` reads
 an Android .9.png: the one-pixel border's black markers become the lattice, and the right and bottom markers the content
-padding.
+padding; red layout-bounds markers on those two edges are ignored.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Advanced.cs#lattice)]
 

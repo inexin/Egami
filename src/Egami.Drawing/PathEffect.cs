@@ -176,7 +176,8 @@ public abstract record class PathEffect
 
     /// <summary>
     /// Returns an effect that stamps a shape at every point of a lattice inside the area a path covers, as Skia's 2D path effect
-    /// does. The result is the shapes, filled by the shape's fill rule.
+    /// does. The result is the shapes, filled by the shape's fill rule. A path
+    /// that would take more than a million cells, or ten million points in all, is left as it was.
     /// </summary>
     /// <param name="lattice">The transform from lattice space, where the points are the centers of the unit cells (x and y at a half), into the path's space.</param>
     /// <param name="shape">The shape, around its own origin, placed at each point.</param>

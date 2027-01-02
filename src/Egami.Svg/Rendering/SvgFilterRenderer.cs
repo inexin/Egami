@@ -679,16 +679,11 @@ internal static class SvgFilterRenderer
                             return pixels;
                         }
 
-                        // SVG's fractal noise of no octaves is the middle value everywhere, where NoisePaint draws nothing.
-                        if (turbulence.Fractal && turbulence.Octaves <= 0)
-                        {
-                            pixels.AsSpan().Fill(new RgbaF32(0.5f, 0.5f, 0.5f, 0.5f));
-                            return pixels;
-                        }
-
                         Size? stitch = turbulence.Stitch ? new Size(Math.Max(1, (int)MathF.Round(primitive.Region.Width)), Math.Max(1, (int)MathF.Round(primitive.Region.Height))) : null;
-                        NoisePaint noise = turbulence.Fractal
-                            ? NoisePaint.Fractal(turbulence.FrequencyX, turbulence.FrequencyY, Math.Clamp(turbulence.Octaves, 0, NoisePaint.MaxOctaves), turbulence.Seed, stitch)
+
+                        // SVG's fractal noise of no octaves is the middle value everywhere, where NoisePaint draws nothing.
+                        Paint noise = turbulence.Fractal
+                            ? turbulence.Octaves <= 0 ? new SolidPaint(new RgbaF32(0.5f, 0.5f, 0.5f, 0.5f)) : NoisePaint.Fractal(turbulence.FrequencyX, turbulence.FrequencyY, Math.Clamp(turbulence.Octaves, 0, NoisePaint.MaxOctaves), turbulence.Seed, stitch)
                             : NoisePaint.Turbulence(turbulence.FrequencyX, turbulence.FrequencyY, Math.Clamp(turbulence.Octaves, 0, NoisePaint.MaxOctaves), turbulence.Seed, stitch);
                         using Raster<RgbaF32> r = Wrap(pixels);
                         using RasterCanvas<RgbaF32> c = r.CreateCanvas();
