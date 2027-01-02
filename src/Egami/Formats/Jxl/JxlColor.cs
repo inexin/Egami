@@ -152,6 +152,17 @@ internal static class JxlColor
         };
         if (c.ColorSpace == JxlColorSpace.Gray)
         {
+            // Chromatic adaptation divides by the white's y and its cone responses (the rows of the Bradford matrix).
+            (double x, double y) = (white.X, white.Y);
+            double z = 1 - x - y;
+            if (!(double.IsFinite(x) && y > 0 && x >= 0 && x + y <= 1.0000001
+                && (0.8951 * x) + (0.2664 * y) - (0.1614 * z) > 1e-6
+                && (-0.7502 * x) + (1.7135 * y) + (0.0367 * z) > 1e-6
+                && (0.0389 * x) - (0.0685 * y) + (1.0296 * z) > 1e-6))
+            {
+                throw new CorruptDataException(JxlFormat.Info.Name, -1, "The color encoding's white point cannot form a color space.");
+            }
+
             return ColorProfile.CreateGray(transfer, white);
         }
 

@@ -15,8 +15,9 @@ internal sealed partial class JxlReader : ISampleFormatReader
     /// </summary>
     public SampleImage ReadSamples(EgamiInput input, ReaderOptions options)
     {
-        Raster raster = JxlImageDecoder.Decode(input, options with { Hdr = null });
+        (Raster raster, Raster<GrayF32>? deep) = JxlImageDecoder.DecodeForSamples(input, options with { Hdr = null });
         using (raster)
+        using (deep)
         {
             JxlDetails details = raster.Metadata.FormatDetails as JxlDetails ?? throw new InvalidOperationException("The JPEG XL decoder gave no details.");
             int precision = details.BitsPerSample;
@@ -48,6 +49,23 @@ internal sealed partial class JxlReader : ISampleFormatReader
             }
 
             SampleComponent[] components = [.. Enumerable.Repeat(new SampleComponent(precision, false), count)];
+            if (layout.HasAlpha && details.ExtraChannels.FirstOrDefault(c => c.Kind == JxlExtraChannelKind.Alpha) is { } alpha && alpha.BitsPerSample != precision)
+            {
+                // The alpha channel has a depth of its own.
+                components[count - 1] = new SampleComponent(alpha.BitsPerSample, false);
+                float max = (1 << alpha.BitsPerSample) - 1;
+                long shown = (1L << precision) - 1;
+                for (int y = 0; y < raster.Height; y++)
+                {
+                    for (int x = 0; x < raster.Width; x++)
+                    {
+                        ref int sample = ref samples[(((y * raster.Width) + x) * count) + count - 1];
+                        sample = deep is not null
+                            ? (int)MathF.Round(Math.Clamp(deep.Row(y)[x].L, 0, 1) * max)
+                            : (int)(((sample * (long)max) + (shown / 2)) / shown);
+                    }
+                }
+            }
             return new SampleImage(raster.Width, raster.Height, components, color, samples, raster.Metadata);
         }
     }

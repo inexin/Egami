@@ -15,7 +15,7 @@ namespace Egami.Formats.Jxl;
 /// </summary>
 internal static class JxlGainMap
 {
-    internal static void Read(EgamiContext context, byte[] bundle, RasterMetadata metadata)
+    internal static void Read(EgamiContext context, byte[] bundle, RasterMetadata metadata, CancellationToken cancellationToken)
     {
         string? problem = null;
         try
@@ -55,7 +55,7 @@ internal static class JxlGainMap
                 else if (JpegGainMapIso(iso, out problem) is GainMapInfo parsed)
                 {
                     GainMapInfo info = Direction(parsed) with { AlternateProfile = Alternate(colorEncoding) };
-                    metadata.GainMap = Decode(context, info, codestream);
+                    metadata.GainMap = Decode(context, info, codestream, cancellationToken);
                     return;
                 }
             }
@@ -104,10 +104,11 @@ internal static class JxlGainMap
     }
 
     /// <summary>Decodes the map codestream to 8-bit gray or RGB rows, as 2.9.1 keeps maps.</summary>
-    private static GainMap Decode(EgamiContext context, GainMapInfo info, byte[] codestream)
+    private static GainMap Decode(EgamiContext context, GainMapInfo info, byte[] codestream, CancellationToken cancellationToken)
     {
         ReaderOptions options = new() { ReadMetadata = false, Format = JxlFormat.Info };
-        using Raster map = Raster.Load(codestream, context, options);
+        using MemoryStream stream = new(codestream, writable: false);
+        using Raster map = FormatPipeline.Load(stream, context, options, cancellationToken);
         bool gray = map.Layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha;
         int channels = gray ? 1 : 3;
         byte[] pixels = new byte[map.Width * map.Height * channels];
