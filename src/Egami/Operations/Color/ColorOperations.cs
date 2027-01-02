@@ -24,14 +24,18 @@ internal sealed class ColorMatrixOperation : IRasterOperation, Scopes.IRunsOnVie
     // The same chain for pixel types without alpha, where every step reads alpha as 1; null when this one already does.
     private readonly ColorMatrixOperation? _opaque;
 
+    // The channels the result is kept in. The others have identity rows, and on floats are copied from the source, unclamped.
+    private readonly ColorChannels _channels = ColorChannels.All;
+
     internal ColorMatrixOperation(ColorMatrix matrix)
     {
         _stages = [matrix];
         _count = 1;
     }
 
-    private ColorMatrixOperation(ColorMatrix[] stages, int count, ColorMatrixOperation? opaque = null)
+    private ColorMatrixOperation(ColorMatrix[] stages, int count, ColorChannels channels, ColorMatrixOperation? opaque = null)
     {
+        _channels = channels;
         _stages = stages;
         _count = count;
         _opaque = opaque;
@@ -39,6 +43,9 @@ internal sealed class ColorMatrixOperation : IRasterOperation, Scopes.IRunsOnVie
 
     /// <summary>Gets the stages, each clamped after it runs.</summary>
     internal IReadOnlyList<ColorMatrix> Stages => new ArraySegment<ColorMatrix>(_stages, 0, _count);
+
+    /// <summary>Gets the channels the result is kept in.</summary>
+    internal ColorChannels Channels => _channels;
 
     /// <summary>Gets the chain that runs on pixel types without alpha, when it differs from this one.</summary>
     internal ColorMatrixOperation? Opaque => _opaque;
@@ -93,7 +100,7 @@ internal sealed class ColorMatrixOperation : IRasterOperation, Scopes.IRunsOnVie
             stages[i] = new ColorMatrix(values);
         }
 
-        return new ColorMatrixOperation(stages, _count, _opaque?.OnlyRows(channels));
+        return new ColorMatrixOperation(stages, _count, _channels & channels, _opaque?.OnlyRows(channels));
     }
 
     /// <summary>Returns this chain followed by <paramref name="next"/>, fusing across stages that cannot clip.</summary>
@@ -108,7 +115,7 @@ internal sealed class ColorMatrixOperation : IRasterOperation, Scopes.IRunsOnVie
 
         // A pixel type without alpha stores none between two steps, so the step after reads 1.
         ColorMatrixOperation opaque = first.WithOpaqueResult().Fuse(next._opaque ?? next);
-        return new ColorMatrixOperation(fused._stages, fused._count, opaque);
+        return new ColorMatrixOperation(fused._stages, fused._count, fused._channels, opaque);
     }
 
     private bool ChangesAlpha()
@@ -131,7 +138,7 @@ internal sealed class ColorMatrixOperation : IRasterOperation, Scopes.IRunsOnVie
         }
 
         stages[^1] = new ColorMatrix(values);
-        return new ColorMatrixOperation(stages, _count);
+        return new ColorMatrixOperation(stages, _count, _channels);
     }
 
     private ColorMatrixOperation Fuse(ColorMatrixOperation next)
@@ -152,7 +159,8 @@ internal sealed class ColorMatrixOperation : IRasterOperation, Scopes.IRunsOnVie
             }
         }
 
-        return new ColorMatrixOperation(stages, count);
+        // A channel passes through the two together only when it passes through each.
+        return new ColorMatrixOperation(stages, count, _channels | next._channels);
     }
 
     public void Run<TPixel>(OperationInput<TPixel> input)
@@ -191,7 +199,7 @@ internal sealed class ColorMatrixOperation : IRasterOperation, Scopes.IRunsOnVie
                 for (int y = start; y < end; y++)
                 {
                     ColorKernels.ApplyFloat(
-                        MemoryMarshal.Cast<TPixel, Vector4>(input.Source.Row(y)), MemoryMarshal.Cast<TPixel, Vector4>(input.Destination.Row(y)), rgbaStages);
+                        MemoryMarshal.Cast<TPixel, Vector4>(input.Source.Row(y)), MemoryMarshal.Cast<TPixel, Vector4>(input.Destination.Row(y)), rgbaStages, _channels);
                 }
             });
             return;
@@ -208,7 +216,7 @@ internal sealed class ColorMatrixOperation : IRasterOperation, Scopes.IRunsOnVie
                 {
                     PixelConvert.Convert<TPixel, RgbaF32>(input.Source.Row(y), row);
                     Span<Vector4> pixels = MemoryMarshal.Cast<RgbaF32, Vector4>(row);
-                    ColorKernels.ApplyFloat(pixels, pixels, rgbaStages);
+                    ColorKernels.ApplyFloat(pixels, pixels, rgbaStages, _channels);
                     PixelConvert.Convert<RgbaF32, TPixel>(row, input.Destination.Row(y));
                 }
             }
@@ -628,6 +636,49 @@ internal static class ColorKernels
 
             destination[i] = v;
         }
+    }
+
+    /// <summary>As <see cref="ApplyFloat(ReadOnlySpan{Vector4}, Span{Vector4}, Vector4[][])"/>, keeping the result in some channels only: the others are the source's, as they are.</summary>
+    internal static void ApplyFloat(ReadOnlySpan<Vector4> source, Span<Vector4> destination, Vector4[][] stages, ColorChannels channels)
+    {
+        if (channels == ColorChannels.All)
+        {
+            ApplyFloat(source, destination, stages);
+            return;
+        }
+
+        Vector128<float> keep = ChannelMask(channels);
+        for (int i = 0; i < source.Length; i++)
+        {
+            Vector128<float> original = source[i].AsVector128();
+            Vector4 v = HoldOthersFinite(original, keep).AsVector4();
+            foreach (Vector4[] c in stages)
+            {
+                v = Vector4.Min(Vector4.Max((c[0] * v.X) + (c[1] * v.Y) + (c[2] * v.Z) + (c[3] * v.W) + c[4], Vector4.Zero), Vector4.One);
+            }
+
+            destination[i] = Vector128.ConditionalSelect(keep, v.AsVector128(), original).AsVector4();
+        }
+    }
+
+    /// <summary>A mask of the lanes of an RGBA pixel that are among <paramref name="channels"/>.</summary>
+    internal static Vector128<float> ChannelMask(ColorChannels channels) => Vector128.Create(
+        (channels & ColorChannels.Red) != 0 ? -1 : 0,
+        (channels & ColorChannels.Green) != 0 ? -1 : 0,
+        (channels & ColorChannels.Blue) != 0 ? -1 : 0,
+        (channels & ColorChannels.Alpha) != 0 ? -1 : 0).AsSingle();
+
+    /// <summary>
+    /// Makes the lanes outside <paramref name="chosen"/> finite (NaN to 0), so that a step working on the chosen channels can read
+    /// the others: an infinity times a factor of 0 would not be 0.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector128<float> HoldOthersFinite(Vector128<float> v, Vector128<float> chosen)
+    {
+        // With NaN cleared first, the native min and max give the same everywhere and cost one instruction each.
+        Vector128<float> held = v & Vector128.Equals(v, v);
+        held = Vector128.MinNative(Vector128.MaxNative(held, Vector128.Create(-1e30f)), Vector128.Create(1e30f));
+        return Vector128.ConditionalSelect(chosen, v, held);
     }
 
     /// <summary>Runs one pixel through every stage in place in <paramref name="v"/>, clamping after each.</summary>

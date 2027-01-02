@@ -356,16 +356,17 @@ internal sealed class SelectStage(FilterStage[] inner, ColorChannels channels) :
     internal override void Apply(Span<Vector4> pixels, FilterContext context)
     {
         // Selected by bits, not by 0 and 1 factors: an infinity times 0 would not be 0.
-        Vector128<float> keep = Vector128.Create(
-            (channels & ColorChannels.Red) != 0 ? -1 : 0,
-            (channels & ColorChannels.Green) != 0 ? -1 : 0,
-            (channels & ColorChannels.Blue) != 0 ? -1 : 0,
-            (channels & ColorChannels.Alpha) != 0 ? -1 : 0).AsSingle();
+        Vector128<float> keep = ColorKernels.ChannelMask(channels);
         Vector4[] buffer = ArrayPool<Vector4>.Shared.Rent(pixels.Length);
         try
         {
             Span<Vector4> original = buffer.AsSpan(0, pixels.Length);
             pixels.CopyTo(original);
+            foreach (ref Vector4 v in pixels)
+            {
+                v = ColorKernels.HoldOthersFinite(v.AsVector128(), keep).AsVector4();
+            }
+
             Run(inner, pixels, context);
             for (int i = 0; i < pixels.Length; i++)
             {

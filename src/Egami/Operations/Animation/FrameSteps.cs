@@ -207,7 +207,8 @@ internal sealed class RetimeStep(double framesPerSecond) : FrameStep
 {
     public override List<FrameSlot<TPixel>> Apply<TPixel>(List<FrameSlot<TPixel>> frames, RasterMetadata metadata, EgamiContext context, BudgetedMemorySource memory, CancellationToken cancellationToken)
     {
-        double tick = 1000 / framesPerSecond;
+        // Held finite, so that the first tick stays at 0 for a rate too small to have a finite tick.
+        double tick = Math.Min(1000 / framesPerSecond, double.MaxValue);
         double[] start = new double[frames.Count + 1];
         for (int i = 0; i < frames.Count; i++)
         {

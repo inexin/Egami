@@ -215,10 +215,13 @@ public abstract partial class YuvRaster
             using Raster rgb = BitDepth == 8 && background is null ? ToRaster<Rgb8>() : BitDepth == 8 ? ToRaster<Rgba8>() : ToRaster<Rgba16>();
             if (background is Rgba8 color)
             {
+                // Flatten drops a gain map, but a save keeps it, so it stays off the picture while that runs.
+                rgb.Metadata.GainMap = null;
                 rgb.Apply(o => o.Flatten(color));
             }
 
             using YuvRaster<byte> converted = FromRaster(rgb, chroma, YuvColor.Jpeg);
+            converted.Metadata.GainMap = Metadata.GainMap;
             Formats.Jpeg.JpegWriter.WritePlanes(converted, stream, jpeg);
             return;
         }

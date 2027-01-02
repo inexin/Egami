@@ -54,6 +54,14 @@ public class AnimationDelayTests
     }
 
     [Fact]
+    public void RetimeToATinyRateKeepsTheFirstFrameForTheWholeDuration()
+    {
+        using Raster<Rgba8> raster = Animation((10, Ms(100)), (20, Ms(200)));
+        raster.Apply(o => o.Retime(1e-306), Ct);
+        Assert.Equal([Ms(300)], Delays(raster));
+    }
+
+    [Fact]
     public void ADrawnAnimationKeepsTheTotalDuration()
     {
         using Raster<Rgba8> raster = Animation((10, Ms(10_000)), (20, Ms(10_000)));

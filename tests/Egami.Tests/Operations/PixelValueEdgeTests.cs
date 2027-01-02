@@ -265,6 +265,48 @@ public class PixelValueEdgeTests
     }
 
     [Fact]
+    public void AMatrixOnOneChannelLeavesTheOthersOfAFloatPicture()
+    {
+        using Raster<RgbaF32> raster = Raster.Create(1, 1, new RgbaF32(0.5f, 2, float.PositiveInfinity, 1));
+        raster.Apply(o => o.OnChannels(ColorChannels.Red, c => c.Brightness(0.5f)), Ct);
+        Assert.Equal(new RgbaF32(0.25f, 2, float.PositiveInfinity, 1), raster.GetPixel(0, 0));
+    }
+
+    [Fact]
+    public void MatricesOnTwoChannelsInTurnLeaveTheOthers()
+    {
+        using Raster<RgbaF32> raster = Raster.Create(1, 1, new RgbaF32(0.5f, 0.5f, float.NegativeInfinity, 1));
+        raster.Apply(o => o.OnChannels(ColorChannels.Red, c => c.Brightness(0.5f)).OnChannels(ColorChannels.Green, c => c.Brightness(0.5f)), Ct);
+        Assert.Equal(new RgbaF32(0.25f, 0.25f, float.NegativeInfinity, 1), raster.GetPixel(0, 0));
+    }
+
+    [Fact]
+    public void AMatrixOnOneChannelBeforeAFilterLeavesTheOthers()
+    {
+        using Raster<RgbaF32> raster = Raster.Create(1, 1, new RgbaF32(0.5f, 2, -1, 1));
+        raster.Apply(o => o.OnChannels(ColorChannels.Red, c => c.Brightness(0.5f)).OnChannels(ColorChannels.Red, c => c.Posterize(8)), Ct);
+        RgbaF32 p = raster.GetPixel(0, 0);
+        Assert.Equal((2f, -1f), (p.G, p.B));
+    }
+
+    [Fact]
+    public void AMatrixOnOneChannelLeavesTheOthersOfAFloatPictureWithoutAlpha()
+    {
+        using Raster<RgbF32> raster = Raster.Create(1, 1, new RgbF32(0.5f, 2, float.PositiveInfinity));
+        raster.Apply(o => o.OnChannels(ColorChannels.Red, c => c.Brightness(0.5f)), Ct);
+        Assert.Equal(new RgbF32(0.25f, 2, float.PositiveInfinity), raster.GetPixel(0, 0));
+    }
+
+    [Fact]
+    public void AFilterOnOneChannelReadsAnInfiniteOtherChannel()
+    {
+        using Raster<RgbaF32> raster = Raster.Create(1, 1, new RgbaF32(0.5f, float.PositiveInfinity, 0.5f, 1));
+        raster.Apply(o => o.OnChannels(ColorChannels.Red, c => c.Brightness(0.5f).Posterize(5)), Ct);
+        RgbaF32 p = raster.GetPixel(0, 0);
+        Assert.Equal((0.25f, float.PositiveInfinity), (p.R, p.G));
+    }
+
+    [Fact]
     public void AdaptiveThresholdOfAFlatPictureIsFlatForLargeWindows()
     {
         using Raster<Gray8> raster = Raster.Create(600, 600, new Gray8(255));

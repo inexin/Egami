@@ -59,6 +59,22 @@ public class YuvStateTests
     }
 
     [Fact]
+    public void SavingPlanesWithAlphaOnABackgroundKeepsTheGainMap()
+    {
+        using Raster<Rgba8> raster = Raster.Create(32, 16, new Rgba8(100, 120, 140, 128));
+        using Raster<Gray8> map = Raster.Create(16, 8, new Gray8(128));
+        raster.Metadata.GainMap = new GainMap(new GainMapInfo { GainMapMax = new(2), HdrCapacityMax = 2 }, map);
+        using YuvRaster<byte> planes = YuvRaster.FromRaster(raster, ChromaFormat.Yuv420, YuvColor.Jpeg, alpha: true);
+
+        MemoryStream file = new();
+        planes.Save(file, "jpg", new JpegWriterOptions { Background = Rgba8.White });
+        file.Position = 0;
+        using Raster<Rgb8> loaded = Raster.Load<Rgb8>(file);
+        Assert.NotNull(loaded.Metadata.GainMap);
+        Assert.NotNull(planes.Metadata.GainMap);
+    }
+
+    [Fact]
     public void SavingPlanesAsJpegMakesTheGainMapAskedFor()
     {
         using YuvRaster<ushort> planes = YuvRaster.Create(32, 16, ChromaFormat.Yuv420, 10, YuvColor.Bt2020Limited);

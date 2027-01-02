@@ -23,7 +23,8 @@ internal sealed class FilterOperation(ColorFilter filter, List<float[]>? owned =
     {
         return new FilterOperation(Stages(matrices), opaque: matrices.Opaque is null ? null : Stages(matrices.Opaque));
 
-        static ColorFilter Stages(ColorMatrixOperation chain) => ColorFilter.FromStages([.. chain.Stages.Select(m => new MatrixStage(m))]);
+        ColorFilter Stages(ColorMatrixOperation chain) =>
+            ColorFilter.FromStages([.. chain.Stages.Select(m => new MatrixStage(m))]).OnlyChannels(matrices.Channels);
     }
 
     /// <summary>Returns the tables a measured step rented for this filter, once the chain has run.</summary>

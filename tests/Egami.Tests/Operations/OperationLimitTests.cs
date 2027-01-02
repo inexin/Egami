@@ -115,6 +115,15 @@ public class OperationLimitTests
     }
 
     [Fact]
+    public void ALowPictureCountsOnlyTheRowsItHasForARectangle()
+    {
+        EgamiContext context = new() { Limits = new SafetyLimits { MaxTotalBytes = 8 << 20 } };
+        using Raster<Rgba8> raster = Raster.Create(100_000, 2, Rgba8.White, context);
+        raster.Apply(o => o.Morphology(MorphologyOp.Dilate, StructuringElement.Rectangle(1, 1)), Ct);
+        Assert.Equal(Rgba8.White, raster.GetPixel(50_000, 1));
+    }
+
+    [Fact]
     public void ClaheMapsCountAgainstTheMemoryLimit()
     {
         EgamiContext context = new() { Limits = new SafetyLimits { MaxTotalBytes = 100 << 20 } };

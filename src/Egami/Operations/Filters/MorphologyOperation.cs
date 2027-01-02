@@ -422,7 +422,7 @@ internal sealed class MorphologyOperation : IRasterOperation, INeedsNewPlane, Sc
             // Blocks of output rows, at least a window tall, so each source row is filtered across about twice.
             int block = Math.Max(window, 32);
             int blocks = (_height + block - 1) / block;
-            int rows = checked(block + window - 1);
+            int rows = checked(Math.Min(block, _height) + window - 1);
             // A window of one row writes straight to the output and needs no rows of its own.
             long elements = window == 1 ? 0 : (long)rows * length;
 
