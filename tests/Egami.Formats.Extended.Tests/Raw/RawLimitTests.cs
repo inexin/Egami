@@ -32,6 +32,18 @@ public class RawLimitTests
     }
 
     [Fact]
+    public void AnInterlacedStripCutInItsOddRowsKeepsTheEvenRows()
+    {
+        // Two even rows of four 12-bit samples; the odd rows, 2048 bytes in, are missing.
+        byte[] data = [.. new byte[8], .. Enumerable.Repeat((byte)0x11, 12)];
+        RawSensor sensor = Sensor(4, 4, data, RawCodec.OlympusPacked, 1, OlympusPacking.Interlaced);
+        using EgamiInput input = Input(Context, TestContext.Current.CancellationToken);
+        using RawPixels pixels = new(input, 4, 4, 1, false);
+        MakerDecoders.Decode(sensor, Tiff(data), pixels, input, new ParallelOptions { MaxDegreeOfParallelism = 1 }, (_, _) => { });
+        Assert.Equal(0x111, pixels.U16Row(2)[0]);
+    }
+
+    [Fact]
     public void OpcodesPastTheFirst256OfAListAreNotApplied()
     {
         OpcodeList list = new();

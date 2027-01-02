@@ -16,6 +16,22 @@ public class RawMakerTests
     private static readonly RawReaderOptions Mosaic = new() { Output = RawOutput.Mosaic };
 
     [Fact]
+    public void AnOrfWithAnEmptyMakerNoteStillLoads()
+    {
+        TiffBuilder.Ifd ifd0 = new();
+        ifd0.Tags.AddRange([TiffTag.Long(256, 64), TiffTag.Long(257, 64), TiffTag.Ascii(271, "OLYMPUS IMAGING CORP."), TiffTag.Ascii(272, "E-500")]);
+        ifd0.Units.Add(new byte[64 * 64 * 2]);
+        ifd0.Exif = new TiffBuilder.Ifd();
+        ifd0.Exif.Tags.Add(TiffTag.Undefined(0x927C, [.. "OLYMPUS\0"u8]));
+        byte[] file = TiffBuilder.Write(ifd0);
+        "RO"u8.CopyTo(file.AsSpan(2));
+
+        using Raster raster = Raster.Load(file, Context);
+
+        Assert.Equal((64, 64), (raster.Width, raster.Height));
+    }
+
+    [Fact]
     public void NikonInitialPredictorsFollowTheSpecOrder()
     {
         // Lossless 12-bit (tree 2), every difference 0: each pixel is its initial predictor. The spec's order is (even row,

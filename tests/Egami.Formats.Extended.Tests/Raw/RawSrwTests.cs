@@ -64,6 +64,17 @@ public class RawSrwTests
         AssertEqual(image, width, height, Srw("NX300", width, height, 12, V0, EncodeV0(image, width, height), rowTable: true));
     }
 
+    [Theory]
+    [InlineData(4)]
+    [InlineData(8)]
+    public void V0LastRowAFewBytesShortIsCorrupt(int cut)
+    {
+        const int Width = 64, Height = 6;
+        byte[] strip = EncodeV0(Image(Width, Height, 12, 2), Width, Height)[..^cut];
+        RawReaderOptions strict = Mosaic with { Recovery = RecoveryMode.Strict };
+        Assert.Throws<CorruptDataException>(() => Raster.Load<Gray16>(Srw("NX300", Width, Height, 12, V0, strip, rowTable: true), Context, strict).Dispose());
+    }
+
     [Fact]
     public void V0RowTableFarBehindTheStripIsReadFromAStream()
     {
