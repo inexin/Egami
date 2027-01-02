@@ -633,6 +633,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Tga.RowsMissing` | Warning | The pixel data ends or is damaged; the rows not decoded are black |
 | `Tga.RunPastImage` | Warning | An RLE packet goes past the end of the image; the rest of it was ignored |
 | `Tiff.ByteCountsMissing` | Warning | A page has no usable byte counts; they were worked out |
+| `Tiff.ColorMap8Bit` | Warning | The ColorMap holds 8-bit values, not the 16-bit values TIFF 6.0 asks for; they were read as 8-bit colors |
 | `Tiff.ExtraSamplesDropped` | Warning | Extra samples that are not alpha were dropped; `TiffImage.ReadBand` reads them |
 | `Tiff.Float64Narrowed` | Warning | 64-bit floating-point samples were read as 32-bit |
 | `Tiff.GdalMetadataDamaged` | Warning | GDAL_METADATA is not well-formed XML; it was skipped |
@@ -658,7 +659,6 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Tiff.RowsPerStripZero` | Warning | RowsPerStrip is 0; the page was read as one strip |
 | `Tiff.SignedSamples` | Warning | Signed samples were offset so 0 is the middle value |
 | `Tiff.SubIfdDamaged` | Warning | An EXIF, GPS or other sub-IFD is damaged; it was skipped |
-| `Tiff.ColorMap8Bit` | Warning | The ColorMap holds 8-bit values, not the 16-bit values TIFF 6.0 asks for; they were read as 8-bit colors |
 | `Tiff.TileSizeOdd` | Warning | Tiles are not multiples of 16, as TIFF 6.0 requires; they were read as they are |
 | `Tiff.UnitsShort` | Warning | Strips or tiles decode to fewer bytes than their rows; the rest is zero |
 | `Webp.AlphaDamaged` | Warning | The alpha data is short or damaged; the missing rows are opaque or transparent |
