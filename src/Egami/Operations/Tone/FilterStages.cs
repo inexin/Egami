@@ -218,9 +218,15 @@ internal sealed class CurveStage : FilterStage
         if (_stepped || !TablesFit(context))
         {
             // Stepped curves are read exactly: a table would blur their jumps.
+            // A channel without a curve keeps its value, outside 0..1 too.
+            bool red = !_curves[0].IsIdentity, green = !_curves[1].IsIdentity, blue = !_curves[2].IsIdentity, alpha = !_curves[3].IsIdentity;
             foreach (ref Vector4 v in pixels)
             {
-                v = new Vector4((float)_curves[0].Map(v.X), (float)_curves[1].Map(v.Y), (float)_curves[2].Map(v.Z), (float)_curves[3].Map(v.W));
+                v = new Vector4(
+                    red ? (float)_curves[0].Map(v.X) : v.X,
+                    green ? (float)_curves[1].Map(v.Y) : v.Y,
+                    blue ? (float)_curves[2].Map(v.Z) : v.Z,
+                    alpha ? (float)_curves[3].Map(v.W) : v.W);
             }
 
             return;
@@ -349,11 +355,12 @@ internal sealed class SelectStage(FilterStage[] inner, ColorChannels channels) :
 
     internal override void Apply(Span<Vector4> pixels, FilterContext context)
     {
-        Vector4 keep = new(
-            (channels & ColorChannels.Red) != 0 ? 1 : 0,
-            (channels & ColorChannels.Green) != 0 ? 1 : 0,
-            (channels & ColorChannels.Blue) != 0 ? 1 : 0,
-            (channels & ColorChannels.Alpha) != 0 ? 1 : 0);
+        // Selected by bits, not by 0 and 1 factors: an infinity times 0 would not be 0.
+        Vector128<float> keep = Vector128.Create(
+            (channels & ColorChannels.Red) != 0 ? -1 : 0,
+            (channels & ColorChannels.Green) != 0 ? -1 : 0,
+            (channels & ColorChannels.Blue) != 0 ? -1 : 0,
+            (channels & ColorChannels.Alpha) != 0 ? -1 : 0).AsSingle();
         Vector4[] buffer = ArrayPool<Vector4>.Shared.Rent(pixels.Length);
         try
         {
@@ -362,7 +369,7 @@ internal sealed class SelectStage(FilterStage[] inner, ColorChannels channels) :
             Run(inner, pixels, context);
             for (int i = 0; i < pixels.Length; i++)
             {
-                pixels[i] = (pixels[i] * keep) + (original[i] * (Vector4.One - keep));
+                pixels[i] = Vector128.ConditionalSelect(keep, pixels[i].AsVector128(), original[i].AsVector128()).AsVector4();
             }
         }
         finally

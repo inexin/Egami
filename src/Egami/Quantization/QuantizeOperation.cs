@@ -90,7 +90,12 @@ internal sealed class IndexedFrame : IDisposable
             }, options, binaryAlpha: false);
             bool withAlpha = options.FixedPalette?.WithAlpha ?? palette.Colors.Any(c => c.A != 255);
             using PaletteMapper mapper = new(palette.Colors, palette.TransparentIndex, withAlpha, 1);
-            FrameMapper.Map(width, height, source, palette, mapper, options, indices.AsSpan(0, width * height));
+            RowSource watched = (y, row) =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                source(y, row);
+            };
+            FrameMapper.Map(width, height, watched, palette, mapper, options, indices.AsSpan(0, width * height));
             return new IndexedFrame(palette.Colors, palette.TransparentIndex, withAlpha, indices, width);
         }
         catch

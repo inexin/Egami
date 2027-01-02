@@ -236,7 +236,11 @@ internal static class ToneMeasures
         v -= du / length * duv;
 
         double x = 3 * u / ((2 * u) - (8 * v) + 4), y = 2 * v / ((2 * u) - (8 * v) + 4);
-        Colors.Vector3d source = new(x / y, 1, (1 - x - y) / y);
+        // Far enough off the locus a low temperature leaves the light no short-wave response in Bradford's cone space, which has
+        // no gain; Z is held where that response (with Y = 1) is a small positive one.
+        const double leastShort = 0.045;
+        double big = x / y;
+        Colors.Vector3d source = new(big, 1, Math.Max((1 - x - y) / y, (leastShort - (0.0389 * big) + 0.0685) / 1.0296));
         Colors.Vector3d d65 = new(0.95047, 1, 1.08883);
         Colors.Matrix3d toXyz = new(0.4123908, 0.3575843, 0.1804808, 0.2126390, 0.7151687, 0.0721923, 0.0193308, 0.1191948, 0.9505322);
         Colors.Matrix3d m = toXyz.Inverse() * Colors.Matrix3d.Bradford(source, d65) * toXyz;

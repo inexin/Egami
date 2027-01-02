@@ -7,32 +7,20 @@ namespace Egami.Quantization;
 /// <summary>
 /// Variance-based splitting of a picture's distinct colors on their full 8-bit values, for pictures whose colors fill fewer
 /// histogram cells than the palette has entries: the box of largest squared error is cut at its mean along the channel that
-/// spreads most. A cell holds at most 4,096 colors, so such a picture has about a million distinct colors at the most.
+/// spreads most. No more than <see cref="MostColors"/> colors are held: past that the channels' lowest bits are merged.
 /// </summary>
 internal static class ColorSplit
 {
+    /// <summary>The most distinct colors held at once.</summary>
+    private const int MostColors = 1 << 20;
+
     /// <summary>
     /// Returns up to <paramref name="count"/> colors, the weighted means of the boxes. With <paramref name="binaryAlpha"/>, pixels
     /// below <paramref name="alphaThreshold"/> are left out and the rest count as opaque.
     /// </summary>
     internal static Rgba8[] Build(int rowCount, Func<int, ReadOnlyMemory<Rgba8>> rows, bool binaryAlpha, byte alphaThreshold, int count)
     {
-        Dictionary<uint, long> counts = [];
-        for (int y = 0; y < rowCount; y++)
-        {
-            foreach (Rgba8 p in rows(y).Span)
-            {
-                if (binaryAlpha && p.A < alphaThreshold)
-                {
-                    continue;
-                }
-
-                uint key = p.R | ((uint)p.G << 8) | ((uint)p.B << 16) | ((uint)(binaryAlpha ? (byte)255 : p.A) << 24);
-                CollectionsMarshal.GetValueRefOrAddDefault(counts, key, out _)++;
-            }
-        }
-
-        (uint Color, long Weight)[] colors = [.. counts.Select(c => (c.Key, c.Value))];
+        (uint Color, long Weight)[] colors = Count(rowCount, rows, binaryAlpha, alphaThreshold);
         List<Box> boxes = [Box.Measure(colors, 0, colors.Length)];
         while (boxes.Count < count)
         {
@@ -70,6 +58,54 @@ internal static class ColorSplit
         }
 
         return [.. boxes.Select(b => b.Mean)];
+    }
+
+    /// <summary>The distinct colors of the pixels taking part, each with the number of pixels that have it.</summary>
+    internal static (uint Color, long Weight)[] Count(int rowCount, Func<int, ReadOnlyMemory<Rgba8>> rows, bool binaryAlpha, byte alphaThreshold)
+    {
+        Dictionary<uint, long> counts = [];
+        int merged = 0;
+        for (int y = 0; y < rowCount; y++)
+        {
+            foreach (Rgba8 p in rows(y).Span)
+            {
+                if (binaryAlpha && p.A < alphaThreshold)
+                {
+                    continue;
+                }
+
+                uint key = p.R | ((uint)p.G << 8) | ((uint)p.B << 16) | ((uint)(binaryAlpha ? (byte)255 : p.A) << 24);
+                CollectionsMarshal.GetValueRefOrAddDefault(counts, Merge(key, merged), out bool exists)++;
+                if (!exists && counts.Count > MostColors)
+                {
+                    merged++;
+                    Dictionary<uint, long> coarser = [];
+                    foreach ((uint color, long weight) in counts)
+                    {
+                        CollectionsMarshal.GetValueRefOrAddDefault(coarser, Merge(color, merged), out _) += weight;
+                    }
+
+                    counts = coarser;
+                }
+            }
+        }
+
+        return [.. counts.Select(c => (c.Key, c.Value))];
+    }
+
+    /// <summary>
+    /// Replaces each channel's lowest <paramref name="bits"/> bits with its highest ones, so that colors differing only there
+    /// count as one and 0 and 255 stay as they are.
+    /// </summary>
+    private static uint Merge(uint color, int bits)
+    {
+        if (bits == 0)
+        {
+            return color;
+        }
+
+        uint high = (0xFFu << bits) & 0xFF, low = (1u << bits) - 1;
+        return (color & (high * 0x01010101u)) | ((color >> (8 - bits)) & (low * 0x01010101u));
     }
 
     /// <summary>A run of the colors: its mean, its squared error, and where its widest channel divides it.</summary>

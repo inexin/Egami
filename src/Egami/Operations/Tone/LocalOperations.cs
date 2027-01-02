@@ -114,6 +114,8 @@ internal sealed class ClaheOperation(int tilesX, int tilesY, float clipLimit, in
         PixelPlane<GrayF32> lightness = lightnessLease.Plane;
         LightnessPlane.Measure(input, lightness);
 
+        // The tiles' maps are pooled rather than taken from the budget, so they are counted here.
+        input.Memory?.Check((long)tx * ty * bins * sizeof(float));
         float[] maps = ArrayPool<float>.Shared.Rent(tx * ty * bins);
         try
         {
@@ -523,7 +525,7 @@ internal sealed class AdaptiveThresholdOperation(float limit, int? window, Rgba8
                         int x0 = Math.Max(0, x - half), x1 = Math.Min(width - 1, x + half);
                         double sum = prefix[x1 + 1] - prefix[x0];
                         int count = (x1 - x0 + 1) * rows;
-                        Rgba8 c = l[x].L * count <= sum * keep ? below : above;
+                        Rgba8 c = (double)l[x].L * count <= sum * keep ? below : above;
                         row[x] = new RgbaF32(c.R / 255f, c.G / 255f, c.B / 255f, row[x].A);
                     }
 
