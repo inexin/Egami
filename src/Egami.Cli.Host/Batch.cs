@@ -229,12 +229,12 @@ internal static class Output
         string temporary = Path.Combine(folder ?? string.Empty, $".{Path.GetFileName(path)}.{Environment.ProcessId}.{Environment.CurrentManagedThreadId}.{session.ToolName}-tmp");
         try
         {
-            using (FileStream file = new(temporary, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
+            using (FileStream file = SwapFile.Create(temporary, path))
             {
                 write(file);
             }
 
-            File.Move(temporary, path, overwrite: true);
+            SwapFile.Replace(temporary, path);
             session.Written.Enqueue(path);
             session.Info($"wrote {path}");
         }

@@ -38,7 +38,7 @@ internal sealed class CutFile : IDisposable
         }
 
         string temporary = System.IO.Path.Combine(folder ?? string.Empty, $".{System.IO.Path.GetFileName(path)}.{Environment.ProcessId}.{Guid.NewGuid():N}.egami-video-tmp");
-        return new CutFile(session, path, temporary, new FileStream(temporary, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16));
+        return new CutFile(session, path, temporary, SwapFile.Create(temporary, path, FileAccess.ReadWrite));
     }
 
     /// <summary>Closes the temporary file and moves it to the target.</summary>
@@ -46,7 +46,7 @@ internal sealed class CutFile : IDisposable
     {
         _file?.Dispose();
         _file = null;
-        File.Move(_temporary, Path, overwrite: true);
+        SwapFile.Replace(_temporary, Path);
         _committed = true;
         _session.Written.Enqueue(Path);
         _session.Info($"wrote {Path}");
