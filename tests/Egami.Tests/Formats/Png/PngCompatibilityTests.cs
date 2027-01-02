@@ -72,6 +72,26 @@ public class PngCompatibilityTests
         Assert.Equal("after", Assert.Single(streamed.Metadata.Text, t => t.Key == "Title").Value);
     }
 
+    [Theory]
+    [InlineData("ABCD")]
+    [InlineData("ab1d")]
+    public void ADamagedChunkAfterARangeOfFramesIsReportedAndTheFramesAreKept(string type)
+    {
+        byte[] rows = new byte[4 * 13];
+        byte[] whole = Apng.Build(4, 4, 8, 2, [(new Rect(0, 0, 4, 4), rows, 0, 0), (new Rect(0, 0, 4, 4), rows, 0, 0)]);
+        byte[] unknown = Chunk(type, [1, 2, 3]);
+        byte[] file = [.. whole.AsSpan(0, whole.Length - 12), .. unknown, .. whole.AsSpan(whole.Length - 12)];
+        ReaderOptions options = new() { Frames = ..1 };
+
+        using Raster loaded = Raster.Load(file, options: options);
+        using RasterDecoder decoder = RasterDecoder.Open(file, PngFormat.Info, options: options);
+        using Raster streamed = decoder.ReadAll();
+
+        Assert.Contains(loaded.Metadata.Warnings, w => w.Id == "Png.ChunksNotRead");
+        Assert.Contains(streamed.Metadata.Warnings, w => w.Id == "Png.ChunksNotRead");
+        Assert.Throws<CorruptDataException>(() => Raster.Load(file, options: options with { Recovery = RecoveryMode.Strict }));
+    }
+
     [Fact]
     public void AFrameOutOfSequenceIsNotReportedAsEmpty()
     {

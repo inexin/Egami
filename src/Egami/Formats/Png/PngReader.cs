@@ -1091,6 +1091,10 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
             // The frames asked for are whole: a file that ends after them only loses what followed.
             state.Metadata.WarningList.Add("Png.ChunkTruncated", "The file ends inside a chunk after the image data. That chunk was ignored.");
         }
+        catch (CorruptDataException e) when (state.Options.Recovery != RecoveryMode.Strict)
+        {
+            state.Metadata.WarningList.Add("Png.ChunksNotRead", $"The chunks after the frames asked for were not all read: {e.Message}");
+        }
     }
 
     /// <summary>What takes the frames of an animation.</summary>

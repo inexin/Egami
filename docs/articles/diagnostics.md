@@ -545,6 +545,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Png.ChunkMalformed` | Warning | An ancillary chunk is malformed; it was ignored |
 | `Png.ChunkOutOfOrder` | Warning | A chunk breaks an ordering rule; it was ignored |
 | `Png.ChunkOutOfPlace` | Warning | A chunk appears where it may not; it was ignored |
+| `Png.ChunksNotRead` | Warning | A chunk after the frames a range asks for is damaged; it and what follows were not read |
 | `Png.ChunkTruncated` | Warning | The file ends inside a chunk after the image data |
 | `Png.ColorTypeChosen` | Info | The color type, bit depth and palette a PNG save chose, with `ColorType` left unset |
 | `Png.DamageAfterLastRow` | Warning | The compressed data is damaged after the last row |
