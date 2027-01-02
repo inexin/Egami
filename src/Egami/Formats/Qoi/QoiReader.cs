@@ -55,15 +55,16 @@ internal sealed partial class QoiReader : IFormatReader, IMetadataReader
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
         Header header = ReadHeader(input);
+        input.Limits.CheckDimensions(header.Width, header.Height);
         PixelLayoutInfo layout = header.Channels == 4 ? Rgba8.Layout : Rgb8.Layout;
         return new RasterInfo
         {
             Format = QoiFormat.Info,
-            Width = (int)Math.Min(header.Width, int.MaxValue),
-            Height = (int)Math.Min(header.Height, int.MaxValue),
+            Width = (int)header.Width,
+            Height = (int)header.Height,
             Layout = layout,
             FrameCount = 1,
-            EstimatedBytes = (long)header.Width * header.Height * layout.BytesPerPixel,
+            EstimatedBytes = ByteEstimate.Of(header.Width, header.Height, layout.BytesPerPixel),
             Access = RasterAccess.Streamed,
             WorkingBytes = WorkingBytes(header),
         };

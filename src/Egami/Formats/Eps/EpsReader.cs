@@ -46,6 +46,7 @@ internal sealed partial class EpsReader : IFormatReader, IMetadataReader
             {
                 case EpsPreviewKind.PhotoshopImage:
                     PhotoshopImageSection image = file.Photoshop!;
+                    input.Limits.CheckDimensions(image.Width, image.Height);
                     PixelLayoutInfo layout = image.Mode switch { 3 => Rgb8.Layout, 4 => Cmyk8.Layout, _ => Gray8.Layout };
                     return new RasterInfo
                     {
@@ -56,7 +57,7 @@ internal sealed partial class EpsReader : IFormatReader, IMetadataReader
                         FrameCount = 1,
                         ImageCount = 1,
                         HasMetadata = true,
-                        EstimatedBytes = (long)image.Width * image.Height * layout.BytesPerPixel,
+                        EstimatedBytes = ByteEstimate.Of(image.Width, image.Height, layout.BytesPerPixel),
                     };
                 case EpsPreviewKind.Tiff:
                     return Named(IcoReader.WithInput(input, file.TiffPreview, sub => TiffReader.Instance.ReadInfo(sub, Inner(options))));
@@ -64,6 +65,7 @@ internal sealed partial class EpsReader : IFormatReader, IMetadataReader
                     return Named(IcoReader.WithInput(input, Placeable(file), sub => metafile!.Reader!.ReadInfo(sub, options)));
                 case EpsPreviewKind.Epsi:
                     EpsiSection epsi = file.Epsi!;
+                    input.Limits.CheckDimensions(epsi.Width, epsi.Height);
                     return new RasterInfo
                     {
                         Format = EpsFormat.Info,
@@ -73,10 +75,11 @@ internal sealed partial class EpsReader : IFormatReader, IMetadataReader
                         FrameCount = 1,
                         ImageCount = 1,
                         HasMetadata = true,
-                        EstimatedBytes = (long)epsi.Width * epsi.Height,
+                        EstimatedBytes = ByteEstimate.Of(epsi.Width, epsi.Height, 1),
                     };
                 default:
                     (int width, int height) = BoxSize(input, file, file.WmfPreview.IsEmpty ? PostScriptDpi : MetafileDpi);
+                    input.Limits.CheckDimensions(width, height);
                     return new RasterInfo
                     {
                         Format = EpsFormat.Info,
@@ -86,7 +89,7 @@ internal sealed partial class EpsReader : IFormatReader, IMetadataReader
                         FrameCount = 1,
                         ImageCount = 1,
                         HasMetadata = true,
-                        EstimatedBytes = 4L * width * height,
+                        EstimatedBytes = ByteEstimate.Of(width, height, 4),
                     };
             }
         });
