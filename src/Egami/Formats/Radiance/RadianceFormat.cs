@@ -103,11 +103,20 @@ public sealed class RadianceWriterOptions : WriterOptions
     /// <summary>Gets the default options.</summary>
     public static new RadianceWriterOptions Default { get; } = new();
 
+    private readonly double? _exposure;
+
     /// <summary>
     /// Gets the EXPOSURE line to write, or <see langword="null"/> (the default) for none. It only labels the file: the pixel values
     /// are written as they are.
     /// </summary>
-    public double? Exposure { get; init; }
+    /// <exception cref="ArgumentOutOfRangeException">The value is zero, negative, infinite or not a number.</exception>
+    public double? Exposure
+    {
+        get => _exposure;
+        init => _exposure = value is null || (value > 0 && double.IsFinite(value.Value))
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), value, "An exposure must be a finite number above zero.");
+    }
 
     /// <summary>Gets whether to run-length encode each row, as Radiance itself does. Defaults to <see langword="true"/>.</summary>
     public bool Compress { get; init; } = true;
