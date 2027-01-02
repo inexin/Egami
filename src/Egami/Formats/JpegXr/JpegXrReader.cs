@@ -44,7 +44,7 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowSourceR
             ImageCount = 1,
             HasMetadata = file.HasMetadata,
             EstimatedBytes = (long)header.Width * header.Height * layout.BytesPerPixel,
-            Orientation = file.Orientation,
+            Orientation = options.ReadMetadata ? file.ShownOrientation : file.Orientation,
             Access = RasterAccess.Streamed,
             WorkingBytes = file.WorkingBytes,
         };
@@ -518,6 +518,23 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowSourceR
         public JpegXrImageHeader? Alpha { get; private set; }
 
         public ImageOrientation Orientation => JpegXrContainer.Orientation(Container.Transform ?? Header.Orientation);
+
+        /// <summary>Gets the orientation a load that reads metadata reports: an orientation tag of the IFD stands when nothing else turns the image.</summary>
+        public ImageOrientation ShownOrientation
+        {
+            get
+            {
+                if (Container.Transform is not null || Orientation != ImageOrientation.Normal || Container.Ifd is not { } ifd
+                    || !ifd.TryGet(ExifKey.Orientation.Tag, out TiffEntry entry) || entry.ValueAt < 0 || entry.Type > 12)
+                {
+                    return Orientation;
+                }
+
+                ExifData exif = new();
+                exif.Set(ExifKey.Orientation, (ExifType)entry.Type, Container.File!.LittleEndianBytes(entry));
+                return exif.Orientation;
+            }
+        }
 
         public bool HasMetadata => Container.Boxes is { } boxes
             ? !boxes.Xmp.IsEmpty || !boxes.Icc.IsEmpty || boxes.Capture is not null || boxes.Display is not null

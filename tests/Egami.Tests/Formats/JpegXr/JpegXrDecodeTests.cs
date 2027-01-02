@@ -373,6 +373,11 @@ public class JpegXrDecodeTests
         // The transformation tag, here none, is what the file says; without one, an orientation tag stands.
         Assert.Equal(ImageOrientation.Normal, identity.Metadata.Exif!.Orientation);
         Assert.Equal(ImageOrientation.Rotate90, untagged.Metadata.Exif!.Orientation);
+
+        // Probe says what Load does.
+        Assert.Equal(ImageOrientation.Normal, Raster.Probe(new MemoryStream(tagged)).Orientation);
+        Assert.Equal(ImageOrientation.Rotate90, Raster.Probe(new MemoryStream(silent)).Orientation);
+        Assert.Equal(ImageOrientation.Rotate90, Raster.Probe(new MemoryStream(turned)).Orientation);
     }
 
     [Fact]
