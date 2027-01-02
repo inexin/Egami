@@ -573,15 +573,16 @@ internal sealed partial class LineBuilder
     {
         ParagraphStyle style = _paragraph.Style;
         if ((style.SpacingTrim & (TextSpacingTrim.TrimAdjacent | TextSpacingTrim.TrimAll | TextSpacingTrim.TrimEnd)) != TextSpacingTrim.TrimAdjacent
-            || style.CharacterStep is not null || contentEnd <= start || contentEnd >= _text.Length || InUnit(contentEnd))
+            || style.CharacterStep is not null || contentEnd <= start || contentEnd >= _text.Length
+            // Asked of every candidate line, so the opening mark, which is rare, is looked for first; all are in the BMP.
+            || !EastAsianSpacing.IsOpening(_text[contentEnd]) || InUnit(contentEnd))
         {
             return 0;
         }
 
         int i = ClusterBefore(contentEnd);
         int cp = TextSegmenter.CodePointAt(_text, i, out _);
-        if (i < start || InUnit(i) || !EastAsianSpacing.IsClosing(cp)
-            || !EastAsianSpacing.IsOpening(TextSegmenter.CodePointAt(_text, contentEnd, out _)) || SizeAt(contentEnd) <= SizeAt(i))
+        if (i < start || InUnit(i) || !EastAsianSpacing.IsClosing(cp) || SizeAt(contentEnd) <= SizeAt(i))
         {
             return 0;
         }
