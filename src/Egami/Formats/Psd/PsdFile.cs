@@ -370,10 +370,23 @@ internal sealed class PsdFile
             PsdLayerRecord? patternUser = null; // The layer the pattern tables are kept with, searched for once.
             int searched = -1; // The records there were then; a later Lr16 or Layr block may add some.
             long patternBytes = 0;
+            int padding = 0; // Zero bytes that may still stand before the next block, rounding the last one up to 4.
             while (input.Position + 12 <= end)
             {
                 input.ReadExactly(head);
-                if (!head[..4].SequenceEqual("8BIM"u8) && !head[..4].SequenceEqual("8B64"u8))
+                int zeros = 0;
+                while (zeros < padding && head[zeros] == 0)
+                {
+                    zeros++;
+                }
+
+                if (zeros > 0)
+                {
+                    head[zeros..].CopyTo(head);
+                    input.ReadExactly(head[^zeros..]);
+                }
+
+                if ((!head[..4].SequenceEqual("8BIM"u8) && !head[..4].SequenceEqual("8B64"u8)) || input.Position + 4 > end)
                 {
                     break;
                 }
@@ -385,6 +398,9 @@ internal sealed class PsdFile
                 }
 
                 long blockEnd = input.Position + blockLength;
+
+                // An odd block is followed by one byte of any value; zeros may go on to a multiple of 4.
+                padding = (int)(-blockLength & 3) - (int)(blockLength & 1);
                 if (head[4..].SequenceEqual("Lr16"u8) || head[4..].SequenceEqual("Lr32"u8) || head[4..].SequenceEqual("Layr"u8))
                 {
                     if (blockLength >= 2 && Layers.Count == 0 && LayerCount == 0)

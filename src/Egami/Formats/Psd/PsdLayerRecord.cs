@@ -134,5 +134,8 @@ internal sealed record PsdMaskRecord(int Top, int Left, int Bottom, int Right, i
     /// <summary>Gets whether the mask is inverted when blending (obsolete, but honored).</summary>
     public bool Inverted => (Flags & 0x04) != 0;
 
+    /// <summary>Gets the value outside the rectangle as blending takes it.</summary>
+    public int Outside => Inverted ? 255 - DefaultColor : DefaultColor;
+
     public (int Width, int Height) Size => Right > Left && Bottom > Top ? ((int)Math.Min((long)Right - Left, int.MaxValue), (int)Math.Min((long)Bottom - Top, int.MaxValue)) : (0, 0);
 }

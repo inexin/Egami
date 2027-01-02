@@ -38,6 +38,9 @@ public sealed record Jbig2ReaderOptions : ReaderOptions
 
     /// <summary>Gets the page Load returns, by its index in the file, or <see langword="null"/> (the default) for the first.</summary>
     public int? Page { get; init; }
+
+    /// <summary>Gets what the pages of one LoadAll read once between them.</summary>
+    internal Jbig2CommentShare? Share { get; init; }
 }
 
 /// <summary>

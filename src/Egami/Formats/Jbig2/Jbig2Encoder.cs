@@ -138,7 +138,14 @@ public static class Jbig2Encoder
     /// </example>
     public static byte[] Encode(ReadOnlySpan<byte> rows, int width, int height)
     {
-        Jbig2Page page = new(width, height) { Bitmap = rows.ToArray() };
+        Jbig2Page page = new(width, height);
+        long needed = (((long)width + 7) / 8) * height;
+        if (rows.Length < needed)
+        {
+            throw new ArgumentOutOfRangeException(nameof(rows), $"A {width} by {height} image needs {needed} bytes of rows.");
+        }
+
+        page.Bitmap = rows.ToArray();
         return Encode(page);
     }
 
@@ -185,7 +192,7 @@ public static class Jbig2Encoder
         }
 
         using MemoryStream output = new();
-        WriteSegment(output, 0, SymbolDictionary, [], page: 0, SymbolDictionaryData(shared));
+        WriteSegment(output, 0, SymbolDictionary, [], page: 0, SymbolDictionaryData(shared), retained: true);
         return output.ToArray();
     }
 
@@ -256,7 +263,7 @@ public static class Jbig2Encoder
         int number = 0;
         if (shared.Count > 0)
         {
-            WriteSegment(output, number++, SymbolDictionary, [], page: 0, SymbolDictionaryData(shared));
+            WriteSegment(output, number++, SymbolDictionary, [], page: 0, SymbolDictionaryData(shared), retained: true);
         }
         else
         {
@@ -292,8 +299,24 @@ public static class Jbig2Encoder
             }
         }
 
+        if (page.Placements.Count > 0)
+        {
+            foreach (Jbig2Symbol symbol in shared)
+            {
+                ArgumentNullException.ThrowIfNull(symbol, nameof(shared));
+            }
+
+            foreach (Jbig2Symbol symbol in local)
+            {
+                ArgumentNullException.ThrowIfNull(symbol, nameof(page));
+            }
+        }
+
+        // Only placements that touch the page are written: one far off it would take coordinates past what a decoder reads.
+        Jbig2Placement[] placements = [.. page.Placements.Where(p => Touches(page, p, p.Symbol < shared.Count ? shared[p.Symbol] : local[p.Symbol - shared.Count]))];
+
         // T.88 allows a one-symbol text region IDs of no bits, which some decoders mishandle: a spare symbol makes them one bit.
-        if (total == 1 && page.Placements.Count > 0)
+        if (total == 1 && placements.Length > 0)
         {
             local.Add(new Jbig2Symbol(1, 1, new byte[1]));
             total++;
@@ -305,7 +328,7 @@ public static class Jbig2Encoder
             WriteSegment(output, number++, ImmediateGenericRegion, [], pageNumber, GenericRegionData(page.Bitmap.Span, stride, page.Width, page.Height));
         }
 
-        if (page.Placements.Count > 0)
+        if (placements.Length > 0)
         {
             List<int> referred = [];
             if (shared.Count > 0)
@@ -317,13 +340,14 @@ public static class Jbig2Encoder
             if (local.Count > 0)
             {
                 referred.Add(number);
-                WriteSegment(output, number++, SymbolDictionary, [], pageNumber, SymbolDictionaryData(local));
+                WriteSegment(output, number++, SymbolDictionary, [], pageNumber, SymbolDictionaryData(local), retained: true);
             }
 
             // IDs run through the dictionaries in the order the region refers to them, each in its coding order.
             int[] ids = [.. Ids(shared, 0), .. Ids(local, shared.Count)];
             Jbig2Symbol[] bySymbol = [.. shared, .. local];
-            WriteSegment(output, number++, ImmediateTextRegion, [.. referred], pageNumber, TextRegionData(page, bySymbol, ids));
+            // The shared dictionary stays retained for the pages after this one; the page's own is needed by nothing else.
+            WriteSegment(output, number++, ImmediateTextRegion, [.. referred], pageNumber, TextRegionData(page, placements, bySymbol, ids), retainedReferences: shared.Count > 0 ? 1 : 0);
         }
 
         if (endOfPage)
@@ -332,8 +356,15 @@ public static class Jbig2Encoder
         }
     }
 
-    /// <summary>Writes a segment: its header (T.88 7.2) and its data.</summary>
-    private static void WriteSegment(MemoryStream output, int number, int type, int[] referred, int page, ReadOnlySpan<byte> data)
+    private static bool Touches(Jbig2Page page, Jbig2Placement placement, Jbig2Symbol symbol) =>
+        placement.X < page.Width && placement.Y < page.Height && (long)placement.X + symbol.Width > 0 && (long)placement.Y + symbol.Height > 0;
+
+    /// <summary>
+    /// Writes a segment: its header (T.88 7.2) and its data. <paramref name="retained"/> says that a later segment refers to this
+    /// one; <paramref name="retainedReferences"/> how many of the first segments referred to a later one refers to again.
+    /// </summary>
+    private static void WriteSegment(MemoryStream output, int number, int type, int[] referred, int page, ReadOnlySpan<byte> data,
+        bool retained = false, int retainedReferences = 0)
     {
         Span<byte> four = stackalloc byte[4];
         BinaryPrimitives.WriteInt32BigEndian(four, number);
@@ -341,8 +372,9 @@ public static class Jbig2Encoder
         bool longPage = page > 255;
         output.WriteByte((byte)(type | (longPage ? 0x40 : 0)));
 
-        // At most four referred segments fit the short form; their retain bits are clear: nothing here is needed again.
-        output.WriteByte((byte)(referred.Length << 5));
+        // At most four referred segments fit the short form, with bit 0 the segment's own retain bit and bit k that of the k-th
+        // referred segment (7.2.4).
+        output.WriteByte((byte)((referred.Length << 5) | (retained ? 1 : 0) | (((1 << retainedReferences) - 1) << 1)));
         foreach (int segment in referred)
         {
             if (number <= 256)
@@ -479,7 +511,7 @@ public static class Jbig2Encoder
     /// An immediate text region (T.88 7.4.3, decoded by 6.4): arithmetic coded, no refinement, symbols placed by their bottom
     /// left corners in strips four rows tall, each strip's instances from left to right, combined by OR.
     /// </summary>
-    private static byte[] TextRegionData(Jbig2Page page, Jbig2Symbol[] symbols, int[] ids)
+    private static byte[] TextRegionData(Jbig2Page page, Jbig2Placement[] placements, Jbig2Symbol[] symbols, int[] ids)
     {
         const int LogStrips = 2;
         const int Strips = 1 << LogStrips;
@@ -490,14 +522,14 @@ public static class Jbig2Encoder
         data.WriteByte(0);
         data.WriteByte(LogStrips << 2);
         Span<byte> four = stackalloc byte[4];
-        BinaryPrimitives.WriteInt32BigEndian(four, page.Placements.Count);
+        BinaryPrimitives.WriteInt32BigEndian(four, placements.Length);
         data.Write(four);
 
         // Each instance by its strip (bottom row over four, rounded down) and then its left edge.
-        (long Strip, long Bottom, long Left, int Symbol)[] instances = new (long, long, long, int)[page.Placements.Count];
+        (long Strip, long Bottom, long Left, int Symbol)[] instances = new (long, long, long, int)[placements.Length];
         for (int k = 0; k < instances.Length; k++)
         {
-            Jbig2Placement p = page.Placements[k];
+            Jbig2Placement p = placements[k];
             long bottom = (long)p.Y + symbols[p.Symbol].Height - 1;
             instances[k] = ((bottom - (bottom < 0 ? Strips - 1 : 0)) / Strips, bottom, p.X, p.Symbol);
         }

@@ -154,17 +154,29 @@ internal sealed class TiffConvert
         _ = page;
     }
 
+    /// <summary>The most color samples a pixel is made from.</summary>
+    private const int MaxColors = 4;
+
     private void General(ReadOnlySpan<byte> row, int x, int count, Span<byte> destination)
     {
         TiffPage page = _page;
         int samples = page.Samples;
-        Span<double> s = samples <= 32 ? stackalloc double[samples] : new double[samples];
+
+        // Only the color and alpha samples make the pixel, however many more a pixel has: up to four colors, then alpha.
+        int colors = Math.Min(samples, MaxColors);
+        int alpha = page.AlphaIndex;
+        Span<double> s = stackalloc double[MaxColors + 1];
         for (int i = 0; i < count; i++)
         {
-            int pixel = x + i;
-            for (int k = 0; k < samples; k++)
+            int first = (x + i) * samples;
+            for (int k = 0; k < colors; k++)
             {
-                s[k] = Sample(row, (pixel * samples) + k);
+                s[k] = Sample(row, first + k);
+            }
+
+            if (alpha >= 0)
+            {
+                s[Math.Min(alpha, MaxColors)] = Sample(row, first + alpha);
             }
 
             Write(s, destination.Slice(i * _naturalBytes, _naturalBytes));
@@ -219,7 +231,7 @@ internal sealed class TiffConvert
     {
         TiffPage page = _page;
         double max = _max;
-        double a = page.AlphaIndex >= 0 ? s[page.AlphaIndex] / max : 1;
+        double a = page.AlphaIndex >= 0 ? s[Math.Min(page.AlphaIndex, MaxColors)] / max : 1;
         double r;
         double g;
         double b;
@@ -532,6 +544,9 @@ internal sealed class TiffConvert
         }
     }
 
+    /// <summary>Gets whether a pixel is made without this sample, on a page with far more samples than colors.</summary>
+    private static bool Unused(TiffPage page, int sample) => page.Samples > 32 && sample >= MaxColors && sample != page.AlphaIndex;
+
     /// <summary>
     /// Gathers one row of each plane into a chunky row, for planar pages: whole-byte samples are copied, smaller ones repacked bit
     /// by bit.
@@ -545,6 +560,11 @@ internal sealed class TiffConvert
             int size = bits / 8;
             for (int p = 0; p < samples; p++)
             {
+                if (Unused(page, p))
+                {
+                    continue;
+                }
+
                 ReadOnlySpan<byte> plane = planes.Slice((int)(p * planeBytes) + rowOffset, width * size);
                 if (size == 1)
                 {
@@ -568,6 +588,11 @@ internal sealed class TiffConvert
         chunky[..(int)(((long)width * samples * bits + 7) / 8)].Clear();
         for (int p = 0; p < samples; p++)
         {
+            if (Unused(page, p))
+            {
+                continue;
+            }
+
             ReadOnlySpan<byte> plane = planes[((int)(p * planeBytes) + rowOffset)..];
             for (int x = 0; x < width; x++)
             {

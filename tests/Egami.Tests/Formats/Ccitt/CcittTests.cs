@@ -117,6 +117,55 @@ public class CcittTests
         });
     }
 
+    [Fact]
+    public void Group4WithEndOfLineAcceptsEndOfBlock()
+    {
+        byte[] picture = [0x0F, 0x3C, 0xFF, 0x00];
+        CcittFaxParameters p = new() { K = -1, Columns = 8, BlackIs1 = true };
+        byte[] coded = CcittFax.Encode(picture, p);
+        CcittReaderOptions strict = new() { Parameters = p with { EndOfLine = true }, Recovery = RecoveryMode.Strict };
+
+        byte[] packed = CcittFax.Decode(coded, strict.Parameters, out int rows);
+        using Raster raster = Raster.Load(coded, CcittFormat.Info, options: strict);
+
+        Assert.Equal(picture.Length, rows);
+        Assert.Equal(picture, packed);
+        Assert.Empty(raster.Metadata.Warnings);
+    }
+
+    [Theory]
+    [InlineData(new byte[0])]
+    [InlineData(new byte[] { 0x00, 0x00 })]
+    public void StreamingRefusesDataWithoutARowAsLoadDoesWhenRowsIsGiven(byte[] data)
+    {
+        CcittReaderOptions options = new() { Parameters = new CcittFaxParameters { K = -1, Columns = 8, Rows = 10 } };
+
+        Assert.Throws<CorruptDataException>(() => Raster.Load(data, CcittFormat.Info, options: options));
+        Assert.Throws<CorruptDataException>(() =>
+        {
+            using RasterDecoder decoder = RasterDecoder.Open(data, CcittFormat.Info, options: options);
+            using Raster all = decoder.ReadAll();
+        });
+    }
+
+    [Fact]
+    public void APartialReadNamesTheRowTheDecodingStopsAt()
+    {
+        // Three good rows of 4 white and 4 black pixels, then a code that is none.
+        const string Eol = "000000000001";
+        const string Good = "1011" + "011";
+        byte[] data = Pack(Eol + Good + Eol + Good + Eol + Good + Eol + "0000000011111111");
+        CcittReaderOptions options = new() { Parameters = new CcittFaxParameters { K = 0, EndOfLine = true, Columns = 8 } };
+
+        using RasterDecoder decoder = RasterDecoder.Open(data, CcittFormat.Info, options: options);
+        using Raster<Gray8> first = Raster.Create<Gray8>(8, 1);
+        decoder.ReadRows(first);
+        decoder.NextFrame();
+        Egami.Metadata.RasterMetadata metadata = decoder.Metadata;
+
+        Assert.Contains(metadata.Warnings, w => w.Message.Contains("stopped after 3 rows"));
+    }
+
     private static byte[] Pack(string bits)
     {
         byte[] data = new byte[(bits.Length + 7) / 8];

@@ -300,6 +300,12 @@ internal sealed partial class PngReader
                 return !data.Truncated && !data.OutOfSequence;
             }
 
+            if (data.OutOfSequence)
+            {
+                OutOfSequence(index);
+                return false;
+            }
+
             Rect bounds = control.Bounds;
             State frame = state.ForFrame(state.Header with { Width = bounds.Width, Height = bounds.Height });
             byte[] indices = IndexedImage.RentIndices(input, bounds.Width, bounds.Height, _held);

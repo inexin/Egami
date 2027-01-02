@@ -397,10 +397,26 @@ internal sealed partial class Vp8VideoDecoder : IDisposable
         _haveKeyFrame = false;
         Width = width;
         Height = height;
-        for (int i = 0; i < 4; i++)
+        // All four or none: with none the next key frame allocates again.
+        Vp8FrameBuffer?[] made = new Vp8FrameBuffer?[4];
+        try
         {
-            _buffers[i] = new Vp8FrameBuffer(width, height, _memory) { Holds = _queued ? 1 : 0 };
+            for (int i = 0; i < 4; i++)
+            {
+                made[i] = new Vp8FrameBuffer(width, height, _memory) { Holds = _queued ? 1 : 0 };
+            }
         }
+        catch
+        {
+            foreach (Vp8FrameBuffer? buffer in made)
+            {
+                buffer?.Dispose();
+            }
+
+            throw;
+        }
+
+        made.CopyTo(_buffers, 0);
 
         // As libvpx sets them up: the new frame takes buffer 0, the references the other three.
         _new = 0;

@@ -202,13 +202,11 @@ internal sealed class CcittDecoder
                 bits.Align(_alignBits);
             }
 
-            if (_endOfLine)
-            {
-                SkipEol(ref bits);
-            }
+            // With EOLs, the one before a row is skipped: a second EOL behind it makes the two an EOFB.
+            bool eofb = _endOfLine && SkipEol(ref bits) && EolFollows(bits);
 
             // EOFB: two EOLs (T.6 2.4.2).
-            if (bits.Left >= 24 && bits.Peek(24) == 0x001001)
+            if (eofb || (bits.Left >= 24 && bits.Peek(24) == 0x001001))
             {
                 return End(ref bits, null);
             }

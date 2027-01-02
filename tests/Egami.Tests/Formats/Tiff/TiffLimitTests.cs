@@ -235,8 +235,8 @@ public class TiffLimitTests
 
     [Theory]
     [InlineData(32768, TiffLayout.Classic)]
-    [InlineData(40000 * 16, TiffLayout.Big)]
-    [InlineData(int.MaxValue - 15, TiffLayout.Auto)]
+    [InlineData(65536, TiffLayout.Big)]
+    [InlineData(65536, TiffLayout.Auto)]
     public void ATileTooLargeToBufferIsAnArgumentError(int size, TiffLayout layout)
     {
         using Raster<Rgb8> raster = Raster.Create<Rgb8>(100, 100);

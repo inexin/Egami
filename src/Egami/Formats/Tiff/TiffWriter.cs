@@ -628,7 +628,7 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
     /// <summary>The largest tile of a source that a save keeps: larger ones are written in strips unless TileSize asks.</summary>
     private const int LargestKeptTile = 4096;
 
-    private static int KeptTileSize(TiffDetails? source) =>
+    internal static int KeptTileSize(TiffDetails? source) =>
         source is { TileWidth: int w, TileHeight: int h } && w == h && w % 16 == 0 && w <= LargestKeptTile ? w : 0;
 
     /// <summary>

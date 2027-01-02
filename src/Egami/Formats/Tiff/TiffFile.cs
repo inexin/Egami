@@ -55,13 +55,8 @@ internal sealed class TiffSource : IDisposable
         {
             while (true)
             {
-                if (count == buffer.Length)
+                if (count == buffer.Length && count < max)
                 {
-                    if (count >= max)
-                    {
-                        throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), input.Limits.MaxTotalBytes, count + 1L);
-                    }
-
                     byte[] larger = ArrayPool<byte>.Shared.Rent((int)Math.Min(max, (long)buffer.Length * 2));
                     buffer.AsSpan(0, count).CopyTo(larger);
                     ArrayPool<byte>.Shared.Return(buffer);

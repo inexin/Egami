@@ -268,7 +268,7 @@ internal static class TiffBands
             };
         }
 
-        int tile = options.TileSize ?? (options.CloudOptimized ? TiffCog.DefaultTileSize : source is { TileWidth: int w, TileHeight: int h } && w == h && w % 16 == 0 ? w : 0);
+        int tile = options.TileSize ?? (options.CloudOptimized ? TiffCog.DefaultTileSize : TiffPlan.KeptTileSize(source));
         int width = first.Width;
         int height = first.Height;
         int samples = bands.Count;

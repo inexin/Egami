@@ -181,29 +181,46 @@ internal sealed class TiffDecoder : IDisposable
 
         fixed (byte* pointer = input)
         {
-            using UnmanagedMemoryStream raw = new(pointer, input.Length);
-            using ZLibStream zlib = new(raw, CompressionMode.Decompress);
-            int written = 0;
-            try
+            if (TryInflate(pointer, input.Length, output, int.MaxValue, out int written))
             {
-                while (written < output.Length)
-                {
-                    int n = zlib.Read(output[written..]);
-                    if (n == 0)
-                    {
-                        break;
-                    }
-
-                    written += n;
-                }
-            }
-            catch (Exception e) when (e is InvalidDataException or IOException)
-            {
-                // A damaged stream, or a header asking for a preset dictionary: what was inflated stays.
+                return written;
             }
 
+            // A read that meets damage loses all it inflated, so the data is inflated again a little at a time.
+            TryInflate(pointer, input.Length, output, DamagedReadLength, out written);
             return written;
         }
+    }
+
+    /// <summary>The most bytes one read of damaged data asks for, which is the most of it that is lost.</summary>
+    private const int DamagedReadLength = 256;
+
+    /// <summary>Inflates into <paramref name="output"/>; returns whether the stream was sound as far as it was read.</summary>
+    private static unsafe bool TryInflate(byte* input, int length, Span<byte> output, int piece, out int written)
+    {
+        using UnmanagedMemoryStream raw = new(input, length);
+        using ZLibStream zlib = new(raw, CompressionMode.Decompress);
+        written = 0;
+        try
+        {
+            while (written < output.Length)
+            {
+                int n = zlib.Read(output.Slice(written, Math.Min(piece, output.Length - written)));
+                if (n == 0)
+                {
+                    break;
+                }
+
+                written += n;
+            }
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException)
+        {
+            // A damaged stream, or a header asking for a preset dictionary: what was inflated stays.
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>

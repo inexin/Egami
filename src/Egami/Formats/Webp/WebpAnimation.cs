@@ -36,6 +36,7 @@ internal sealed class WebpAnimation : IDisposable
         _strict = options.Recovery == RecoveryMode.Strict;
         _useBackground = options is WebpReaderOptions { UseBackgroundColor: true };
         _background = parser.Details.BackgroundColor;
+        input.CheckFrameSize(parser.CanvasWidth, parser.CanvasHeight);
         Canvas = new AnimationCanvas<Rgba8>(parser.CanvasWidth, parser.CanvasHeight, input.Memory);
         if (_useBackground)
         {
