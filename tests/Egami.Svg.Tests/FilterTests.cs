@@ -31,6 +31,18 @@ public class FilterTests
         Assert.Equal(0.5f, near.G / near.R, 3);
     }
 
+    [Fact]
+    public void FractalTurbulenceOfNoOctavesIsTheMiddleValue()
+    {
+        string content = "<filter id='f' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' numOctaves='0' baseFrequency='0.1'/></filter>"
+            + "<rect width='40' height='40' filter='url(#f)'/>";
+        using Raster<Rgba8> drawn = SvgDocument.Parse($"<svg {Ns} width='40' height='40'>{content}</svg>").Rasterize<Rgba8>();
+
+        Rgba8 middle = drawn.Row(20)[20];
+        Assert.InRange(middle.R, 126, 129);
+        Assert.InRange(middle.A, 126, 129);
+    }
+
     [Theory]
     [InlineData("<filter id='f'><feGaussianBlur stdDeviation='2'/></filter><rect x='10' y='10' width='20' height='20' filter='url(#f)'/>")]
     [InlineData("<rect x='10' y='10' width='20' height='20' style='filter: blur(2px)'/>")]

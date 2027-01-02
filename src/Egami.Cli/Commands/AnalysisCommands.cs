@@ -6,8 +6,8 @@ using Egami.Analysis;
 using Egami.Cli.Host;
 using Egami.Cli.Pipeline;
 using Egami.Cli.Steps;
-using Egami.Pixels;
 using Egami.Formats;
+using Egami.Pixels;
 
 namespace Egami.Cli.Commands;
 

@@ -5,8 +5,8 @@ using Egami.Colors;
 using Egami.Drawing.Tests.Canvas;
 using Egami.Fonts;
 using Egami.Fonts.Layout;
-using Egami.Pixels;
 using Egami.Operations;
+using Egami.Pixels;
 
 namespace Egami.Drawing.Tests;
 
