@@ -1,7 +1,7 @@
-using System.Runtime.ExceptionServices;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 
 using Egami.Metadata;

@@ -41,7 +41,6 @@ internal static class Jbig2Dictionaries
         Jbig2Bitmap[] newSymbols = new Jbig2Bitmap[p.NewSymbols];
         int[]? widths = p.Huffman && !p.RefAgg ? new int[p.NewSymbols] : null;
 
-        // The symbols an aggregate symbol may be made of: the input ones, then each new one as it is decoded.
         // 6.5.8.2.3: symbol IDs within a dictionary are coded with a fixed length for all symbols it could refer to.
         int codeLength = CeilLog2(total);
         if (!p.Huffman && p.RefAgg)
@@ -49,6 +48,7 @@ internal static class Jbig2Dictionaries
             arith.Iaid = new Jbig2SymbolIdDecoder(codeLength, budget);
         }
 
+        // The symbols an aggregate symbol may be made of: the input ones, then each new one as it is decoded.
         Jbig2Bitmap[] defined = [];
         if (p.RefAgg)
         {
