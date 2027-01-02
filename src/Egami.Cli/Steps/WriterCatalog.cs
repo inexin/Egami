@@ -22,7 +22,8 @@ internal sealed record WriterInfo(string Prefix, string Summary, Func<WriterOpti
     /// <summary>Whether this writer belongs to a format, by its name or one of its extensions.</summary>
     public bool Matches(FormatInfo format)
     {
-        return Normalize(format.Name) == Prefix || format.Extensions.Any(e => Normalize(e) == Prefix);
+        // CUR is written by the ICO writer, with its options.
+        return Normalize(format.Name) == Prefix || format.Extensions.Any(e => Normalize(e) == Prefix) || (Prefix == "ico" && format.Name == "CUR");
     }
 
     internal static string Normalize(string text)

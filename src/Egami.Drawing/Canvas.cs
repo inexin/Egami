@@ -851,10 +851,20 @@ public abstract partial class Canvas : IDisposable
         }
 
         Raster<RgbaF32> image = Raster.Create<RgbaF32>(pixels.Width, pixels.Height);
-        using (RasterCanvas<RgbaF32> canvas = new(image) { BlurScale = scale })
+        bool drawn = false;
+        try
         {
+            using RasterCanvas<RgbaF32> canvas = new(image) { BlurScale = scale };
             canvas.SetMatrix(_state.Matrix * Matrix3x2.CreateScale(scale) * Matrix3x2.CreateTranslation(-pixels.X, -pixels.Y));
             draw(canvas);
+            drawn = true;
+        }
+        finally
+        {
+            if (!drawn)
+            {
+                image.Dispose();
+            }
         }
 
         return new FallbackImage(image, new RectF(pixels.X / scale, pixels.Y / scale, pixels.Width / scale, pixels.Height / scale));
@@ -871,11 +881,14 @@ public abstract partial class Canvas : IDisposable
 
         return RectF.FromPoints(
         [
-            Vector2.Transform(new Vector2(rect.Left, rect.Top), matrix),
-            Vector2.Transform(new Vector2(rect.Right, rect.Top), matrix),
-            Vector2.Transform(new Vector2(rect.Right, rect.Bottom), matrix),
-            Vector2.Transform(new Vector2(rect.Left, rect.Bottom), matrix),
+            Map(rect.Left, rect.Top),
+            Map(rect.Right, rect.Top),
+            Map(rect.Right, rect.Bottom),
+            Map(rect.Left, rect.Bottom),
         ]);
+
+        // Held far from where a float's range ends, so the rectangle's width and height stay finite.
+        Vector2 Map(float x, float y) => Vector2.Clamp(Vector2.Transform(new Vector2(x, y), matrix), new Vector2(-1e30f), new Vector2(1e30f));
     }
 
     private void Narrow(RectF localBounds, ClipOp op)
@@ -918,6 +931,11 @@ public abstract partial class Canvas : IDisposable
 
     /// <summary>Gets how many of this canvas's pixels a mask blur's device pixel covers; see <c>RasterCanvas.BlurScale</c>.</summary>
     internal virtual float MaskBlurScale => 1;
+
+    /// <summary>
+    /// Gets the settings a raster of this canvas's own is drawn with, so its geometry sits on the pixels this canvas puts it on.
+    /// </summary>
+    private protected virtual CanvasOptions? OffsetOptions => null;
 
     /// <summary>Gets a value indicating whether a layer is open, this state's or one saved under it.</summary>
     internal bool HasOpenLayer

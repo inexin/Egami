@@ -58,14 +58,26 @@ internal sealed class InkGradientSink : RasterSink
         _painted = target.Resolver.Painted(paint);
         IReadOnlyList<GradientStop> stops = gradient.Stops;
         int planes = target.Inks;
-        _offsets = new float[stops.Count];
         _tints = new float[stops.Count * planes];
         _alphas = new float[stops.Count];
+        _offsets = Offsets(stops);
         for (int i = 0; i < stops.Count; i++)
         {
-            _offsets[i] = stops[i].Offset;
             _alphas[i] = target.Resolver.Resolve(stops[i].Ink is InkColor ink ? new SolidPaint(ink) : new SolidPaint(stops[i].Color), _tints.AsSpan(i * planes, planes));
         }
+    }
+
+    /// <summary>The stops' offsets; one below the offset before it counts as equal to it.</summary>
+    internal static float[] Offsets(IReadOnlyList<GradientStop> stops)
+    {
+        float[] offsets = new float[stops.Count];
+        float previous = 0;
+        for (int i = 0; i < offsets.Length; i++)
+        {
+            previous = offsets[i] = MathF.Max(previous, stops[i].Offset);
+        }
+
+        return offsets;
     }
 
     protected override void Write(int y, int x, ReadOnlySpan<byte> coverage)

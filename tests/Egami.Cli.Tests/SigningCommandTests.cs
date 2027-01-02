@@ -125,6 +125,15 @@ public sealed class SigningCommandTests : IDisposable
     }
 
     [Fact]
+    public void ACertificateFileMaySayWhatItHoldsAtAnyLength()
+    {
+        string name = _tool.Copy(Png);
+        File.WriteAllText(_tool.PathOf("described.pem"), new string('x', 8000) + "\n" + File.ReadAllText(_tool.PathOf(SigningFiles.Chain)));
+        ToolRun run = _tool.Run("credentials", "sign", name, "-o", "out.png", "--cert", "described.pem", "--key", SigningFiles.Key);
+        Assert.True(run.Code == 0, run.Text + run.Error);
+    }
+
+    [Fact]
     public void ACertificateThatIsNotInTheChainIsRefused()
     {
         string name = _tool.Copy(Png);

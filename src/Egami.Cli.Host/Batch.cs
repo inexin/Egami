@@ -23,6 +23,7 @@ internal static class Batch
         int done = 0, failed = 0, limited = 0, finished = 0;
         bool usage = false;
         UsageException? usageError = null;
+        Lock progressLock = new();
 
         void One(InputFile file, ParallelLoopState? state)
         {
@@ -59,7 +60,11 @@ internal static class Batch
             }
             finally
             {
-                session.Progress?.Invoke(Interlocked.Increment(ref finished), inputs.Count);
+                // Counted and reported together, so the count a listener sees only goes up.
+                lock (progressLock)
+                {
+                    session.Progress?.Invoke(++finished, inputs.Count);
+                }
             }
         }
 
@@ -229,12 +234,12 @@ internal static class Output
         string temporary = Path.Combine(folder ?? string.Empty, $".{Path.GetFileName(path)}.{Environment.ProcessId}.{Environment.CurrentManagedThreadId}.{session.ToolName}-tmp");
         try
         {
-            using (FileStream file = new(temporary, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
+            using (FileStream file = SwapFile.Create(temporary, path))
             {
                 write(file);
             }
 
-            File.Move(temporary, path, overwrite: true);
+            SwapFile.Replace(temporary, path);
             session.Written.Enqueue(path);
             session.Info($"wrote {path}");
         }

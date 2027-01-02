@@ -443,15 +443,17 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
             // A width profile is outlined at any size: its coverage thins by itself, and the thin pens below have one width.
             // The stroker cuts its dashes, each with the widths of the stretch it comes from.
             bool variable = !stroke.IsHairline && stroke.Widths is { IsOne: false };
+            float deviceWidth = stroke.Width * MathF.Sqrt(MathF.Abs(m.GetDeterminant()));
+            bool thinPen = !variable && _rasterizer.GdiPlus && deviceWidth <= GdiPlusThinPen;
             if (stroke.Dash is not null && !variable)
             {
-                path = stroke.Dash.Apply(path);
+                // Caps do not apply to GDI+'s thin pens, so their dots are not turned.
+                path = stroke.Dash.Apply(path, stroke.Cap == LineCap.Square && !stroke.IsHairline && !thinPen ? stroke.Width : 0);
             }
 
-            float deviceWidth = stroke.Width * MathF.Sqrt(MathF.Abs(m.GetDeterminant()));
             rule = FillRule.NonZero;
 
-            if (!variable && _rasterizer.GdiPlus && deviceWidth <= GdiPlusThinPen)
+            if (thinPen)
             {
                 // GDI+'s thin pens: one pixel thick across the major axis at full strength, whatever the width and caps.
                 Path outline = Hairline.GdiPlusOutline(path.TransformForDrawing(m), Options.Tolerance, _edges.CurveLimit);
@@ -567,6 +569,8 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     internal float BlurScale { get; set; } = 1;
 
     internal override float MaskBlurScale => BlurScale;
+
+    private protected override CanvasOptions? OffsetOptions => _pixelOffset ? new CanvasOptions { PixelOffset = PixelOffset.None } : null;
 
     private MaskBlur Scaled(MaskBlur blur) => BlurScale == 1 || blur.Sigma <= 0 ? blur : new MaskBlur(MathF.Min(blur.Sigma * BlurScale, MaskBlur.MaxSigma), blur.Style);
 

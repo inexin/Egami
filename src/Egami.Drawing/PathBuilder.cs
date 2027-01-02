@@ -15,6 +15,9 @@ namespace Egami.Drawing;
 /// </example>
 public sealed class PathBuilder
 {
+    // Past this radius an arc's points are measured in doubles from where it starts.
+    private const double WideRadius = 1e5;
+
     private readonly List<Vector2> _points = [];
     private readonly List<PathVerb> _verbs = [];
     private readonly List<Vector2> _arc = [];
@@ -196,7 +199,16 @@ public sealed class PathBuilder
             sweep -= 2 * Math.PI;
         }
 
-        AppendArc(new Vector2((float)cx, (float)cy), new Vector2((float)rx, (float)ry), (float)phi, theta1, sweep, end);
+        // A far center does not fit a float well enough to add the ellipse's offsets to it.
+        if (Math.Max(rx, ry) > WideRadius)
+        {
+            AppendWideArc(start, rx, ry, sinPhi, cosPhi, theta1, sweep, end);
+        }
+        else
+        {
+            AppendArc(new Vector2((float)cx, (float)cy), new Vector2((float)rx, (float)ry), (float)phi, theta1, sweep, end);
+        }
+
         return this;
     }
 
@@ -228,7 +240,8 @@ public sealed class PathBuilder
         }
 
         // Lines that nearly run together are beyond what the float directions below can tell apart.
-        if (Math.Abs(cross) <= 1e-3 * la * lb)
+        // A huge radius needs doubles too: its center is too far out for a float.
+        if (Math.Abs(cross) <= 1e-3 * la * lb || radius > WideRadius)
         {
             return NarrowArcTo(corner, a, b, radius);
         }
@@ -278,7 +291,15 @@ public sealed class PathBuilder
         // The arc turns by what the two lines leave of a half turn, from the first touch point to the second.
         double start = Math.Atan2(-ny, -nx), sweep = -side * (Math.PI - (2 * half));
         LineTo(t1);
-        AppendArc(center, new Vector2(radius), 0, start, sweep, t2);
+        if (radius > WideRadius)
+        {
+            AppendWideArc(t1, radius, radius, 0, 1, start, sweep, t2);
+        }
+        else
+        {
+            AppendArc(center, new Vector2(radius), 0, start, sweep, t2);
+        }
+
         return this;
     }
 
@@ -620,6 +641,34 @@ public sealed class PathBuilder
         // The last point is exactly the requested end, not its rounding through the angles.
         _arc[^1] = end;
         AppendCubics(_arc);
+    }
+
+    // As AppendArc, with each point measured in doubles from where the arc starts rather than from its center.
+    private void AppendWideArc(Vector2 start, double rx, double ry, double sin, double cos, double from, double sweep, Vector2 end)
+    {
+        int segments = Math.Max(1, (int)Math.Ceiling((Math.Abs(sweep) / (Math.PI / 2)) - 1e-9));
+        double step = sweep / segments, handle = 4.0 / 3.0 * Math.Tan(step / 4);
+        (double sinFrom, double cosFrom) = Math.SinCos(from);
+        _arc.Clear();
+        double a = from;
+        for (int i = 0; i < segments; i++)
+        {
+            double b = i == segments - 1 ? from + sweep : a + step;
+            _arc.Add(At(a, handle));
+            _arc.Add(At(b, -handle));
+            _arc.Add(At(b, 0));
+            a = b;
+        }
+
+        _arc[^1] = end;
+        AppendCubics(_arc);
+
+        Vector2 At(double angle, double along)
+        {
+            (double s, double c) = Math.SinCos(angle);
+            double x = rx * (c - cosFrom - (along * s)), y = ry * (s - sinFrom + (along * c));
+            return start + new Vector2((float)((x * cos) - (y * sin)), (float)((x * sin) + (y * cos)));
+        }
     }
 
     private void AppendCubics(List<Vector2> points)

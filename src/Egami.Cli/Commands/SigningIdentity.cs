@@ -90,11 +90,8 @@ internal sealed class SigningIdentity : IDisposable
         }
     }
 
-    private static bool IsPem(byte[] bytes)
-    {
-        ReadOnlySpan<byte> head = bytes.AsSpan(0, Math.Min(bytes.Length, 4096));
-        return head.IndexOf("-----BEGIN "u8) >= 0;
-    }
+    // A PEM file may say what it holds, at any length, before its first block.
+    private static bool IsPem(byte[] bytes) => bytes.AsSpan().IndexOf("-----BEGIN "u8) >= 0;
 
     private static (X509Certificate2 Leaf, List<X509Certificate2> Others) LoadPem(
         string certFile, byte[] bytes, string? keyFile, string? password, Func<string, string?> askPassword, string passwordOption)

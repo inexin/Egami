@@ -82,7 +82,18 @@ internal static class Hairline
             return;
         }
 
-        if (points.Count == 1 || (points.Count == 2 && points[0] == points[1]))
+        // A repeated point adds nothing, and would keep the end next to it from reaching out.
+        int kept = 1;
+        for (int k = 1; k < points.Count; k++)
+        {
+            if (points[k] != points[kept - 1])
+            {
+                points[kept++] = points[k];
+            }
+        }
+
+        points.RemoveRange(kept, points.Count - kept);
+        if (points.Count == 1)
         {
             // A zero-length hairline is a one-pixel dot with round or square caps.
             if (cap != LineCap.Butt)

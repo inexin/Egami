@@ -150,12 +150,12 @@ internal static class MediaIO
         string temporary = Path.Combine(folder ?? string.Empty, $".{Path.GetFileName(path)}.{Environment.ProcessId}.{Environment.CurrentManagedThreadId}.egami-video-tmp");
         try
         {
-            using (FileStream file = new(temporary, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16))
+            using (FileStream file = SwapFile.Create(temporary, path, FileAccess.ReadWrite))
             {
                 write(file);
             }
 
-            File.Move(temporary, path, overwrite: true);
+            SwapFile.Replace(temporary, path);
             session.Written.Enqueue(path);
             session.Info($"wrote {path}");
         }

@@ -48,7 +48,8 @@ internal static class FrameCommands
             InputFile file = Globber.Expand(session, [result.GetValue(input)!], recursive: false)[0];
             InputSource source = new(file);
             using Raster animation = source.Load(session);
-            Raster frames = animation is Raster<Rgba8> or Raster<Rgba16> ? animation : animation.As<Rgba16>();
+            Raster frames = animation is Raster<Rgba8> or Raster<Rgba16> ? animation
+                : animation.Layout.NeedsWideSamples ? animation.As<Rgba16>() : animation.As<Rgba8>();
             try
             {
                 SaveSpec save = new(null, result.GetValue(format), ImageOptions.SetValues(result.GetValue(set)), new Dictionary<string, string>());
@@ -125,9 +126,13 @@ internal static class FrameCommands
             List<Raster> stills = [];
             try
             {
+                // Standard input is read once, so the first frame's source also says what its format is.
+                InputSource? head = null;
                 foreach (InputFile file in files)
                 {
-                    stills.Add(new InputSource(file).Load(session, new ReaderOptions { Frames = ..1 }));
+                    InputSource source = new(file);
+                    head ??= source;
+                    stills.Add(source.Load(session, new ReaderOptions { Frames = ..1 }));
                 }
 
                 Raster first = stills[0];
@@ -137,7 +142,7 @@ internal static class FrameCommands
                     throw new UsageException($"Every frame must be {first.Width}x{first.Height}; {files[at].Display} is {odd.Width}x{odd.Height}. Resize them first, for example with 'egami resize --size {first.Width}x{first.Height}!'.");
                 }
 
-                bool deep = stills.Any(s => s.Layout.BitsPerChannel > 8);
+                bool deep = stills.Any(s => s.Layout.NeedsWideSamples);
                 using Raster animation = deep ? Assemble<Rgba16>(stills, each, perFrame) : Assemble<Rgba8>(stills, each, perFrame);
                 animation.Metadata.LoopCount = result.GetValue(loop);
                 Dictionary<string, string> common = [];
@@ -152,7 +157,8 @@ internal static class FrameCommands
                 }
 
                 SaveSpec save = new(result.GetValue(output), result.GetValue(format), ImageOptions.SetValues(result.GetValue(set)), common);
-                (_, string path, FormatInfo outputFormat) = Runner.Resolve(session, new InputSource(files[0]), save, null, new InputSource(files[0]).Probe(session).Format);
+                (_, string path, FormatInfo outputFormat) = Runner.Resolve(session, head!, save, null, head!.Probe(session).Format);
+                CheckDelays(animation, outputFormat);
                 WriterOptions options = Runner.Options(session, save, outputFormat);
                 Output.Write(session, path, stream => animation.Save(stream, outputFormat, options));
                 session.Info($"joined {stills.Count} frames into {path}");
@@ -184,12 +190,26 @@ internal static class FrameCommands
             scale = 1000;
         }
 
-        if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) || number < 0 || number * scale > 655_350)
+        // The cap is the longest any animation format holds (APNG); the output's own is checked once it is known.
+        if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) || !(number >= 0 && number * scale <= 65_535_000))
         {
             throw new UsageException($"'{text}' is not a delay; write 40ms, 0.04s or 40.");
         }
 
-        return TimeSpan.FromMilliseconds(Math.Round(number * scale));
+        return TimeSpan.FromTicks((long)Math.Round(number * scale * TimeSpan.TicksPerMillisecond));
+    }
+
+    // GIF holds 65,535 hundredths of a second and WebP 24 bits of milliseconds.
+    private static void CheckDelays(Raster animation, FormatInfo format)
+    {
+        double most = format.Name switch { "GIF" => 655_350, "WebP" => 16_777_215, _ => 65_535_000 };
+        for (int i = 0; i < animation.FrameCount; i++)
+        {
+            if (Delay(animation, i).TotalMilliseconds > most)
+            {
+                throw new UsageException($"{format.Name} holds a delay of at most {most.ToString(CultureInfo.InvariantCulture)} ms.");
+            }
+        }
     }
 
     private static List<TimeSpan> ReadDelays(string path, int count)

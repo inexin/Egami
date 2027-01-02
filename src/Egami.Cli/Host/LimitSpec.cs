@@ -53,7 +53,7 @@ internal static class LimitSpec
         if (x > 0 && long.TryParse(value.AsSpan(0, x), NumberStyles.None, CultureInfo.InvariantCulture, out long w)
             && long.TryParse(value.AsSpan(x + 1), NumberStyles.None, CultureInfo.InvariantCulture, out long h) && w > 0 && h > 0)
         {
-            return checked(w * h);
+            return w <= long.MaxValue / h ? w * h : throw new UsageException($"{source}: '{value}' is more pixels than a limit holds.");
         }
 
         return LimitText.Count(value, source);

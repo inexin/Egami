@@ -151,6 +151,11 @@ public sealed class Mesh
             throw new ArgumentException("A mesh has colors or values, not both.", nameof(inks));
         }
 
+        if (inks.Length != _positions.Length)
+        {
+            throw new ArgumentException($"There are {inks.Length} inks for {_positions.Length} vertices.", nameof(inks));
+        }
+
         RgbaF32[] colors = new RgbaF32[inks.Length];
         for (int i = 0; i < inks.Length; i++)
         {

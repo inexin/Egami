@@ -52,6 +52,7 @@
   <Target Name="AddEgamiDocumentation" AfterTargets="ResolveProjectReferences" BeforeTargets="CoreCompile">
     <ItemGroup>
       <AdditionalFiles Include="$(MSBuildThisFileDirectory)..\Egami\bin\$(Configuration)\$(TargetFramework)\Egami.xml" />
+      <AdditionalFiles Include="$(MSBuildThisFileDirectory)..\Egami.Formats.Extended\bin\$(Configuration)\$(TargetFramework)\Egami.Formats.Extended.xml" />
     </ItemGroup>
   </Target>
 

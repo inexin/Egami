@@ -198,7 +198,10 @@ internal static class ColorGlyphDrawing
 
                     GlyphExtents b = bitmap.Bounds;
                     var target = RectF.FromEdges(b.XMin * scale, -b.YMax * scale, b.XMax * scale, -b.YMin * scale);
-                    canvas.DrawImage(image, target, target.Width < image.Width ? s_shrinkSampling : s_growSampling);
+                    // Shrunk or grown as it lands on the canvas, its transform included.
+                    Matrix3x2 m = canvas.Matrix;
+                    float across = target.Width * MathF.Sqrt((m.M11 * m.M11) + (m.M12 * m.M12));
+                    canvas.DrawImage(image, target, across < image.Width ? s_shrinkSampling : s_growSampling);
                     decoded = image;
                 }
 
@@ -344,7 +347,7 @@ internal static class ColorGlyphDrawing
             return (c with { A = 1 }, null, Math.Clamp(c.A * solid.Opacity, 0, 1));
         }
 
-        return (new RgbaF32(0, 0, 0, 1), paint with { Opacity = 1, BlendMode = BlendMode.SourceOver }, Math.Clamp(paint.Opacity, 0, 1));
+        return (new RgbaF32(0, 0, 0, 1), paint with { Opacity = 1, BlendMode = BlendMode.SourceOver, Blur = null }, Math.Clamp(paint.Opacity, 0, 1));
     }
 
     private static Path GlyphPath(Typeface face, ushort glyph)
@@ -522,12 +525,17 @@ internal static class ColorGlyphDrawing
         {
             // The color line runs from P0 to P1 projected onto the normal of P0–P2, so lines of equal color run parallel to P0–P2.
             Vector2 p0 = paint.P0, p1 = paint.P1;
-            Vector2 d = paint.P2 - p0;
-            if (d.LengthSquared() > 0)
+            Vector2 d = paint.P2 - p0, e = p1 - p0;
+
+            // OpenType: with P1 or P2 at P0, or the two parallel, the gradient is ill-formed and not rendered.
+            double cross = ((double)e.X * d.Y) - ((double)e.Y * d.X);
+            if (!(Math.Abs(cross) > 1e-6 * e.Length() * d.Length()))
             {
-                Vector2 n = Vector2.Normalize(new Vector2(-d.Y, d.X));
-                p1 = p0 + (n * Vector2.Dot(paint.P1 - p0, n));
+                return;
             }
+
+            Vector2 n = Vector2.Normalize(new Vector2(-d.Y, d.X));
+            p1 = p0 + (n * Vector2.Dot(e, n));
 
             (GradientStop[] stops, float start, float end) = Normalize(paint.Line, foreground, flat);
             Vector2 a = Vector2.Lerp(p0, p1, start), b = Vector2.Lerp(p0, p1, end);

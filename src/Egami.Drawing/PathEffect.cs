@@ -176,7 +176,8 @@ public abstract record class PathEffect
 
     /// <summary>
     /// Returns an effect that stamps a shape at every point of a lattice inside the area a path covers, as Skia's 2D path effect
-    /// does. The result is the shapes, filled by the shape's fill rule.
+    /// does. The result is the shapes, filled by the shape's fill rule. A path
+    /// that would take more than a million cells, or ten million points in all, is left as it was.
     /// </summary>
     /// <param name="lattice">The transform from lattice space, where the points are the centers of the unit cells (x and y at a half), into the path's space.</param>
     /// <param name="shape">The shape, around its own origin, placed at each point.</param>
@@ -445,7 +446,7 @@ public abstract record class PathEffect
             foreach (ContourMeasure c in measure.Contours)
             {
                 // A closed contour's end is its start, which already has the first copy.
-                double length = c.ExactLength, limit = c.IsClosed ? length * (1 - 1e-9) : length;
+                double length = c.ExactLength, limit = c.IsClosed ? length * (1 - 1e-6) : length;
                 for (double d = phase; d <= limit; d += Advance)
                 {
                     switch (Style)
@@ -589,6 +590,7 @@ public abstract record class PathEffect
             }
 
             PathBuilder builder = new();
+            long placed = 0, points = Math.Max(1, Shape.Points.Length);
             // Cells are counted with integers: far from the origin, a float coordinate plus one is the same float.
             for (int j = 0; j < (int)rows; j++)
             {
@@ -597,6 +599,12 @@ public abstract record class PathEffect
                     Vector2 point = Vector2.Transform(new Vector2((float)(left + i), (float)(top + j)), Lattice);
                     if (path.Contains(point))
                     {
+                        // As many points as Stamp allows.
+                        if (++placed * points > MaxPieces * 10L)
+                        {
+                            return path;
+                        }
+
                         builder.AddPath(Shape, Matrix3x2.CreateTranslation(point));
                     }
                 }

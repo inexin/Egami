@@ -126,4 +126,13 @@ public sealed class ParsingTests
     [InlineData(3723.25, "1:02:03.250")]
     [InlineData(-1.5, "-0:00:01.500")]
     public void FormatTimes(double seconds, string text) => Assert.Equal(text, TimeValue.Format(seconds));
+
+    [Fact]
+    public void TheStepsListComesAfterASharedOption()
+    {
+        using Tool tool = new();
+        ToolRun run = tool.Run("run", "--limit", "pixels=100M", "--codec", "vp9", "--list");
+        Assert.True(run.Code == 0, run.Error);
+        Assert.Contains("resize", run.Text, StringComparison.Ordinal);
+    }
 }

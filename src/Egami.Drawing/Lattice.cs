@@ -255,11 +255,12 @@ public sealed record class NinePatch(Raster Image, Lattice Lattice, Rect? Paddin
     /// <summary>
     /// Reads an Android nine-patch: the image has a one-pixel border whose opaque black pixels mark, on the top edge, the
     /// stretchable columns, on the left edge the stretchable rows, and on the right and bottom edges the content area. Other border
-    /// pixels must be fully transparent, as Android requires.
+    /// pixels must be fully transparent, but for opaque red ones on the right and bottom edges, which mark layout bounds and are
+    /// ignored.
     /// </summary>
     /// <param name="raster">The whole .9.png image, border included; its first frame is read.</param>
     /// <returns>The image inside the border, in the raster's pixel type, with its lattice and padding.</returns>
-    /// <exception cref="ArgumentException">The image is smaller than 3×3, or a border pixel is neither opaque black nor transparent.</exception>
+    /// <exception cref="ArgumentException">The image is smaller than 3×3, or a border pixel is one the summary does not allow.</exception>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Advanced.cs" region="lattice"/>
     /// </example>
@@ -275,8 +276,8 @@ public sealed record class NinePatch(Raster Image, Lattice Lattice, Rect? Paddin
         using Raster<Rgba8> pixels = raster.As<Rgba8>();
         bool[] top = Markers(pixels, w - 2, i => pixels.GetPixel(i + 1, 0));
         bool[] left = Markers(pixels, h - 2, i => pixels.GetPixel(0, i + 1));
-        bool[] bottom = Markers(pixels, w - 2, i => pixels.GetPixel(i + 1, h - 1));
-        bool[] right = Markers(pixels, h - 2, i => pixels.GetPixel(w - 1, i + 1));
+        bool[] bottom = Markers(pixels, w - 2, i => pixels.GetPixel(i + 1, h - 1), layoutBounds: true);
+        bool[] right = Markers(pixels, h - 2, i => pixels.GetPixel(w - 1, i + 1), layoutBounds: true);
 
         Rect? padding = null;
         (int px0, int px1) = Span(bottom);
@@ -291,7 +292,7 @@ public sealed record class NinePatch(Raster Image, Lattice Lattice, Rect? Paddin
         return new NinePatch(inner, new Lattice(Edges(top), Edges(left)), padding);
     }
 
-    private static bool[] Markers(Raster<Rgba8> pixels, int length, Func<int, Rgba8> read)
+    private static bool[] Markers(Raster<Rgba8> pixels, int length, Func<int, Rgba8> read, bool layoutBounds = false)
     {
         bool[] marked = new bool[length];
         for (int i = 0; i < length; i++)
@@ -301,7 +302,7 @@ public sealed record class NinePatch(Raster Image, Lattice Lattice, Rect? Paddin
             {
                 marked[i] = true;
             }
-            else if (p.A != 0)
+            else if (p.A != 0 && !(layoutBounds && p == new Rgba8(255, 0, 0, 255)))
             {
                 throw new ArgumentException($"A nine-patch border pixel is {p}, neither opaque black nor transparent.", nameof(pixels));
             }

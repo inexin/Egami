@@ -168,6 +168,9 @@ public sealed class InkCanvas : Canvas
     /// <inheritdoc/>
     internal override bool DrawsAtOnce => true;
 
+    private protected override CanvasOptions? OffsetOptions
+        => Options.Drawing.PixelOffset == PixelOffset.None ? new CanvasOptions { PixelOffset = PixelOffset.None } : null;
+
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {

@@ -61,6 +61,12 @@ internal sealed class TurbulenceShader : Shader
     {
         // Sampled one pixel past each pixel's top-left corner, where SkiaSharp's noise shaders sample: unstitched noise then matches
         // it within one level (the egami-compare gate); at the pixel center it is several levels off.
+        if (_octaves == 0)
+        {
+            row.Clear();
+            return;
+        }
+
         Vector2 p = Vector2.Transform(new Vector2(x + 1, y + 1), _inverse), step = new(_inverse.M11, _inverse.M12);
         for (int i = 0; i < row.Length; i++)
         {

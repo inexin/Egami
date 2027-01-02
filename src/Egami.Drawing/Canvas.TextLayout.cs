@@ -59,6 +59,7 @@ public abstract partial class Canvas
     /// </example>
     public void DrawTextLayout(TextLayout layout, Vector2 origin, RectF? visibleRect = null, PlaceholderPainter? placeholderPainter = null)
     {
+        CheckLive();
         ArgumentNullException.ThrowIfNull(layout);
         FinitePoint(origin, nameof(origin));
         Paragraph paragraph = layout.Paragraph;

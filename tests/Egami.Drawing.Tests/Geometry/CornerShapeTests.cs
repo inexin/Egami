@@ -128,6 +128,7 @@ public class CornerShapeTests
     [InlineData(0.5f)]
     [InlineData(1f)]
     [InlineData(1.1f)]
+    [InlineData(1.133f)]
     [InlineData(2f)]
     [InlineData(4f)]
     [InlineData(10f)]

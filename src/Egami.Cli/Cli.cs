@@ -71,7 +71,7 @@ internal static class Cli
                     }
                 }
 
-                console.Error.WriteLine($"Run '{(atRoot ? "egami" : $"egami {result.CommandResult.Command.Name}")} --help' for usage.");
+                console.Error.WriteLine($"Run '{CommandPath("egami", result.CommandResult)} --help' for usage.");
                 return ExitCodes.Usage;
             }
 
@@ -96,6 +96,18 @@ internal static class Cli
         }
     }
 
+    // The words that lead to a command, such as egami metadata show.
+    private static string CommandPath(string tool, CommandResult command)
+    {
+        List<string> words = [];
+        for (SymbolResult? at = command; at is CommandResult { Parent: not null } inner; at = inner.Parent)
+        {
+            words.Insert(0, inner.Command.Name);
+        }
+
+        return string.Join(' ', [tool, .. words]);
+    }
+
     // run's own arguments: everything but the word run, which shared options may come before. Null for another command,
     // or for its help.
     private static string[]? RunArguments(Command root, string[] args)
@@ -103,7 +115,9 @@ internal static class Cli
         int at = args[0] == "run" ? 0
             : args[0].StartsWith('-') && root.Parse(args).CommandResult.Command is { Name: "run" } ? Array.IndexOf(args, "run")
             : -1;
-        return at < 0 || args.Skip(at + 1).Any(a => a is "-h" or "--help" or "-?") ? null : [.. args[..at], .. args[(at + 1)..]];
+        return at < 0 || args.Any(a => a is "-h" or "--help" or "-?") || args.AsSpan(0, at).Contains("--version")
+            ? null
+            : [.. args[..at], .. args[(at + 1)..]];
     }
 
     /// <summary>Builds the command tree; the root is named egami whatever the executable is called.</summary>

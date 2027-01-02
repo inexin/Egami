@@ -87,7 +87,9 @@ public sealed class Patch
         _colors = colors.IsEmpty ? null : colors.ToArray();
         _values = values.IsEmpty ? null : values.ToArray();
         _texCoords = texCoords.IsEmpty ? null : texCoords.ToArray();
-        Bounds = RectF.FromPoints(_points);
+
+        // A Coons surface can leave the hull of its edge points, but not that of the tensor net that describes it.
+        Bounds = RectF.FromPoints(kind == PatchKind.Coons ? TensorNet() : _points);
     }
 
     /// <summary>Gets which surface the patch is.</summary>

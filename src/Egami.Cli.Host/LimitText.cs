@@ -11,7 +11,7 @@ internal static class LimitText
         (string number, long scale) = value.Length > 0 && char.ToUpperInvariant(value[^1]) is 'K' or 'M' or 'G'
             ? (value[..^1], char.ToUpperInvariant(value[^1]) switch { 'K' => 1_000L, 'M' => 1_000_000L, _ => 1_000_000_000L })
             : (value, 1L);
-        if (!double.TryParse(number, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double count) || count < 1 || count * scale > long.MaxValue)
+        if (!double.TryParse(number, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double count) || !(count * scale >= 1 && count * scale <= long.MaxValue))
         {
             throw new UsageException($"{source}: '{value}' is not a positive count.");
         }
@@ -31,7 +31,7 @@ internal static class LimitText
         (string number, long scale) = text.Length > 0 && text[^1] is 'K' or 'M' or 'G'
             ? (text[..^1], text[^1] switch { 'K' => 1L << 10, 'M' => 1L << 20, _ => 1L << 30 })
             : (text, 1L);
-        if (!double.TryParse(number, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double count) || count < 1 || count * scale > long.MaxValue)
+        if (!double.TryParse(number, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double count) || !(count * scale >= 1 && count * scale <= long.MaxValue))
         {
             throw new UsageException($"{source}: '{value}' is not a size in bytes, such as 512MB.");
         }

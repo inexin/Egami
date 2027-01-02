@@ -77,7 +77,7 @@ internal static class VideoCli
                     }
                 }
 
-                console.Error.WriteLine($"Run '{(atRoot ? "egami-video" : $"egami-video {result.CommandResult.Command.Name}")} --help' for usage.");
+                console.Error.WriteLine($"Run '{CommandPath("egami-video", result.CommandResult)} --help' for usage.");
                 return ExitCodes.Usage;
             }
 
@@ -105,6 +105,18 @@ internal static class VideoCli
             Egami.Cli.Steps.ValueParsers.Session = null;
             System.Globalization.CultureInfo.CurrentCulture = culture;
         }
+    }
+
+    // The words that lead to a command, such as egami-video subs extract.
+    private static string CommandPath(string tool, CommandResult command)
+    {
+        List<string> words = [];
+        for (SymbolResult? at = command; at is CommandResult { Parent: not null } inner; at = inner.Parent)
+        {
+            words.Insert(0, inner.Command.Name);
+        }
+
+        return string.Join(' ', [tool, .. words]);
     }
 
     /// <summary>Builds the command tree; the root is named egami-video whatever the executable is called.</summary>

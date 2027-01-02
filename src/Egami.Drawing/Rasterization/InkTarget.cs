@@ -97,6 +97,7 @@ internal sealed class InkTarget : RasterTarget
         }
 
         IReadOnlyList<GradientStop> stops = gradient.Stops;
+        float[] offsets = InkGradientSink.Offsets(stops);
         float[] tints = new float[Inks], stopTints = new float[Inks];
         float alpha = 0;
         if (gradient.Tile == TileMode.Clamp)
@@ -106,15 +107,24 @@ internal sealed class InkTarget : RasterTarget
         else
         {
             // The mean over 0 to 1: the end stops cover what lies outside them, and each pair's stops share the span between.
-            Add(stops[0], stops[0].Offset);
+            Add(stops[0], offsets[0]);
             for (int i = 1; i < stops.Count; i++)
             {
-                float half = (stops[i].Offset - stops[i - 1].Offset) / 2;
+                float half = (offsets[i] - offsets[i - 1]) / 2;
                 Add(stops[i - 1], half);
                 Add(stops[i], half);
             }
 
-            Add(stops[^1], 1 - stops[^1].Offset);
+            Add(stops[^1], 1 - offsets[^1]);
+        }
+
+        // Premultiplied, each stop's tints counted by its alpha, so a transparent stop gives no colour.
+        if (gradient.Premultiplied && alpha > 0)
+        {
+            for (int p = 0; p < tints.Length; p++)
+            {
+                tints[p] /= alpha;
+            }
         }
 
         return Solid(tints, alpha, gradient, mask, scale);
@@ -122,10 +132,11 @@ internal sealed class InkTarget : RasterTarget
         void Add(GradientStop stop, float weight)
         {
             stopTints.AsSpan().Clear();
-            alpha += weight * Resolver.Resolve(stop.Ink is InkColor ink ? new SolidPaint(ink) : new SolidPaint(stop.Color), stopTints);
+            float covered = weight * Resolver.Resolve(stop.Ink is InkColor ink ? new SolidPaint(ink) : new SolidPaint(stop.Color), stopTints);
+            alpha += covered;
             for (int p = 0; p < tints.Length; p++)
             {
-                tints[p] += weight * stopTints[p];
+                tints[p] += (gradient.Premultiplied ? covered : weight) * stopTints[p];
             }
         }
     }

@@ -14,7 +14,7 @@ from scipy.optimize import minimize
 from scipy.spatial import cKDTree
 
 # Above the last node Egami draws a square (or notched) corner: it is then within 0.05% of the radius.
-NODES = [0, 0.0625, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1, 1.0625, 1.09375, 1.125, 1.140625, 1.15625, 1.1875, 1.25, 1.375, 1.5, 1.75, 2, 2.25, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7, 8, 9, 10, 11]
+NODES = [0, 0.0625, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1, 1.0625, 1.09375, 1.125, 1.125001, 1.140625, 1.15625, 1.1875, 1.25, 1.375, 1.5, 1.75, 2, 2.25, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7, 8, 9, 10, 11]
 SPLIT = 10.0
 KAPPA45 = 4 / 3 * np.tan(np.pi / 16)
 
