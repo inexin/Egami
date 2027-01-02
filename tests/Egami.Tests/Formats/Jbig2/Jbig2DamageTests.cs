@@ -214,13 +214,16 @@ public class Jbig2DamageTests
         }
     }
 
-    [Fact]
-    public void ASymbolDictionaryHasNoMoreEmptyHeightClassesThanSymbols()
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(100, true)]
+    [InlineData(70_000, false)]
+    public void ASymbolDictionaryMayHaveEmptyHeightClassesUpToALimit(int emptyClasses, bool decodes)
     {
         using MemoryStream output = new();
         MqEncoder mq = new(output);
         Jbig2IntegerEncoder height = new(), width = new(), export = new();
-        for (int i = 0; i < 100; i++)
+        for (int i = 0; i < emptyClasses; i++)
         {
             height.Encode(mq, 0);
             width.EncodeOob(mq);
@@ -237,9 +240,46 @@ public class Jbig2DamageTests
         byte[] data = [0, 0, .. at, .. BigEndian(1), .. BigEndian(1), .. output.ToArray()];
         byte[] file = Build(Page(8, 8), Segment(1, SymbolDictionary, data));
 
-        Exception e = Assert.ThrowsAny<Exception>(() => Decoded(file, strict: true));
+        if (decodes)
+        {
+            Decoded(file, strict: true);
+        }
+        else
+        {
+            Exception e = Assert.ThrowsAny<Exception>(() => Decoded(file, strict: true));
+            Assert.Contains("empty height classes", e.Message);
+        }
+    }
 
-        Assert.Contains("empty height classes", e.Message);
+    [Fact]
+    public void SymbolIdContextsAreCountedAgainstTheLimitBeforeTheyAreMade()
+    {
+        Jbig2Budget small = new(SafetyLimits.Default with { MaxTotalBytes = 1000 });
+        Jbig2Budget unlimited = new(SafetyLimits.Default with { MaxTotalBytes = long.MaxValue });
+
+        Assert.Throws<LimitExceededException>(() => new Jbig2SymbolIdDecoder(20, small));
+        Assert.Throws<InvalidDataException>(() => new Jbig2SymbolIdDecoder(30, unlimited));
+    }
+
+    [Fact]
+    public void CommentsOfTheWholeStreamBelongToThePage()
+    {
+        byte[] before = [.. BigEndian(0x20000000), .. "Title\0Before\0\0"u8];
+        byte[] after = [.. BigEndian(0x20000000), .. "Author\0After\0\0"u8];
+        byte[] file = Build(Segment(1, Extension, before, page: 0), Page(8, 8), Segment(2, Extension, after, page: 0));
+
+        using Raster raster = Raster.Load(file);
+
+        Jbig2Details details = Assert.IsType<Jbig2Details>(raster.Metadata.FormatDetails);
+        Assert.Equal([new("Title", "Before"), new("Author", "After")], details.Comments);
+    }
+
+    [Fact]
+    public void GlobalsThatNeedAnUnknownExtensionAreAnUnsupportedFormat()
+    {
+        byte[] globals = Segment(1, Extension, BigEndian(0x80000001), page: 0);
+
+        Assert.Throws<UnsupportedFormatException>(() => Jbig2Globals.Parse(globals));
     }
 
     private static ReaderOptions Strict => new() { Recovery = RecoveryMode.Strict };

@@ -207,12 +207,53 @@ public class Jbig2EncoderTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new Jbig2Symbol(9, 2, new byte[3]));
         Assert.Throws<ArgumentOutOfRangeException>(() => new Jbig2Page(1, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => Jbig2Encoder.Encode(new byte[1], 0, 1));
-        Assert.Throws<ArgumentException>(() => Jbig2Encoder.Encode(new byte[3], 9, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Jbig2Encoder.Encode(new byte[3], 9, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Jbig2Encoder.Encode(ReadOnlySpan<byte>.Empty, 100, 100));
         Assert.Throws<ArgumentException>(() => Jbig2Encoder.EncodeGlobals([]));
         Assert.Throws<ArgumentException>(() => Jbig2Encoder.EncodeFile([]));
         Jbig2Page page = new(10, 10);
         page.Placements.Add(new Jbig2Placement(0, 0, 0));
         Assert.Throws<ArgumentException>(() => Jbig2Encoder.Encode(page));
+    }
+
+    [Fact]
+    public void PlacementsFarOffThePageLeaveTheOthersAsDrawn()
+    {
+        List<Jbig2Symbol> shared = [new(8, 8, Noise(8, 8, 0.5, 3))];
+        Jbig2Page page = new(100, 100);
+        page.Placements.Add(new Jbig2Placement(0, 10, 10));
+        page.Placements.Add(new Jbig2Placement(0, int.MaxValue, 10));
+        page.Placements.Add(new Jbig2Placement(0, int.MinValue, int.MinValue));
+        Jbig2Page onPage = new(100, 100);
+        onPage.Placements.Add(page.Placements[0]);
+
+        using Raster decoded = AssertDecodes(
+            Jbig2Encoder.Encode(page, shared), Jbig2Globals.Parse(Jbig2Encoder.EncodeGlobals(shared)), 100, 100, Compose(onPage, shared));
+    }
+
+    [Fact]
+    public void SegmentsReferredToAgainAreMarkedRetained()
+    {
+        List<Jbig2Symbol> shared = [new(4, 4, new byte[] { 0xF0, 0x90, 0x90, 0xF0 })];
+        Jbig2Page page = new(20, 20);
+        page.Symbols.Add(new Jbig2Symbol(2, 2, new byte[] { 0xC0, 0x40 }));
+        page.Placements.Add(new Jbig2Placement(0, 1, 1));
+        page.Placements.Add(new Jbig2Placement(1, 9, 9));
+
+        // The count byte of each header: how many segments are referred to, then their retain bits and the segment's own.
+        Assert.Equal(1, Jbig2Encoder.EncodeGlobals(shared)[5]);
+        byte[] coded = Jbig2Encoder.Encode(page, shared);
+        List<byte> counts = [];
+        for (int at = 0; at < coded.Length;)
+        {
+            byte count = coded[at + 5];
+            counts.Add(count);
+            int length = at + 7 + (count >> 5);
+            at = length + 4 + System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(coded.AsSpan(length));
+        }
+
+        // Page information, the page's dictionary, and the text region, which keeps only the shared dictionary.
+        Assert.Equal([0x00, 0x01, 0x42], counts);
     }
 
     /// <summary>Asserts that embedded segments decode, strictly and without warnings, to the given packed rows.</summary>

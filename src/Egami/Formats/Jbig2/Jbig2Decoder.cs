@@ -199,7 +199,9 @@ internal sealed class Jbig2Decoder
 
         Jbig2PageInfo info = PageInfo(pageSegment);
         (int width, int height) = PageSize(pageSegment);
-        return new Jbig2PageSession(this, pageSegment, end, needed, info, width, height, striped && info.Striped && info.MaxStripeSize > 0);
+        Jbig2PageSession session = new(this, pageSegment, end, needed, info, width, height, striped && info.Striped && info.MaxStripeSize > 0);
+        StreamExtensions(session.Page);
+        return session;
     }
 
     /// <summary>Processes segment <paramref name="i"/> of a page being decoded; returns whether it ended a stripe.</summary>
@@ -805,7 +807,7 @@ internal sealed class Jbig2Decoder
         }
         else
         {
-            arith.Iaid = new Jbig2SymbolIdDecoder(codeLength);
+            arith.Iaid = new Jbig2SymbolIdDecoder(codeLength, _budget);
             arith.Mq.Start(_data, at, Math.Max(0, end - at));
             p = new Jbig2TextParams
             {
@@ -890,7 +892,11 @@ internal sealed class Jbig2Decoder
     {
         for (int i = _firstOwn; i < _segments.Count; i++)
         {
-            if (_segments[i].IsDictionary && !_results.ContainsKey(_segments[i]))
+            if (_segments[i].Type == Jbig2Segment.Extension)
+            {
+                RequireSupported(_segments[i]);
+            }
+            else if (_segments[i].IsDictionary && !_results.ContainsKey(_segments[i]))
             {
                 _results[_segments[i]] = DecodeDictionary(i);
             }
@@ -1166,9 +1172,36 @@ internal sealed class Jbig2Decoder
             return;
         }
 
-        if ((type & 0x80000000) != 0)
+        RequireSupported(segment);
+    }
+
+    /// <summary>Refuses an unknown extension segment marked necessary (7.4.14): the data may not be decoded without it.</summary>
+    private void RequireSupported(Jbig2Segment segment)
+    {
+        if (segment.DataLength < 4)
+        {
+            return;
+        }
+
+        uint type = BinaryPrimitives.ReadUInt32BigEndian(_data.AsSpan(segment.DataStart));
+        if ((type & 0x80000000) != 0 && type is not (0x20000000 or 0x20000002))
         {
             throw new UnsupportedFormatException($"The JBIG2 data needs extension 0x{type:X8}, which Egami does not support.");
+        }
+    }
+
+    /// <summary>
+    /// Reads the extension segments of the whole stream, associated with no page (7.4.15): their comments belong to every page,
+    /// wherever they stand.
+    /// </summary>
+    private void StreamExtensions(Jbig2DecodedPage page)
+    {
+        foreach (Jbig2Segment segment in _segments)
+        {
+            if (segment.Type == Jbig2Segment.Extension && segment.Page == 0)
+            {
+                Extension(segment, page);
+            }
         }
     }
 
