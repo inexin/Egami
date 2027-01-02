@@ -170,6 +170,7 @@ public sealed partial class RasterOps
     /// A size is less than 1, or smaller than the image when the chain runs (use <see cref="Crop(Rect)"/> to shrink), or
     /// <paramref name="anchor"/> is not defined.
     /// </exception>
+    /// <remarks>An EXIF thumbnail no longer matches a padded picture and is dropped.</remarks>
     public RasterOps Pad(int width, int height, Rgba8 background = default, Anchor anchor = Anchor.Center)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);

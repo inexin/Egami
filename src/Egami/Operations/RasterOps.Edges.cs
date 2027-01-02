@@ -75,6 +75,8 @@ public sealed partial class RasterOps
     /// <param name="iterations">How many times each dilation and erosion runs, 1 to 100: Open with 2 erodes twice, then dilates twice.</param>
     /// <returns>This builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="op"/> is not defined, or <paramref name="iterations"/> is outside 1 to 100.</exception>
+    /// <exception cref="LimitExceededException">When the chain runs: the working rows of a tall rectangle on a wide picture would break MaxTotalBytes.</exception>
+    /// <remarks>A rectangle's working rows count against MaxTotalBytes, and fewer threads run when not all of theirs fit.</remarks>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/EdgesAndMorphology.cs" region="morphology"/>
     /// </example>

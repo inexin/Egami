@@ -151,7 +151,7 @@ public sealed partial class RasterOps
     /// <param name="bins">The histogram bins, from 2 to 4,096. Defaults to 256.</param>
     /// <returns>This builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">An argument is out of range.</exception>
-    /// <remarks>The lightness plane, 4 bytes a pixel, counts against MaxTotalBytes. Inside a rectangle or mask, the scope is its image.</remarks>
+    /// <remarks>The lightness plane, 4 bytes a pixel, and the tiles' curves, 4 bytes a bin, count against MaxTotalBytes. Inside a rectangle or mask, the scope is its image.</remarks>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tone.cs" region="clahe"/>
     /// </example>
