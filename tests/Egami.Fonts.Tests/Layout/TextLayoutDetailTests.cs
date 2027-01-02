@@ -208,7 +208,7 @@ public sealed class TextLayoutDetailTests
     [Fact]
     public void CaretsInALigatureOfLessThanNoWidthDoNotThrow()
     {
-        // DejaVu with a GPOS that takes 5,000 units off the advance of its ffi ligature, which GDEF gives carets.
+        // DejaVu with a GPOS that takes 5,000 units off the advance of its ffi ligature and a GDEF that gives it two carets.
         byte[] font = TestFonts.Bytes("DejaVuSans.ttf");
         ushort ligature = new Font(Typeface.FromMemory(font), Size).Shape("ffi").Glyphs[0];
         byte[] gpos = new Be().U32(0x00010000).U16(10).U16(30).U16(44)
@@ -217,7 +217,11 @@ public sealed class TextLayoutDetailTests
             .U16(1).U16(4).U16(1).U16(0).U16(1).U16(8)
             .U16(1).U16(8).U16(4).U16(-5000).U16(1).U16(1).U16(ligature)
             .ToArray();
-        byte[] changed = LoadableFontTests.WithTable(font, "GPOS", gpos);
+        byte[] gdef = new Be().U32(0x00010000).U16(0).U16(0).U16(12).U16(0)
+            .U16(6).U16(1).U16(12).U16(1).U16(1).U16(ligature)
+            .U16(2).U16(6).U16(10).U16(1).U16(300).U16(1).U16(600)
+            .ToArray();
+        byte[] changed = LoadableFontTests.WithTable(LoadableFontTests.WithTable(font, "GPOS", gpos), "GDEF", gdef);
         FontCollection fonts = new();
         fonts.Add(Typeface.FromMemory(changed));
         FontFamily family = fonts.Families[0];
