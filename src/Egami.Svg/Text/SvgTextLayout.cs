@@ -134,7 +134,7 @@ internal static partial class SvgTextLayout
 
                 // Each line has pieces of its own: where it goes on past this span depends on what declares it.
                 Path? Line(Func<SvgTextSpan, SvgTextDecoration?> kind, float dy) => kind(span) is SvgTextDecoration declared
-                    ? Decoration(dy, font, DecorationSpans(members, s, clusters, next => GoesOn(kind(chunk.SpanAt(next.Index)!), declared)), spanTransform)
+                    ? Decoration(dy, font, DecorationSpans(members, s, clusters, next => ReferenceEquals(kind(chunk.SpanAt(next.Index)!)?.Outermost, declared.Outermost)), spanTransform)
                     : null;
 
                 Path? underline = Line(static t => t.Underline, vertical ? font.Height / 2 : -font.UnderlinePosition);
@@ -823,27 +823,14 @@ internal static partial class SvgTextLayout
         return false;
     }
 
-    /// <summary>Whether a line declared as <paramref name="declared"/> covers what <paramref name="next"/> covers too: that one is
-    /// declared by the same element or by one inside it.</summary>
-    private static bool GoesOn(SvgTextDecoration? next, SvgTextDecoration declared)
-    {
-        SvgElement? element = next?.Element;
-        while (element is not null && !ReferenceEquals(element, declared.Element))
-        {
-            element = element.Parent;
-        }
-
-        return element is not null;
-    }
-
     /// <summary>The runs of a span's clusters one decoration line covers: a new one wherever dx, dy, rotate or a path breaks it.
-    /// The space textLength left after a run's last character is part of the line only where <paramref name="goesOn"/> says it
-    /// continues onto the cluster that follows.</summary>
+    /// The space textLength left after a run's last character is part of the line only where the line goes on to a character that
+    /// is drawn, as <paramref name="goesOn"/> says of the one that follows; a shift or a path only starts a new piece.</summary>
     private static List<(float Width, Matrix3x2 Transform)> DecorationSpans(
         SpanClusters members, int span, List<Cluster> clusters, Func<Cluster, bool> goesOn)
     {
         float Bare(int last) =>
-            clusters[last].Trailing == 0 || (last + 1 < clusters.Count && !clusters[last + 1].HasRelativeShift && goesOn(clusters[last + 1]))
+            clusters[last].Trailing == 0 || (last + 1 < clusters.Count && clusters[last + 1].Visible && goesOn(clusters[last + 1]))
                 ? 0
                 : clusters[last].Trailing;
 

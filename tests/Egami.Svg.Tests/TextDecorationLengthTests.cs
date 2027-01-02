@@ -13,7 +13,7 @@ public sealed class TextDecorationLengthTests
         return new SvgFontOptions { Collection = fonts, UseSystemFonts = false, DefaultFamily = "Noto Sans" };
     });
 
-    // The decoration lines, left to right: they are the paths of no height to speak of.
+    // The decoration lines, left to right: they are the flat paths (a turned piece a little less so), unlike stretched glyphs.
     private static List<RectF> Lines(string body)
     {
         SvgDocument document = SvgDocument.Parse(
@@ -22,7 +22,7 @@ public sealed class TextDecorationLengthTests
         List<RectF> lines = [];
         void Walk(SvgNode node)
         {
-            if (node is SvgPath path && path.Bounds.Height < 2)
+            if (node is SvgPath path && path.Bounds.Height < 6)
             {
                 lines.Add(path.Bounds);
             }
@@ -68,6 +68,76 @@ public sealed class TextDecorationLengthTests
         List<RectF> lines = Lines($"<text y='50' {outer}><tspan textLength='100' {fit} text-decoration='underline'>ab</tspan>cd</text>");
 
         Assert.Equal(100, Assert.Single(lines).Width, 0);
+    }
+
+    public static TheoryData<bool, string, bool, string, string> Combinations()
+    {
+        TheoryData<bool, string, bool, string, string> data = [];
+        foreach (bool path in new[] { false, true })
+        {
+            foreach (string shift in new[] { "", "dx='0 0 5'", "dy='0 0 3'", "rotate='0 0 0.1 0'" })
+            {
+                foreach (bool twice in new[] { false, true })
+                {
+                    foreach (string outer in new[] { "", "textLength='400'", "textLength='400' lengthAdjust='spacingAndGlyphs'" })
+                    {
+                        data.Add(path, shift, twice, outer, "");
+                        data.Add(path, shift, twice, outer, "lengthAdjust='spacingAndGlyphs'");
+                    }
+                }
+            }
+        }
+
+        return data;
+    }
+
+    // Straight or on a straight path, with the character after the span shifted or not, the line declared on the span as well or
+    // not, textLength on the text too or not, and both ways of fitting.
+    [Theory]
+    [MemberData(nameof(Combinations))]
+    public void ALineAroundAFittedSpanHasNoHoleOfItsOwn(bool path, string shift, bool twice, string outer, string adjust)
+    {
+        string inner = $"<tspan textLength='100' {adjust} {(twice ? "text-decoration='underline'" : "")}>ab</tspan>cd";
+        string content = path ? $"<textPath href='#p'>{inner}</textPath>" : inner;
+
+        List<RectF> lines = Lines($"<path id='p' d='M0 50 H500' fill='none'/><text {(path ? "" : "y='50'")} {shift} {outer} text-decoration='underline'>{content}</text>");
+
+        // Only dx leaves a gap, as wide as it says.
+        Assert.Equal(2, lines.Count);
+        Assert.InRange(lines[1].X - lines[0].Right - (shift.StartsWith("dx", StringComparison.Ordinal) ? 5 : 0), -0.6f, 0.6f);
+    }
+
+    [Theory]
+    [InlineData("<g text-decoration='underline'><text y='50'><tspan textLength='100' text-decoration='underline'>ab</tspan>cd</text></g>")]
+    [InlineData("<text y='50'><tspan text-decoration='underline'><tspan textLength='100' text-decoration='underline'>ab</tspan>cd</tspan></text>")]
+    public void ALineDeclaredOutsideBothSpansRunsOn(string body)
+    {
+        List<RectF> lines = Lines(body);
+
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(lines[1].X, lines[0].Right, 1);
+    }
+
+    [Fact]
+    public void TwoSpansThatEachDeclareALineKeepThemApart()
+    {
+        List<RectF> lines = Lines("<text y='50'><tspan textLength='100' text-decoration='underline'>ab</tspan><tspan text-decoration='underline'>cd</tspan></text>");
+
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(100, lines[0].Width, 0);
+        Assert.True(lines[1].X > lines[0].Right + 10);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("textLength='400'")]
+    public void ALineOnAPathEndsWithTheLastCharacterThePathHolds(string outer)
+    {
+        // The path ends inside the space left after the span, or just after it: the characters after it are not drawn.
+        List<RectF> lines = Lines(
+            $"<path id='p' d='M0 50 H103' fill='none'/><text {outer} text-decoration='underline'><textPath href='#p'><tspan textLength='100'>ab</tspan>cd</textPath></text>");
+
+        Assert.Equal(100, lines[0].Right, 0);
     }
 
     [Fact]
