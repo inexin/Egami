@@ -86,7 +86,7 @@ public sealed class JxlDetails : FormatDetails
             ExponentBits = file.Header.BitDepth.ExponentBits,
             IsXybEncoded = file.Header.XybEncoded,
             HasJpegReconstruction = file.Container.JpegReconstruction is not null,
-            IsVarDct = file.Frames.Any(f => f.Type == JxlFrameType.Regular && !f.Modular),
+            IsVarDct = file.Frames.Any(f => f.IsNormal && !f.Modular),
             Jumbf = [.. file.Container.Jumbf.Select(b => (ReadOnlyMemory<byte>)b)],
             ExtraChannels = [.. file.Header.ExtraChannels.Select(e => new JxlExtraChannel
             {

@@ -840,8 +840,8 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             return 255;
         }
 
-        // The field is a half float.
-        return !options.StripMetadata && metadata.Hdr?.MaxContentLightLevel is double light && light > 0
+        // The field is a half float, and readers refuse 0: a level too small for one takes the default.
+        return !options.StripMetadata && metadata.Hdr?.MaxContentLightLevel is double light && light > 0 && JxlBitWriter.F16Bits((float)Math.Min(light, 65504)) != 0
             ? (float)Math.Min(light, 65504)
             : transfer.Equals(TransferFunction.Pq) ? 10000 : 1000;
     }

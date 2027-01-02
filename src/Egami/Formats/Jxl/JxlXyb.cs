@@ -297,12 +297,14 @@ internal sealed class JxlLinearRows
     }
 
     // An infinite color sample becomes the brightest a transfer function takes (signal 1), or for linear light the largest
-    // kept; a negative one black, or the most negative. Alpha stays as it is.
+    // kept; a negative one black, or the most negative. Alpha stays as it is, and premultiplied color is replaced by that
+    // value times alpha.
     private static void ReplaceInfinities<TPixel>(Span<TPixel> row, bool signal)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         int channels = TPixel.Layout.ChannelCount;
         int colors = TPixel.Layout.HasAlpha ? channels - 1 : channels;
+        bool premultiplied = TPixel.Layout.Alpha == AlphaKind.Premultiplied;
         if (TPixel.Layout.ChannelType == PixelChannelType.Float32)
         {
             Span<float> samples = MemoryMarshal.Cast<TPixel, float>(row);
@@ -311,7 +313,8 @@ internal sealed class JxlLinearRows
             {
                 if (i % channels < colors && float.IsInfinity(samples[i]))
                 {
-                    samples[i] = samples[i] > 0 ? most : signal ? 0 : -most;
+                    float cover = premultiplied ? Math.Clamp(samples[i - (i % channels) + colors], 0, 1) : 1;
+                    samples[i] = (samples[i] > 0 ? most : signal ? 0 : -most) * cover;
                 }
             }
         }
@@ -323,7 +326,8 @@ internal sealed class JxlLinearRows
             {
                 if (i % channels < colors && Half.IsInfinity(samples[i]))
                 {
-                    samples[i] = Half.IsPositive(samples[i]) ? most : signal ? Half.Zero : -most;
+                    Half cover = premultiplied ? Half.Clamp(samples[i - (i % channels) + colors], Half.Zero, Half.One) : Half.One;
+                    samples[i] = (Half.IsPositive(samples[i]) ? most : signal ? Half.Zero : -most) * cover;
                 }
             }
         }

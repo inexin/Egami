@@ -275,6 +275,26 @@ public class JxlWriteRulesTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InfinitePremultipliedHighlightsAreSavedBright(bool pq)
+    {
+        using Raster<PremulRgbaF32> image = Raster.Create<PremulRgbaF32>(16, 16, new PremulRgbaF32(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity, 0.3f));
+        if (pq)
+        {
+            image.Metadata.CodePoints = ColorCodePoints.Rec2100Pq;
+        }
+        else
+        {
+            image.Metadata.IccProfile = ColorProfile.Create(ColorPrimaries.DisplayP3, TransferFunction.Linear).ToIcc();
+        }
+
+        using Raster<RgbaF32> back = Raster.Load<RgbaF32>(new MemoryStream(Save(image, new JxlWriterOptions { Lossless = false })));
+
+        Assert.True(back.Row(8)[8].G >= 0.9f, $"{back.Row(8)[8]}");
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void AStrippedPqProfileIsStillNamedPq(bool lossless)
@@ -290,6 +310,7 @@ public class JxlWriteRulesTests
     [InlineData(true, null, 10000)]
     [InlineData(true, 1200.0, 1200)]
     [InlineData(false, null, 1000)]
+    [InlineData(true, 1e-9, 10000)]
     public void ALosslessHdrFileNamesItsPeak(bool pq, double? light, double expected)
     {
         using Raster<Rgb16> image = Raster.Create<Rgb16>(16, 16, new Rgb16(36000, 36000, 36000));

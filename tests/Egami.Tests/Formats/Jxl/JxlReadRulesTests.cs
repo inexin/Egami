@@ -104,6 +104,66 @@ public class JxlReadRulesTests
         }
     }
 
+    [Theory]
+    [InlineData(10, 16)]
+    [InlineData(12, 16)]
+    [InlineData(10, 12)]
+    [InlineData(4, 8)]
+    [InlineData(1, 8)]
+    [InlineData(1, 2)]
+    [InlineData(8, 12)]
+    [InlineData(12, 10)]
+    [InlineData(16, 8)]
+    public void StoredSamplesKeepColorAndAlphaAtDifferentDepths(int colorBits, int alphaBits)
+    {
+        Random random = new(7);
+        int[] Plane(int bits) => [.. Enumerable.Range(0, 64 * 64).Select(_ => random.Next(1 << bits))];
+        int[][] planes = [Plane(colorBits), Plane(colorBits), Plane(colorBits), Plane(alphaBits)];
+        byte[] file = JxlLosslessEncoder.Encode(new JxlEncodeInput
+        {
+            Width = 64,
+            Height = 64,
+            Color = [.. planes[..3].Select(p => (int[])p.Clone())],
+            Alpha = (int[])planes[3].Clone(),
+            BitDepth = new JxlBitDepth(colorBits, 0),
+            AlphaBitDepth = new JxlBitDepth(alphaBits, 0),
+        });
+
+        SampleImage samples = SampleImage.Load(new MemoryStream(file));
+
+        Assert.Equal(colorBits, samples.Components[0].Precision);
+        Assert.Equal(alphaBits, samples.Components[3].Precision);
+        for (int y = 0; y < 64; y++)
+        {
+            ReadOnlySpan<int> row = samples.Row(y);
+            for (int x = 0; x < 64 * 4; x++)
+            {
+                Assert.Equal(planes[x % 4][(y * 64) + (x / 4)], row[x]);
+            }
+        }
+    }
+
+    [Fact]
+    public void AVarDctFrameSkippedWhileProgressiveCountsAsVarDct()
+    {
+        using Raster<Rgb8> image = Raster.Create<Rgb8>(64, 64, new Rgb8(200, 30, 60));
+        using MemoryStream stream = new();
+        image.Save(stream, JxlFormat.Info, new JxlWriterOptions { Lossless = false, LossyMode = JxlLossyMode.Rgb });
+        byte[] file = stream.ToArray();
+
+        // The frame header starts after the image header: all_default (one bit), then the frame type (two bits) set to 3.
+        JxlBitReader reader = new(file, 0, file.Length);
+        JxlImageHeader.Read(reader, SafetyLimits.Default);
+        reader.ZeroPadToByte();
+        int at = (int)(reader.BitPosition / 8);
+        Assert.Equal(0, file[at] & 7);
+        file[at] |= 6;
+
+        using Raster loaded = Raster.Load(file);
+
+        Assert.True(((JxlDetails)loaded.Metadata.FormatDetails!).IsVarDct);
+    }
+
     [Fact]
     public void FloatAlphaHasNoStoredSamples()
     {

@@ -35,43 +35,47 @@ internal sealed partial class JxlReader : ISampleFormatReader
             };
             int count = layout.ChannelCount;
             int[] samples = SampleImage.Allocate(input, raster.Width, raster.Height, count);
+            // The alpha channel has a depth of its own, which it is taken back to straight from the pixels.
+            int alphaPrecision = layout.HasAlpha && details.ExtraChannels.FirstOrDefault(c => c.Kind == JxlExtraChannelKind.Alpha) is { } alpha ? alpha.BitsPerSample : precision;
             switch (raster)
             {
-                case Raster<Gray8> r: Narrow(r, precision, samples); break;
-                case Raster<GrayAlpha8> r: Narrow(r, precision, samples); break;
-                case Raster<Rgb8> r: Narrow(r, precision, samples); break;
-                case Raster<Rgba8> r: Narrow(r, precision, samples); break;
-                case Raster<Gray16> r: Narrow(r, precision, samples); break;
-                case Raster<GrayAlpha16> r: Narrow(r, precision, samples); break;
-                case Raster<Rgb16> r: Narrow(r, precision, samples); break;
-                case Raster<Rgba16> r: Narrow(r, precision, samples); break;
+                case Raster<Gray8> r: Narrow(r, precision, alphaPrecision, samples); break;
+                case Raster<GrayAlpha8> r: Narrow(r, precision, alphaPrecision, samples); break;
+                case Raster<Rgb8> r: Narrow(r, precision, alphaPrecision, samples); break;
+                case Raster<Rgba8> r: Narrow(r, precision, alphaPrecision, samples); break;
+                case Raster<Gray16> r: Narrow(r, precision, alphaPrecision, samples); break;
+                case Raster<GrayAlpha16> r: Narrow(r, precision, alphaPrecision, samples); break;
+                case Raster<Rgb16> r: Narrow(r, precision, alphaPrecision, samples); break;
+                case Raster<Rgba16> r: Narrow(r, precision, alphaPrecision, samples); break;
                 default: throw new NotSupportedException($"This JPEG XL image loads as {layout.ChannelOrder} at {layout.BitsPerChannel} bits; stored samples are given for integer gray and RGB.");
             }
 
             SampleComponent[] components = [.. Enumerable.Repeat(new SampleComponent(precision, false), count)];
-            if (layout.HasAlpha && details.ExtraChannels.FirstOrDefault(c => c.Kind == JxlExtraChannelKind.Alpha) is { } alpha && alpha.BitsPerSample != precision)
+            if (alphaPrecision != precision)
             {
-                // The alpha channel has a depth of its own.
-                components[count - 1] = new SampleComponent(alpha.BitsPerSample, false);
-                float max = (1 << alpha.BitsPerSample) - 1;
-                long shown = (1L << precision) - 1;
+                components[count - 1] = new SampleComponent(alphaPrecision, false);
+            }
+
+            if (deep is not null)
+            {
+                // Alpha deeper than the pixels hold comes from the channel itself.
+                float max = (1 << alphaPrecision) - 1;
                 for (int y = 0; y < raster.Height; y++)
                 {
+                    ReadOnlySpan<GrayF32> row = deep.Row(y);
                     for (int x = 0; x < raster.Width; x++)
                     {
-                        ref int sample = ref samples[(((y * raster.Width) + x) * count) + count - 1];
-                        sample = deep is not null
-                            ? (int)MathF.Round(Math.Clamp(deep.Row(y)[x].L, 0, 1) * max)
-                            : (int)(((sample * (long)max) + (shown / 2)) / shown);
+                        samples[(((y * raster.Width) + x) * count) + count - 1] = (int)MathF.Round(Math.Clamp(row[x].L, 0, 1) * max);
                     }
                 }
             }
+
             return new SampleImage(raster.Width, raster.Height, components, color, samples, raster.Metadata);
         }
     }
 
-    /// <summary>Takes the samples of 8 or 16-bit pixels back to <paramref name="precision"/> bits.</summary>
-    private static void Narrow<TPixel>(Raster<TPixel> raster, int precision, int[] samples)
+    /// <summary>Takes the samples of 8 or 16-bit pixels back to <paramref name="precision"/> bits, alpha to <paramref name="alphaPrecision"/>.</summary>
+    private static void Narrow<TPixel>(Raster<TPixel> raster, int precision, int alphaPrecision, int[] samples)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         int stride = raster.Width * TPixel.Layout.ChannelCount;
@@ -93,6 +97,17 @@ internal sealed partial class JxlReader : ISampleFormatReader
                 for (int i = 0; i < target.Length; i++)
                 {
                     target[i] = max == 65535 ? words[i] : (int)(((words[i] * max) + 32767) / 65535);
+                }
+            }
+
+            if (TPixel.Layout.HasAlpha && alphaPrecision != precision)
+            {
+                long alphaMax = (1L << alphaPrecision) - 1;
+                long full = TPixel.Layout.BitsPerChannel == 8 ? 255 : 65535;
+                for (int i = TPixel.Layout.ChannelCount - 1; i < target.Length; i += TPixel.Layout.ChannelCount)
+                {
+                    long shown = TPixel.Layout.BitsPerChannel == 8 ? row[i] : MemoryMarshal.Cast<byte, ushort>(row)[i];
+                    target[i] = (int)(((shown * alphaMax) + (full / 2)) / full);
                 }
             }
         }
