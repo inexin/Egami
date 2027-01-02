@@ -543,6 +543,11 @@ public sealed class RasterDecoder : IDisposable
     public async ValueTask<bool> NextFrameAsync(CancellationToken cancellationToken = default)
     {
         CheckFeed();
+        if (_remote)
+        {
+            return await Task.Run(NextFrame, cancellationToken).ConfigureAwait(false);
+        }
+
         while (true)
         {
             if (NextFrame())

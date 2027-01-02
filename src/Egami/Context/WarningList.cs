@@ -279,6 +279,15 @@ internal sealed class WarningList : IReadOnlyList<EgamiDiagnostic>
 
         CopyFrom(source);
         _delivered = source._delivered;
+
+        // What source has not sent yet stays to be sent: the repeats its summaries count too.
+        if (source.CappedIds is List<Capped> theirs && CappedIds is List<Capped> mine)
+        {
+            for (int i = 0; i < mine.Count; i++)
+            {
+                mine[i].Reported = theirs[i].Reported;
+            }
+        }
     }
 
     /// <summary>Builds the summary entry for an id past the cap.</summary>

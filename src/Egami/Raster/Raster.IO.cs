@@ -848,15 +848,22 @@ public abstract partial class Raster
     /// <summary>Returns a name for a file in the folder of <paramref name="path"/>, to be written whole before it takes the place of <paramref name="path"/>.</summary>
     internal static string TemporaryBeside(string path)
     {
-        string full = Path.GetFullPath(path);
+        string full = LinkTarget(path);
         return Path.Combine(Path.GetDirectoryName(full)!, Path.GetFileName(full) + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
+    }
+
+    // The file a replacement is made for: a symbolic link keeps pointing where it did, and the file it names is the one replaced.
+    private static string LinkTarget(string path)
+    {
+        string full = Path.GetFullPath(path);
+        return File.Exists(full) && File.ResolveLinkTarget(full, returnFinalTarget: true) is FileSystemInfo target ? target.FullName : full;
     }
 
     /// <summary>Puts the finished <paramref name="temporary"/> file in the place of <paramref name="path"/>, which may not exist yet.</summary>
     /// <remarks><paramref name="replace"/> stands in for <see cref="File.Replace(string, string, string?)"/> where given.</remarks>
     internal static void ReplaceWithTemporary(string temporary, string path, Action<string, string>? replace = null)
     {
-        string full = Path.GetFullPath(path);
+        string full = LinkTarget(path);
         bool existed = File.Exists(full);
         try
         {

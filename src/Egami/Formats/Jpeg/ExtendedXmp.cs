@@ -32,7 +32,7 @@ internal static class ExtendedXmp
             return (packet, default, string.Empty);
         }
 
-        XmpData main = XmpData.Parse(packet.Span);
+        XmpData main = XmpData.ParseHeld(packet.Span);
         if (main.IsDamaged)
         {
             throw new InvalidOperationException(

@@ -277,7 +277,7 @@ public abstract partial class Raster
         ArgumentNullException.ThrowIfNull(rasters);
         ArgumentNullException.ThrowIfNull(formatNameOrExtension);
         Raster[] list = [.. rasters];
-        EgamiContext context = list.Length > 0 ? list[0].Context : EgamiContext.Default;
+        EgamiContext context = list.Length > 0 && list[0] is not null ? list[0].Context : EgamiContext.Default;
         SaveAll(list, stream, FormatPipeline.FormatForName(context, formatNameOrExtension), options);
     }
 
@@ -300,11 +300,13 @@ public abstract partial class Raster
     {
         ArgumentNullException.ThrowIfNull(rasters);
         Raster[] list = [.. rasters];
-        EgamiContext context = list.Length > 0 ? list[0].Context : EgamiContext.Default;
+        EgamiContext context = list.Length > 0 && list[0] is not null ? list[0].Context : EgamiContext.Default;
         FormatInfo format = FormatPipeline.FormatForPath(context, path);
+        WriterOptions? asked = options;
         options = FormatPipeline.OptionsForPath(format, path, options);
         _ = FormatPipeline.CheckSaveAll(list, format);
         WriteFile(path, stream => FormatPipeline.SaveAll(list, stream, format, options ?? WriterOptions.Default), options);
+        WorldFileSidecar.Write(path, list[0].Metadata, asked);
     }
 
     /// <summary>
@@ -388,7 +390,7 @@ public abstract partial class Raster
         ArgumentNullException.ThrowIfNull(rasters);
         ArgumentNullException.ThrowIfNull(formatNameOrExtension);
         Raster[] list = [.. rasters];
-        EgamiContext context = list.Length > 0 ? list[0].Context : EgamiContext.Default;
+        EgamiContext context = list.Length > 0 && list[0] is not null ? list[0].Context : EgamiContext.Default;
         SaveAll(list, stream, FormatPipeline.FormatForName(context, formatNameOrExtension), options, progress, cancellationToken);
     }
 
@@ -414,11 +416,13 @@ public abstract partial class Raster
     {
         ArgumentNullException.ThrowIfNull(rasters);
         Raster[] list = [.. rasters];
-        EgamiContext context = list.Length > 0 ? list[0].Context : EgamiContext.Default;
+        EgamiContext context = list.Length > 0 && list[0] is not null ? list[0].Context : EgamiContext.Default;
         FormatInfo format = FormatPipeline.FormatForPath(context, path);
+        WriterOptions? asked = options;
         options = FormatPipeline.OptionsForPath(format, path, options);
         _ = FormatPipeline.CheckSaveAll(list, format);
         cancellationToken.ThrowIfCancellationRequested();
         WriteFile(path, stream => SaveAll(list, stream, format, options, progress, cancellationToken), options);
+        WorldFileSidecar.Write(path, list[0].Metadata, asked);
     }
 }

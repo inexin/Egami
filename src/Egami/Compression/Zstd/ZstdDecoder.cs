@@ -478,7 +478,7 @@ internal sealed class ZstdDecoder
 
         if (sequences == 0)
         {
-            if (rest.Length != 1)
+            if (rest.Length != at)
             {
                 throw Corrupt("A block without sequences has bytes after its literals.", offset);
             }

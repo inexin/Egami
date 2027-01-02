@@ -56,6 +56,84 @@ public class FormatConverterTests
         return output.ToArray();
     }
 
+    private sealed class FailingConverter : IFormatWriter, IFormatConverter
+    {
+        public void Write<TPixel>(Raster<TPixel> raster, Stream output, WriterOptions options)
+            where TPixel : unmanaged, IPixelType<TPixel> => throw new NotSupportedException();
+
+        public bool TryConvert(Stream input, FormatInfo inputFormat, Stream output, WriterOptions options, EgamiContext context)
+        {
+            output.Write("partial"u8);
+            throw new CorruptDataException("Failing", 0, "The input is cut short.");
+        }
+    }
+
+    [Fact]
+    public void AFailedConversionLeavesNoFile()
+    {
+        FormatInfo format = new() { Name = "Failing", Extensions = ["bad"], SignatureLength = 0, Matches = _ => false, Writer = new FailingConverter() };
+        EgamiContext context = new EgamiContext().WithFormat(format);
+        string folder = Directory.CreateTempSubdirectory("egami").FullName;
+        try
+        {
+            string input = Path.Combine(folder, "in.png"), output = Path.Combine(folder, "out.bad");
+            File.WriteAllBytes(input, Png());
+
+            Assert.Throws<CorruptDataException>(() => Raster.Transcode(input, output, context: context));
+
+            Assert.False(File.Exists(output));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    // Cancels once half the input has been read, and says how far reading got.
+    private sealed class CancelHalfWay(byte[] data, CancellationTokenSource cancel) : MemoryStream(data)
+    {
+        public bool Armed { get; private set; }
+
+        public long Furthest { get; private set; }
+
+        // A derived MemoryStream reads spans through this too.
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int read = base.Read(buffer, offset, Math.Min(count, 4096));
+            Furthest = Math.Max(Furthest, Position);
+            if (Position > Length / 2)
+            {
+                Armed = true;
+                cancel.Cancel();
+            }
+
+            return read;
+        }
+    }
+
+    [Fact]
+    public void CancelingStopsTheWholeImageLoadOfASynchronousTranscode()
+    {
+        using Raster<Rgb8> noise = Raster.Create<Rgb8>(512, 512);
+        Random random = new(5);
+        for (int y = 0; y < noise.Height; y++)
+        {
+            random.NextBytes(System.Runtime.InteropServices.MemoryMarshal.AsBytes(noise.Row(y)));
+        }
+
+        using MemoryStream png = new();
+        noise.Save(png, PngFormat.Info);
+        using CancellationTokenSource cancel = new();
+        using CancelHalfWay source = new(png.ToArray(), cancel);
+        using MemoryStream output = new();
+
+        Assert.ThrowsAny<OperationCanceledException>(
+            () => Raster.Transcode(source, output, PngFormat.Info, ops => ops.Trim(), null, null, null, null, cancel.Token));
+
+        Assert.True(source.Armed);
+        Assert.True(source.Furthest < source.Length - 8192, $"read {source.Furthest} of {source.Length}");
+    }
+
     [Fact]
     public void ANoOperationTranscodeIsConverted()
     {

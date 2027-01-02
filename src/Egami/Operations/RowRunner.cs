@@ -1,3 +1,5 @@
+using System.Runtime.ExceptionServices;
+
 namespace Egami.Operations;
 
 /// <summary>
@@ -39,12 +41,20 @@ internal static class RowRunner
         }
 
         ParallelOptions options = new() { MaxDegreeOfParallelism = maxParallelism, CancellationToken = cancellationToken };
-        Parallel.For(0, bands, options, band =>
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            int start = band * bandRows;
-            action(start, Math.Min(start + bandRows, rows));
-        });
+            Parallel.For(0, bands, options, band =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int start = band * bandRows;
+                action(start, Math.Min(start + bandRows, rows));
+            });
+        }
+        catch (AggregateException e) when (e.InnerExceptions.Count > 0)
+        {
+            // A band's failure comes out as itself, as when the rows run on the calling thread.
+            ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw();
+        }
     }
 
     /// <summary>Returns whether <see cref="Run"/> would run every band on the calling thread.</summary>

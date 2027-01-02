@@ -182,8 +182,8 @@ whether a pixel is an area or a point (`GeoRasterSpace`). `Keys` holds every `Ge
 `GDAL_METADATA` becomes `GdalMetadataItem` values in `GdalMetadata`. [Map images](../guides/map-images.md) is a guide to using them, from code and from
 `egami info`.
 
-Egami has no EPSG database: codes are kept and written as they are, and `GeoCrs.FromEpsg` tells geographic codes (4001 to 4999)
-from projected ones by range; `GeoCrs.Geographic` and `GeoCrs.Projected` say it outright. A reduced-resolution page or COG
+Egami has no EPSG database: codes are kept and written as they are, and `GeoCrs.FromEpsg` tells geographic codes (4001 to 4999,
+but for the projected ones EPSG numbers there, such as 4647) from projected ones by number; `GeoCrs.Geographic` and `GeoCrs.Projected` say it outright. A reduced-resolution page or COG
 overview without tags of its own gets its full page's reference, scaled to its size.
 
 The TIFF writer writes the reference back: a tie point and pixel scale when north is up, ModelTransformation otherwise, the

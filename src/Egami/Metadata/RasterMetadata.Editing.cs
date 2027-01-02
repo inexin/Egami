@@ -283,7 +283,7 @@ public sealed partial class RasterMetadata
             return;
         }
 
-        XmpData extended = XmpData.Parse(details.ExtendedXmp.Span);
+        XmpData extended = XmpData.ParseHeld(details.ExtendedXmp.Span);
         if (extended.IsDamaged)
         {
             return;
@@ -425,18 +425,48 @@ public sealed partial class RasterMetadata
 
     private static bool RemoveGps(XmpStruct structure)
     {
-        bool removed = structure.Fields.RemoveAll(
-            f => f.Name.Namespace == XmpNamespaces.Exif && f.Name.Name.StartsWith("GPS", StringComparison.Ordinal)) > 0;
-        foreach (XmpField field in structure.Fields)
+        bool removed = structure.Fields.RemoveAll(f => IsGps(f.Name)) > 0;
+        foreach (XmpField field in structure.Fields.FindAll(static _ => true))
         {
             removed |= RemoveGps(field.Value);
-            foreach ((_, object qualifier) in field.Qualifiers?.Others ?? [])
+            if (WithoutGps(field.Qualifiers) is XmpQualifiers cleaned)
             {
-                removed |= RemoveGps(qualifier);
+                structure.Fields.Put(field with { Qualifiers = cleaned });
+                removed = true;
             }
         }
 
         return removed;
+    }
+
+    private static bool IsGps(XmpName name) => name.Namespace == XmpNamespaces.Exif && name.Name.StartsWith("GPS", StringComparison.Ordinal);
+
+    // The qualifiers without any position, or null when they hold none. Copies of a value share its qualifiers, so those are
+    // not changed where they are.
+    private static XmpQualifiers? WithoutGps(XmpQualifiers? qualifiers)
+    {
+        if (qualifiers is null || qualifiers.Others.Count == 0)
+        {
+            return null;
+        }
+
+        bool removed = false;
+        List<KeyValuePair<XmpName, object>> kept = new(qualifiers.Others.Count);
+        foreach ((XmpName name, object value) in qualifiers.Others)
+        {
+            if (IsGps(name))
+            {
+                removed = true;
+                continue;
+            }
+
+            object copy = XmpValues.Copy(value);
+            bool changed = RemoveGps(copy);
+            removed |= changed;
+            kept.Add(new(name, changed ? copy : value));
+        }
+
+        return removed ? qualifiers with { Others = kept } : null;
     }
 
     private static bool RemoveGps(object value)
@@ -449,9 +479,15 @@ public sealed partial class RasterMetadata
         bool removed = false;
         if (value is XmpArray array)
         {
-            foreach ((object item, _) in array.Items)
+            for (int i = 0; i < array.Items.Count; i++)
             {
+                (object item, XmpQualifiers? qualifiers) = array.Items[i];
                 removed |= RemoveGps(item);
+                if (WithoutGps(qualifiers) is XmpQualifiers cleaned)
+                {
+                    array.Items[i] = (item, cleaned);
+                    removed = true;
+                }
             }
         }
 

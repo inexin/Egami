@@ -159,7 +159,8 @@ rectangle. The result takes the first image's pixel type, metadata and color pro
 
 Sprites are never rotated, and the same inputs always give the same sheet. `SpritePackOptions` sets the largest width, the gap
 between sprites, edge extrusion for GPU sampling, power-of-two sizes and trimming of each sprite's transparent border, whose
-offsets `SpriteSheet.Offsets` returns.
+offsets `SpriteSheet.Offsets` returns. With power-of-two sizes, sprites are packed within the largest power of two not above the
+largest width, and a sprite wider than that throws `ArgumentException`.
 
 ## Orientation
 

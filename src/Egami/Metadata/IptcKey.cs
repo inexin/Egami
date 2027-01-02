@@ -114,6 +114,8 @@ public readonly record struct IptcKey(byte Record, byte Dataset)
     /// <summary>Gets whether the dataset may appear more than once (keywords, bylines and the other lists); unknown datasets may.</summary>
     public bool IsRepeatable => (Record, Dataset) switch
     {
+        // The envelope's destination and product ID.
+        (1, 5) or (1, 50) => true,
         (1, _) => false,
         (2, 4) or (2, 12) or (2, 20) or (2, 25) or (2, 80) or (2, 85) or (2, 118) or (2, 122) => true,
         (2, _) => MaxLength is null && Dataset != 0,

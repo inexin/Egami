@@ -13,7 +13,8 @@ namespace Egami;
 /// Level 0 is the source itself; each next level halves the size, rounding up, by averaging 2 × 2 blocks of premultiplied pixels.
 /// </summary>
 /// <remarks>
-/// The levels together take a third more memory than the source. Every frame of an animation gets its levels. The chain does
+/// The levels together take a third more memory than the source. Every frame of an animation gets its levels. A gain map is not
+/// scaled down with them: each level and each resize keeps the source's, as resizing the source does. The chain does
 /// not copy or dispose the source, which must outlive it; disposing the chain frees the levels it made.
 /// </remarks>
 /// <example>
@@ -61,11 +62,13 @@ public sealed class MipChain : IDisposable
         try
         {
             Colors.LinearCurve? curve = colorSpace == ColorSpace.Linear ? Colors.LinearCurve.For(source.Metadata.GetColorProfile().Transfer) : null;
+            // One budget for all the levels, which are held together.
+            BudgetedMemorySource memory = new(source.Context.Memory, source.Context.Limits.MaxTotalBytes);
             while (levels[^1].Width > 1 || levels[^1].Height > 1)
             {
                 Raster last = levels[^1];
                 int k = levels.Count - 1;
-                levels.Add(last.Accept(new Halve(curve, Coverage(source.Width, last.Width, k), Coverage(source.Height, last.Height, k))));
+                levels.Add(last.Accept(new Halve(curve, memory, Coverage(source.Width, last.Width, k), Coverage(source.Height, last.Height, k))));
             }
         }
         catch
@@ -117,8 +120,12 @@ public sealed class MipChain : IDisposable
             return level.Derive(ops => ops.Resize(width, height, filter, _colorSpace));
         }
 
-        return level.Derive(ops => ops.Add(ResizeOperation.Window(
+        Raster resized = level.Derive(ops => ops.Add(ResizeOperation.Window(
             0, 0, across, down, new Size(width, height), filter, _colorSpace, null, across - (level.Width - 1), down - (level.Height - 1))));
+
+        // The part of the level that is read is the whole picture, so the gain map stays as it is here too.
+        resized.Metadata.GainMap = level.Metadata.GainMap;
+        return resized;
     }
 
     /// <summary>
@@ -188,13 +195,12 @@ public sealed class MipChain : IDisposable
     /// Makes the next level: each pixel averages a 2 × 2 block (fewer at an odd edge), premultiplied. A pixel counts for the part of
     /// the source it covers, which for the last column is <paramref name="lastWidth"/> and for the last row <paramref name="lastHeight"/>.
     /// </summary>
-    private sealed class Halve(Colors.LinearCurve? curve, float lastWidth, float lastHeight) : IRasterVisitor<Raster>
+    private sealed class Halve(Colors.LinearCurve? curve, BudgetedMemorySource memory, float lastWidth, float lastHeight) : IRasterVisitor<Raster>
     {
         public Raster Visit<TPixel>(Raster<TPixel> source)
             where TPixel : unmanaged, IPixelType<TPixel>
         {
             int width = (source.Width + 1) / 2, height = (source.Height + 1) / 2;
-            BudgetedMemorySource memory = new(source.Context.Memory, source.Context.Limits.MaxTotalBytes);
             List<Frame<TPixel>> frames = new(source.Frames.Count);
             try
             {
@@ -220,6 +226,9 @@ public sealed class MipChain : IDisposable
             ExifUpkeep.DropThumbnail(metadata);
             Size input = new(source.Width, source.Height);
             ExifUpkeep.Subject(metadata, SubjectMap.Resize(input, 0, 0, 2.0 * width, 2.0 * height, new Size(width, height)), input);
+
+            // A level shows the whole picture, so the gain map covers it as it is, as after a resize of the source.
+            metadata.GainMap = source.Metadata.GainMap;
             metadata.FormatDetails?.PixelsChanged();
             metadata.FormatDetails?.PixelsMoved();
             Raster<TPixel> level = new(frames, metadata, source.Context);

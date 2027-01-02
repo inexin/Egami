@@ -31,6 +31,21 @@ internal sealed partial class ZstdEncoder
     private int _hashLimit;
     private int _nextToUpdate;
 
+    // The match tables the thread's cached encoder keeps between calls, in entries of both together (64 MB); larger ones are
+    // allocated for the call that needs them.
+    private const int KeptTableEntries = 1 << 24;
+
+    private void Trim()
+    {
+        if ((long)_hashTable.Length + _chainTable.Length > KeptTableEntries)
+        {
+            _hashTable = [];
+            _chainTable = [];
+            _rowTags = [];
+            _rowHeads = [];
+        }
+    }
+
     private void Prepare(Parameters parameters)
     {
         int hashSize = 1 << parameters.HashLog;

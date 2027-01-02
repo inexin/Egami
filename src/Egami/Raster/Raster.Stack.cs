@@ -42,6 +42,7 @@ public abstract partial class Raster
         for (int i = 0; i < images.Count; i++)
         {
             Raster image = images[i] ?? throw new ArgumentNullException(nameof(images), $"Raster {i} is null.");
+            image.ThrowIfDisposed();
             if (image.Width != images[0].Width || image.Height != images[0].Height)
             {
                 throw new ArgumentException($"Every raster must be {images[0].Width}×{images[0].Height}; raster {i} is {image.Width}×{image.Height}.", nameof(images));

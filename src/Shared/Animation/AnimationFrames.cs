@@ -166,46 +166,73 @@ internal static class AnimationFrames
             int end = Math.Max(start + 1, range.End.Value);
             int index = 0;
             DrawnFrame<TPixel>? last = null;
-            foreach (DrawnFrame<TPixel> frame in frames)
+            try
             {
-                if (index >= end)
+                foreach (DrawnFrame<TPixel> frame in frames)
                 {
-                    frame.Raster.Dispose();
-                    break;
-                }
+                    if (index >= end)
+                    {
+                        frame.Raster.Dispose();
+                        break;
+                    }
 
-                if (index++ < start)
-                {
-                    // Kept until a later one comes, so a start past the end still leaves the last frame.
+                    if (index++ < start)
+                    {
+                        // Kept until a later one comes, so a start past the end still leaves the last frame.
+                        last?.Raster.Dispose();
+                        last = frame;
+                        continue;
+                    }
+
                     last?.Raster.Dispose();
-                    last = frame;
-                    continue;
+                    last = null;
+                    start = -1;
+                    yield return frame;
                 }
 
-                last?.Raster.Dispose();
-                last = null;
-                start = -1;
-                yield return frame;
+                if (last is DrawnFrame<TPixel> only)
+                {
+                    last = null;
+                    yield return only;
+                }
             }
-
-            if (last is DrawnFrame<TPixel> only)
+            finally
             {
-                yield return only;
+                // A later frame's drawing failed with this one still held.
+                last?.Raster.Dispose();
             }
 
             yield break;
         }
 
-        List<DrawnFrame<TPixel>> all = [.. frames];
-        int offset = Math.Clamp(range.Start.GetOffset(all.Count), 0, all.Count - 1);
-        int stop = Math.Clamp(range.End.GetOffset(all.Count), offset + 1, all.Count);
-        for (int i = 0; i < all.Count; i++)
+        List<DrawnFrame<TPixel>> all = [];
+        int handed = 0;
+        try
         {
-            if (i >= offset && i < stop)
+            foreach (DrawnFrame<TPixel> frame in frames)
             {
-                yield return all[i];
+                all.Add(frame);
             }
-            else
+
+            int offset = Math.Clamp(range.Start.GetOffset(all.Count), 0, all.Count - 1);
+            int stop = Math.Clamp(range.End.GetOffset(all.Count), offset + 1, all.Count);
+            while (handed < all.Count)
+            {
+                int i = handed++;
+                if (i >= offset && i < stop)
+                {
+                    yield return all[i];
+                }
+                else
+                {
+                    all[i].Raster.Dispose();
+                }
+            }
+        }
+        finally
+        {
+            // Those not handed on: a frame failed to draw, or the caller stopped.
+            for (int i = handed; i < all.Count; i++)
             {
                 all[i].Raster.Dispose();
             }

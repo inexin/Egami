@@ -137,6 +137,8 @@ internal static class Comparer
     {
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
+        a.ThrowIfDisposed();
+        b.ThrowIfDisposed();
         if (a.Width != b.Width || a.Height != b.Height)
         {
             throw new ArgumentException($"Both images must have the same size; they are {a.Width}×{a.Height} and {b.Width}×{b.Height}.", nameof(b));

@@ -103,7 +103,8 @@ internal static class XmpParser
 
         foreach (Node child in node.Children)
         {
-            if (child.Namespace == XmpNamespaces.Rdf || child.Namespace.Length == 0)
+            // The xml: namespace is XML's own and holds no properties.
+            if (child.Namespace is XmpNamespaces.Rdf or XmpNamespaces.Xml || child.Namespace.Length == 0)
             {
                 continue;
             }
@@ -184,17 +185,16 @@ internal static class XmpParser
             lang ??= own?.Language;
         }
 
+        // A language given as an element, beside rdf:value.
+        if (node.Children.Find(c => c.Is(XmpNamespaces.Xml, "lang")) is { Children.Count: 0 } given)
+        {
+            lang = given.Text;
+        }
+
         List<KeyValuePair<XmpName, object>> others = [];
         foreach (XmpField field in structure.Fields)
         {
-            if (field.Name.Namespace == XmpNamespaces.Xml && field.Name.Name == "lang" && field.Value is string text)
-            {
-                lang = text;
-            }
-            else
-            {
-                others.Add(new(field.Name, field.Value));
-            }
+            others.Add(new(field.Name, field.Value));
         }
 
         return (value, new XmpQualifiers(lang, others, isUri));
