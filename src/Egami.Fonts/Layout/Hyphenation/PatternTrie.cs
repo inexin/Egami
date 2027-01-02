@@ -190,13 +190,18 @@ internal sealed class PatternTrieBuilder
                 throw new InvalidDataException($"A hyphenation pattern is longer than {PatternTrie.MaxPatternLength} characters.");
             }
 
-            letters[count++] = char.ToLowerInvariant(c);
+            letters[count++] = c;
         }
 
         if (count == 0)
         {
             return;
         }
+
+        // Lower-cased by code point, as the words looked up are, so letters outside the BMP match too.
+        Span<char> lower = stackalloc char[count];
+        Hyphenator.Lower(letters[..count], lower);
+        lower.CopyTo(letters);
 
         // A digit between the halves of a surrogate pair would split a character; ignore it.
         for (int i = 1; i < count; i++)

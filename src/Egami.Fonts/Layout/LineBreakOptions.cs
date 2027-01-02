@@ -34,8 +34,8 @@ public readonly record struct LineBreakOptions(
     /// <summary>
     /// Gets the wide characters that may not start a line, as Japanese kinsoku shori and Word's <c>noLineBreaksBefore</c> list
     /// them: <see langword="null"/>, the default, for Unicode's and <see cref="Strictness"/>'s rules. With a set given, it
-    /// replaces those rules for wide, fullwidth and halfwidth characters: closing punctuation, small kana and other characters
-    /// it leaves out may start a line, and an empty set lets any of them start one.
+    /// replaces those rules for wide, fullwidth and halfwidth characters: closing punctuation, small kana, postfix signs such
+    /// as the fullwidth percent sign and other characters it leaves out may start a line, and an empty set lets any of them start one.
     /// </summary>
     /// <remarks>Characters that are not East Asian wide, fullwidth or halfwidth keep Unicode's rules.</remarks>
     public string? NoBreakBefore { get; init; }

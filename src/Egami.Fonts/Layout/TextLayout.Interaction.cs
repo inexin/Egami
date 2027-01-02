@@ -505,7 +505,8 @@ public sealed partial class TextLayout
             }
 
             (float a, float d, _) = LineBuilder.Rounded(glyphs.Font);
-            (float boxTop, float boxBottom) = Vertical ? (line.Top, line.Bottom) : (line.Baseline - a, line.Baseline + d);
+            float shift = Paragraph.Styles[run.StyleIndex].BaselineShift;
+            (float boxTop, float boxBottom) = Vertical ? (line.Top, line.Bottom) : (line.Baseline + shift - a, line.Baseline + shift + d);
             if (run.Length == 0)
             {
                 cells.Add(new Cell(run.Start, run.Start, run.X, run.X + run.Advance, boxTop, boxBottom, rtl, false, true, run.BidiLevel));
@@ -568,12 +569,15 @@ public sealed partial class TextLayout
         Span<short> carets = parts <= 64 ? stackalloc short[64] : new short[parts - 1];
         carets = carets[..(parts - 1)];
         int found = glyphCount == 1 ? OpenTypeLayoutTables.For(font.Typeface).Gdef.GetLigatureCarets(glyph, carets) : 0;
+
+        // A font's positioning can leave a ligature less than no width.
+        float most = Math.Max(0, width);
         for (int p = 1; p < parts; p++)
         {
             // Carets are x coordinates from the glyph's origin, left to right; right to left the graphemes run from the right.
             edges[p] = found != parts - 1 ? width * p / parts
-                : rtl ? width - Math.Clamp(origin + (carets[parts - 1 - p] * font.Scale), 0, width)
-                : Math.Clamp(origin + (carets[p - 1] * font.Scale), 0, width);
+                : rtl ? width - Math.Clamp(origin + (carets[parts - 1 - p] * font.Scale), 0, most)
+                : Math.Clamp(origin + (carets[p - 1] * font.Scale), 0, most);
         }
 
         return edges;

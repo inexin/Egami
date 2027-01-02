@@ -632,6 +632,9 @@ internal sealed class KernPairs
         {
             int length, format;
             bool horizontal, crossStream, overrideValues;
+
+            // A table of minimum values, or of values for one variation tuple, is not kerning to add.
+            bool otherValues;
             int header;
             if (apple)
             {
@@ -641,6 +644,7 @@ internal sealed class KernPairs
                 horizontal = (coverage & 0x8000) == 0;
                 crossStream = (coverage & 0x4000) != 0;
                 overrideValues = false;
+                otherValues = (coverage & 0x2000) != 0;
                 header = 8;
             }
             else
@@ -651,10 +655,11 @@ internal sealed class KernPairs
                 horizontal = (coverage & 1) != 0;
                 crossStream = (coverage & 4) != 0;
                 overrideValues = (coverage & 8) != 0;
+                otherValues = (coverage & 2) != 0;
                 header = 6;
             }
 
-            if (format == 0 && horizontal && !crossStream)
+            if (format == 0 && horizontal && !crossStream && !otherValues)
             {
                 int body = at + header;
                 int n = BigEndian.UInt16(data, body);

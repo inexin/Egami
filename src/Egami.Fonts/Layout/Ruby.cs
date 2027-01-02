@@ -361,7 +361,7 @@ internal sealed class RubyTable
             Emphasis = null,
             CombineUpright = null,
         };
-        return (annotation.Style ?? parent).InheritFrom(parent);
+        return annotation.Style?.InheritFrom(parent) ?? parent;
     }
 
     /// <summary>Shapes ruby text: clusters in the font CSS matching picks, upright or sideways in vertical lines (always upright
@@ -657,16 +657,31 @@ internal sealed class RubyTable
         {
             if (start - 1 >= lineStart && CanHangOver(start - 1))
             {
-                hangStart = Math.Min(extra / 2, Entries[p].Size / 2);
+                int before = start - 1;
+                while (before > lineStart && (char.IsLowSurrogate(_text[before]) || (_m.Unsafe[before] & AdvanceTable.InsideCluster) != 0))
+                {
+                    before--;
+                }
+
+                hangStart = Math.Min(Math.Min(extra / 2, Entries[p].Size / 2), HangRoom(before, start, before - 1, lineStart, lineEnd));
             }
 
             if (end < lineEnd && CanHangOver(end))
             {
-                hangEnd = Math.Min(extra / 2, Entries[q].Size / 2);
+                int after = TextSegmenter.NextGraphemeBoundary(_text, end);
+                hangEnd = Math.Min(Math.Min(extra / 2, Entries[q].Size / 2), HangRoom(end, after, after, lineStart, lineEnd));
             }
         }
 
         return new RubyBox(p, q, start, end, b, r, b + extra - hangStart - hangEnd, hangStart, hangEnd);
+    }
+
+    /// <summary>How far ruby may hang over the neighbour <c>[start, end)</c>: its width, or half of it when another ruby base
+    /// is at <paramref name="beyond"/>, on its other side, so the two never overlap.</summary>
+    private float HangRoom(int start, int end, int beyond, int lineStart, int lineEnd)
+    {
+        float width = Math.Max(0, _m.Width(start, end));
+        return beyond >= lineStart && beyond < lineEnd && _annotationAt[beyond] >= 0 ? width / 2 : width;
     }
 
     /// <summary>Whether ruby may hang over the character at a UTF-16 index: kana or punctuation outside any ruby base.</summary>

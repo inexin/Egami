@@ -99,7 +99,7 @@ public sealed record class TextStyle
         FontStyle = FontStyle ?? parent.FontStyle,
         Variations = Variations ?? parent.Variations,
         Language = Language ?? parent.Language,
-        Features = Features ?? parent.Features,
+        Features = Features is null ? parent.Features : parent.Features is null ? Features : [.. parent.Features, .. Features],
         Color = Color ?? parent.Color,
         Paint = Paint ?? parent.Paint,
         Background = Background ?? parent.Background,
