@@ -266,6 +266,16 @@ internal sealed class LayoutBuffer
         Array.Clear(Pos, 0, Len);
     }
 
+    /// <summary>Drops the output of a pass a limit cut short and keeps its input, as HarfBuzz's sync does once the buffer has
+    /// failed.</summary>
+    public void AbandonOutput()
+    {
+        HaveOutput = false;
+        OutLen = 0;
+        OutInfo = Info;
+        Idx = 0;
+    }
+
     private void MakeRoomFor(int numIn, int numOut)
     {
         Ensure(OutLen + numOut);

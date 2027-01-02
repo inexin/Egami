@@ -58,20 +58,26 @@ internal static class TextItemizer
                 throw new ArgumentOutOfRangeException(nameof(spans), $"The span at {span.Start} with length {span.Length} is not inside the text.");
             }
 
-            if (span.Start < end)
-            {
-                throw new ArgumentOutOfRangeException(nameof(spans), $"The span at {span.Start} overlaps the span before it.");
-            }
-
             if (span.Font is { } f)
             {
                 ArgumentNullException.ThrowIfNull(f.Typeface, nameof(spans));
             }
 
+            // An empty span covers nothing, so it overlaps nothing.
+            if (span.Length == 0)
+            {
+                continue;
+            }
+
+            if (span.Start < end)
+            {
+                throw new ArgumentOutOfRangeException(nameof(spans), $"The span at {span.Start} overlaps the span before it.");
+            }
+
             end = span.Start + span.Length;
         }
 
-        return sorted;
+        return [.. sorted.Where(s => s.Length != 0)];
     }
 
     private static ShapedLine ShapeLine(ReadOnlySpan<char> text, int lineStart, int lineLength, Font font, ShapingOptions options, TextSpan[] spans)

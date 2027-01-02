@@ -484,7 +484,15 @@ internal static class OtShaper
             SynthesizeGlyphClasses(buffer);
         }
 
-        ApplyLookups(plan, font, buffer, 0);
+        try
+        {
+            ApplyLookups(plan, font, buffer, 0);
+        }
+        catch (LayoutLimitException)
+        {
+            // The substitutions stop here, and what they made is still positioned.
+            buffer.AbandonOutput();
+        }
     }
 
     private static void SynthesizeGlyphClasses(LayoutBuffer buffer)

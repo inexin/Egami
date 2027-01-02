@@ -620,7 +620,11 @@ internal sealed class GsubClosure
 
         public HashSet<int>?[]? ListedClasses { get; set; }
 
-        public Dictionary<int, GlyphBitSet> IntersectedCache { get; } = [];
+        // A class's glyphs at a rule's first position are taken from the glyphs active there, at a later one from every glyph,
+        // so the two are remembered apart.
+        public Dictionary<int, GlyphBitSet> FirstCache { get; } = [];
+
+        public Dictionary<int, GlyphBitSet> LaterCache { get; } = [];
     }
 
     /// <summary>Context and chain context format 1: a rule set per first glyph.</summary>
@@ -669,7 +673,7 @@ internal sealed class GsubClosure
             }
         }
 
-        _setsLeft += context.IntersectedCache.Count;
+        _setsLeft += context.FirstCache.Count + context.LaterCache.Count;
         PopActive();
     }
 
@@ -716,7 +720,7 @@ internal sealed class GsubClosure
             }
         }
 
-        _setsLeft += context.IntersectedCache.Count;
+        _setsLeft += context.FirstCache.Count + context.LaterCache.Count;
         PopActive();
     }
 
@@ -876,7 +880,7 @@ internal sealed class GsubClosure
                         active.Add(value);
                         break;
                     case ContextFormat.ClassBased:
-                        IntersectedClassGlyphs(d, context, parent, (int)value, active);
+                        IntersectedClassGlyphs(d, context, context.FirstCache, parent, (int)value, active);
                         break;
                     default:
                         active.CopyFrom(parent);
@@ -892,7 +896,7 @@ internal sealed class GsubClosure
                         active.Add((uint)inputValue);
                         break;
                     case ContextFormat.ClassBased:
-                        IntersectedClassGlyphs(d, context, _glyphs, inputValue, active);
+                        IntersectedClassGlyphs(d, context, context.LaterCache, _glyphs, inputValue, active);
                         break;
                     default:
                         IntersectCoverage(d, At(d, context.InputData, inputValue), _glyphs, active);
@@ -905,10 +909,10 @@ internal sealed class GsubClosure
         }
     }
 
-    /// <summary>intersected_class_glyphs, cached per class for the subtable as HarfBuzz caches it (whatever set came first).</summary>
-    private void IntersectedClassGlyphs(ReadOnlySpan<byte> d, RuleContext context, GlyphBitSet glyphs, int klass, GlyphBitSet result)
+    /// <summary>intersected_class_glyphs, cached per class for the subtable.</summary>
+    private void IntersectedClassGlyphs(ReadOnlySpan<byte> d, RuleContext context, Dictionary<int, GlyphBitSet> cache, GlyphBitSet glyphs, int klass, GlyphBitSet result)
     {
-        if (!context.IntersectedCache.TryGetValue(klass, out GlyphBitSet? cached))
+        if (!cache.TryGetValue(klass, out GlyphBitSet? cached))
         {
             if (_setsLeft == 0)
             {
@@ -919,7 +923,7 @@ internal sealed class GsubClosure
             _setsLeft--;
             cached = new GlyphBitSet(_glyphCount);
             ClassGlyphs(d, context.InputData, glyphs, klass, cached);
-            context.IntersectedCache[klass] = cached;
+            cache[klass] = cached;
         }
 
         result.UnionWith(cached);
@@ -1189,7 +1193,13 @@ internal sealed class GsubClosure
     /// <summary>ClassDef::intersects_class: whether a glyph of the set is in the class (class 0: any glyph the table leaves out).</summary>
     private bool ClassIntersects(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs, int klass)
     {
-        if (t == 0 || !Spend(ClassRecords(d, t)))
+        if (t == 0)
+        {
+            // No table: every glyph is in class 0, as shaping has it.
+            return klass == 0 && glyphs.Count != 0;
+        }
+
+        if (!Spend(ClassRecords(d, t)))
         {
             return false;
         }
@@ -1294,7 +1304,17 @@ internal sealed class GsubClosure
     /// glyphs the table lists with that class as well as those it leaves out, so the closure holds what shaping can reach.</summary>
     private void ClassGlyphs(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs, int klass, GlyphBitSet result)
     {
-        if (t == 0 || !Spend(ClassRecords(d, t)))
+        if (t == 0)
+        {
+            if (klass == 0 && SpendRange(0, uint.MaxValue))
+            {
+                result.AddRange(glyphs, 0, uint.MaxValue);
+            }
+
+            return;
+        }
+
+        if (!Spend(ClassRecords(d, t)))
         {
             return;
         }

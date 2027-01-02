@@ -4,9 +4,10 @@ using static Egami.Fonts.Shaping.OtData;
 namespace Egami.Fonts.Shaping;
 
 /// <summary>
-/// Checks a GSUB, GPOS or GDEF table structure by structure before use, as HarfBuzz's sanitizer does: any structure that runs
-/// past the table or breaks a rule fails the whole table, which is then ignored, so a damaged font shapes as if it had no such
-/// table, and the engine never meets a structure it cannot read. GPOS anchors and value records are checked lazily when used,
+/// Checks a GSUB, GPOS or GDEF table structure by structure before use, by the rules of HarfBuzz's sanitizer: any structure
+/// that runs past the table or breaks a rule fails the whole table, which is then ignored, so a damaged font shapes as if it
+/// had no such table, and the engine never meets a structure it cannot read. This is stricter than HarfBuzz, which first tries
+/// to null the offsets that lead to such a structure and keep the rest of the table. GPOS anchors and value records are checked lazily when used,
 /// as HarfBuzz does.
 /// </summary>
 internal sealed class LayoutSanitizer
@@ -144,7 +145,7 @@ internal sealed class LayoutSanitizer
         };
     }
 
-    private int CoveragePopulation(int t)
+    private long CoveragePopulation(int t)
     {
         switch (U16(D, t))
         {
@@ -152,7 +153,8 @@ internal sealed class LayoutSanitizer
                 return U16(D, t + 2);
             case 2:
                 {
-                    int count = U16(D, t + 2), total = 0;
+                    int count = U16(D, t + 2);
+                    long total = 0;
                     for (int i = 0; i < count; i++)
                     {
                         int r = t + 4 + (i * 6);
