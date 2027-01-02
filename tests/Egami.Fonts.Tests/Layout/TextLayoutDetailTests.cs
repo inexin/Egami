@@ -43,6 +43,20 @@ public sealed class TextLayoutDetailTests
         throw new InvalidOperationException($"No glyph for {cluster}.");
     }
 
+    private static float GlyphY(TextLine line, int cluster)
+    {
+        foreach (LayoutRun run in line.Runs)
+        {
+            int at = run.Glyphs is null ? -1 : run.Glyphs.Clusters.ToArray().AsSpan().IndexOf(cluster);
+            if (at >= 0)
+            {
+                return run.Glyphs!.Positions[at].Y;
+            }
+        }
+
+        throw new InvalidOperationException($"No glyph for {cluster}.");
+    }
+
     [Theory]
     [InlineData('#')]
     [InlineData('%')]
@@ -110,6 +124,73 @@ public sealed class TextLayoutDetailTests
         Assert.Equal(2, first.Length);
         Assert.Equal(width, first.Width, 2);
         Assert.Equal(width, first.Runs.Sum(run => run.Advance), 2);
+    }
+
+    private static ParagraphStyle RightToLeft => Style with { Direction = TextDirection.RightToLeft, Align = TextAlign.Left };
+
+    [Fact]
+    public void AClosingBracketEndingARightToLeftLineGivesUpItsBlankSide()
+    {
+        TextLine line = Layout("\u05D0\u05D1\u300D", RightToLeft with { SpacingTrim = TextSpacingTrim.TrimEnd }).Lines[0];
+
+        // The bracket is the leftmost glyph, its blank half to its left: it moves left by what the line loses.
+        Assert.Equal(Size, GlyphX(line, 1) - GlyphX(line, 2), 2);
+    }
+
+    [Theory]
+    [InlineData("\u3002")]
+    [InlineData("\u3001")]
+    [InlineData("\uFF0C")]
+    public void AMarkNotMirroredEndingARightToLeftLineStaysInPlace(string mark)
+    {
+        TextLine line = Layout("\u05D0\u05D1" + mark, RightToLeft with { SpacingTrim = TextSpacingTrim.TrimEnd }).Lines[0];
+
+        // Its ink is in its left half: the next letter takes the blank right half.
+        Assert.Equal(Size / 2, GlyphX(line, 1) - GlyphX(line, 2), 2);
+        Assert.Equal(0, GlyphX(line, 2), 2);
+    }
+
+    [Fact]
+    public void AnUprightBracketEndingAVerticalRightToLeftLineStaysInPlace()
+    {
+        RichText text = new RichTextBuilder().Append("\u05D0\u05D1\u300D \u05D2\u05D3").ToRichText();
+        ParagraphStyle style = RightToLeft with { WritingMode = WritingMode.VerticalRl };
+
+        TextLine whole = Paragraph.Create(text, style).Layout(3 * Size).Lines[0];
+        TextLine trimmed = Paragraph.Create(text, style with { SpacingTrim = TextSpacingTrim.TrimEnd }).Layout(3 * Size).Lines[0];
+
+        // An upright bracket is not mirrored: its blank half is on the side of the letters already.
+        Assert.Equal(GlyphY(whole, 2), GlyphY(trimmed, 2), 2);
+        Assert.Equal(GlyphY(whole, 1) - (Size / 2), GlyphY(trimmed, 1), 2);
+    }
+
+    [Fact]
+    public void AutospaceDroppedAtARightToLeftLineEndLeavesTheLettersInPlace()
+    {
+        const string Text = "\u05D0\u05D1\u5927\u5927";
+        TextLine spaced = Layout(Text, RightToLeft with { Autospace = TextAutospace.IdeographAlpha }, 2 * Size).Lines[0];
+        TextLine plain = Layout(Text, RightToLeft, 2 * Size).Lines[0];
+
+        Assert.Equal(GlyphX(plain, 1), GlyphX(spaced, 1), 2);
+        Assert.Equal(GlyphX(plain, 0), GlyphX(spaced, 0), 2);
+    }
+
+    [Theory]
+    [InlineData("\u3002")]
+    [InlineData("\u300D")]
+    public void AMarkTrimmedForALargerOneGetsItsHalfBackAtARightToLeftLineEnd(string mark)
+    {
+        RichText text = new RichTextBuilder()
+            .Append("\u05D0\u05D1" + mark).Push(new TextStyle { Size = Size * 1.5f }).Append("\u300C\u5927").Pop().ToRichText();
+
+        TextLine trimmed = Paragraph.Create(text, RightToLeft with { SpacingTrim = TextSpacingTrim.TrimAdjacent }).Layout(2 * Size).Lines[0];
+        TextLine whole = Paragraph.Create(text, RightToLeft).Layout(2 * Size).Lines[0];
+
+        Assert.Equal(whole.Width, trimmed.Width, 2);
+        for (int cluster = 0; cluster < 3; cluster++)
+        {
+            Assert.Equal(GlyphX(whole, cluster), GlyphX(trimmed, cluster), 2);
+        }
     }
 
     [Fact]

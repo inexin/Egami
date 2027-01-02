@@ -567,8 +567,8 @@ internal sealed partial class LineBuilder
     }
 
     /// <summary>Half of the closing mark that ends a line's content, to give back where it was trimmed only against the larger
-    /// opening mark that now starts the next line; none where <see cref="TextSpacingTrim.TrimEnd"/> trims it anyway, on a
-    /// character grid, where it keeps its trim, or right to left.</summary>
+    /// opening mark that now starts the next line; none where <see cref="TextSpacingTrim.TrimEnd"/> trims it anyway, or on a
+    /// character grid, where it keeps its trim.</summary>
     private float EndGiveBack(int start, int contentEnd)
     {
         ParagraphStyle style = _paragraph.Style;
@@ -582,8 +582,7 @@ internal sealed partial class LineBuilder
 
         int i = ClusterBefore(contentEnd);
         int cp = TextSegmenter.CodePointAt(_text, i, out _);
-        if (i < start || InUnit(i) || !EastAsianSpacing.IsClosing(cp) || SizeAt(contentEnd) <= SizeAt(i)
-            || ((_paragraph.Bidi.ParagraphLevelAt(i) | _paragraph.Bidi.Levels[i]) & 1) != 0)
+        if (i < start || InUnit(i) || !EastAsianSpacing.IsClosing(cp) || SizeAt(contentEnd) <= SizeAt(i))
         {
             return 0;
         }
@@ -1696,10 +1695,43 @@ internal sealed partial class LineBuilder
         // Negative where a half comes back.
         if (tail != 0)
         {
-            AddAfterCluster(pieces, 0, pieces.Count - 1, last, contentEnd, -tail);
+            TrimAfterCluster(pieces, last, contentEnd, tail, mark);
         }
 
         return head + tail;
+    }
+
+    /// <summary>
+    /// Takes <paramref name="tail"/> off after the cluster that ends a line's content (gives it back when negative),
+    /// <paramref name="mark"/> of it being its closing mark's half. Right to left that side is the cluster's left, and the
+    /// spacing after it moved its visually first glyph: that glyph moves back as it gets narrower. A half trimmed off the mark's
+    /// own advance moves it only where the glyph is mirrored, which puts its blank half there; an upright or unmirrored mark
+    /// has its ink there.
+    /// </summary>
+    private void TrimAfterCluster(List<DraftRun> pieces, int start, int end, float tail, float mark)
+    {
+        foreach (DraftRun piece in pieces)
+        {
+            if (start < piece.Start || start >= piece.Start + piece.Length)
+            {
+                continue;
+            }
+
+            int g = (piece.Level & 1) != 0 ? Array.FindIndex(piece.Clusters, c => c >= start && c < end) : -1;
+            if (g < 0)
+            {
+                break;
+            }
+
+            bool mirrored = !piece.Upright && UnicodeData.TryGetBidiMirroringGlyph(_text[start], out _);
+            float shift = mirrored ? tail : tail - Math.Max(0, mark);
+            piece.Offsets[g] = piece.Upright ? piece.Offsets[g] with { Y = piece.Offsets[g].Y + shift } : piece.Offsets[g] with { X = piece.Offsets[g].X - shift };
+            piece.Advances[g] -= tail;
+            piece.Advance -= tail;
+            return;
+        }
+
+        AddAfterCluster(pieces, 0, pieces.Count - 1, start, end, -tail);
     }
 
     /// <summary>The ruby boxes wholly inside <c>[start, contentEnd)</c>, or null for none; each box's text takes the level of its
