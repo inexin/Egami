@@ -40,6 +40,10 @@ internal sealed class Lzma2Encoder
     private const int MaxLength = LzmaMatchFinder.MaxLength;
     private const int ChunkInput = (1 << 21) - MaxLength;
     private const int ChunkOutput = 1 << 16;
+
+    // Every chunk but the last holds at least this much input: one sent uncompressed holds ChunkOutput bytes, and a compressed
+    // one is shorter than its input and ends near ChunkOutput.
+    private const int LeastChunk = 65000;
     private const int Infinite = int.MaxValue / 4;
     private const int Window = 4096;
 
@@ -83,7 +87,7 @@ internal sealed class Lzma2Encoder
     private int _nice;
 
     /// <summary>The most bytes <see cref="Encode"/> writes for <paramref name="length"/> bytes of input.</summary>
-    public static int MaxEncodedLength(int length) => length + (3 * ((length / ChunkOutput) + 1)) + 6;
+    public static int MaxEncodedLength(int length) => length + (6 * ((length / LeastChunk) + 1)) + 6;
 
     /// <summary>The LZMA2 dictionary size property for a dictionary of at least <paramref name="size"/> bytes.</summary>
     public static int DictionaryProperty(int size)
@@ -130,6 +134,13 @@ internal sealed class Lzma2Encoder
             int packed = _out;
             if (packed >= unpacked)
             {
+                // A chunk sent as it is takes all the room it has, so that incompressible data costs no more headers than
+                // MaxEncodedLength counts.
+                if (unpacked < ChunkOutput)
+                {
+                    pos = Math.Min(data.Length, start + ChunkOutput);
+                }
+
                 // No gain: the input goes out as it is, and the next LZMA chunk starts from fresh state.
                 for (int piece = start; piece < pos; piece += ChunkOutput)
                 {
@@ -175,7 +186,8 @@ internal sealed class Lzma2Encoder
         _p.AsSpan().Fill(1024);
         _state = 0;
         _rep0 = _rep1 = _rep2 = _rep3 = 0;
-        _sincePrices = int.MaxValue;
+        // Far past any refresh interval, with room to count on.
+        _sincePrices = int.MaxValue / 2;
     }
 
     private static int[] BuildBitPrices()

@@ -301,11 +301,17 @@ internal sealed class Lzma2Decoder
         int positionMask = (1 << _pb) - 1;
         int pos = written;
         int outputLength = output.Length;
+        int before = written;
         while (pos < stop)
         {
-            if (TExtent.IsCut && inAt > inputEnd)
+            if (TExtent.IsCut)
             {
-                break;
+                if (inAt > inputEnd)
+                {
+                    break;
+                }
+
+                before = pos;
             }
 
             int relative = pos - dictionaryStart;
@@ -437,6 +443,13 @@ internal sealed class Lzma2Decoder
 
         if (TExtent.IsCut)
         {
+            // A symbol decoded with bytes the data does not hold is not kept.
+            if (inAt > inputEnd)
+            {
+                output[before..pos].Clear();
+                return before;
+            }
+
             return pos;
         }
 

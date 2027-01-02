@@ -121,6 +121,7 @@ internal sealed partial class ZstdEncoder
         }
         finally
         {
+            encoder.Trim();
             cached = encoder;
         }
     }
