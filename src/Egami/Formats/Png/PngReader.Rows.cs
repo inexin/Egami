@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Compression;
@@ -152,13 +153,14 @@ internal sealed partial class PngReader
         }
 
         Rect region = RegionOf(state);
-        long passes = 0;
+        // The passes of the largest header add up past a long, so the sum saturates as EstimatedBytes does.
+        Int128 passes = 0;
         for (int pass = 0; pass < 7; pass++)
         {
-            passes += StoredRows(header, region, pass).Count * header.RowBytes(Adam7.Columns(pass, header.Width));
+            passes += (Int128)StoredRows(header, region, pass).Count * header.RowBytes(Adam7.Columns(pass, header.Width));
         }
 
-        return lines + natural + passes;
+        return (long)Int128.Min(lines + natural + passes, long.MaxValue);
     }
 
     /// <summary>Returns the rows the region needs, in stored pixels.</summary>
@@ -291,6 +293,7 @@ internal sealed partial class PngReader
         private bool _checkAdler;
         private bool _allRows;
         private bool _started;
+        private ExceptionDispatchInfo? _badHeader;
         private bool _passesDone;
         private bool _failed;
         private bool _ended;
@@ -457,6 +460,8 @@ internal sealed partial class PngReader
 
         private void Start()
         {
+            // A bad zlib header is refused again, with the same exception, by every call that follows.
+            _badHeader?.Throw();
             if (!_started)
             {
                 EgamiInput input = State.Input;
@@ -483,8 +488,19 @@ internal sealed partial class PngReader
                     }
                 }
 
+                bool sound;
+                try
+                {
+                    sound = collected ? CheckZlibHeader(State, _zlib, _zlibRead) : ReadZlibHeader(State, _idat);
+                }
+                catch (CorruptDataException e)
+                {
+                    _badHeader = ExceptionDispatchInfo.Capture(e);
+                    throw;
+                }
+
                 _started = true;
-                if (!(collected ? CheckZlibHeader(State, _zlib, _zlibRead) : ReadZlibHeader(State, _idat)))
+                if (!sound)
                 {
                     _failed = true;
                     _passesDone = true;
@@ -898,6 +914,11 @@ internal sealed partial class PngReader
                 if (!_stopped && _index < state.AnimationFrames && _index < _end)
                 {
                     chunks.Recoverable("Png.FramesMissing", input.Position, $"acTL gives {state.AnimationFrames} frames but the file has {_index}.");
+                }
+                else if (!_stopped && _index >= _end)
+                {
+                    ReadAfterFrames(state, _next);
+                    _next = null;
                 }
             }
             catch (CorruptDataException e) when (state.Options.Recovery == RecoveryMode.Lenient && e.IsTruncation && _served > 0)
