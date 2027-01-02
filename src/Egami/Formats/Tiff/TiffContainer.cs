@@ -203,10 +203,14 @@ internal sealed class TiffContainer : IDisposable
 
             if (reduced)
             {
-                for (int s = 0; s < SubIfdOffsets(i).Length; s++)
+                // The tag is read once for the page: many pages may name one long array, so the images are counted as they come.
+                int subs = SubIfdOffsets(i).Length;
+                for (int s = 0; s < subs; s++)
                 {
                     images.Add((i, s));
                 }
+
+                File.Input.CheckFrameCount(images.Count);
             }
         }
 
@@ -246,7 +250,9 @@ internal sealed class TiffContainer : IDisposable
             try
             {
                 TiffPage level = read();
-                if (level.Natural != page.Natural)
+
+                // A transparency mask is no smaller copy of the picture, whatever its size.
+                if (level.Natural != page.Natural || (level.IsMask && !page.IsMask))
                 {
                     return;
                 }
@@ -270,7 +276,8 @@ internal sealed class TiffContainer : IDisposable
             }
         }
 
-        for (int s = 0; s < SubIfdOffsets(page.Index).Length && s < 32; s++)
+        int subs = Math.Min(SubIfdOffsets(page.Index).Length, 32);
+        for (int s = 0; s < subs; s++)
         {
             int sub = s;
             Consider(() => Page(page.Index, sub));

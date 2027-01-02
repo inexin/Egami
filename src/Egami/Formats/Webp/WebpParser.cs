@@ -519,7 +519,7 @@ internal sealed class WebpParser
             throw _input.Corrupt(16, $"The VP8X canvas {CanvasWidth}×{CanvasHeight} has more than 2^32 − 1 pixels.");
         }
 
-        _input.Limits.CheckFrameSize(CanvasWidth, CanvasHeight);
+        _input.Limits.CheckDimensions(CanvasWidth, CanvasHeight); // MaxPixels is the decoders': a probe checks only these.
         Details.Extended = true;
         Details.HasAlpha = (Flags & 0x10) != 0;
         HasMetadata = (Flags & 0x2C) != 0;
@@ -586,7 +586,7 @@ internal sealed class WebpParser
         }
 
         Details.HasAlpha |= HasAlpha;
-        _input.Limits.CheckFrameSize(Width, Height);
+        _input.Limits.CheckDimensions(Width, Height);
     }
 
     private void ReadAlpha(long size)
@@ -640,14 +640,14 @@ internal sealed class WebpParser
             Problem("Webp.IccAfterImage", at, "The ICCP chunk comes after the image data; it was read anyway.");
         }
 
-        _metadataBytes += size;
-        if (_metadataBytes > _input.Limits.MaxMetadataBytes)
+        if (_metadataBytes + size > _input.Limits.MaxMetadataBytes)
         {
             Metadata.WarningList.Add("Webp.MetadataOverLimit", $"The \"{FourCC(type)}\" chunk is over the metadata limit. It was dropped.");
             SkipPayload(size);
             return;
         }
 
+        _metadataBytes += size; // Only what is kept counts.
         byte[]? data = ReadPayload(size, $"\"{FourCC(type)}\" chunk");
         if (data is null)
         {

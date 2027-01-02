@@ -123,6 +123,11 @@ internal sealed class CcittReader : IFormatReader, IRowSourceReader, IMetadataRe
             string? damage = null;
             int height = p.Rows > 0 ? p.Rows : CountRows(input, data.AsSpan(0, length), p, out damage);
             input.Limits.CheckFrameSize(p.Columns, height);
+            if (p.Rows > 0)
+            {
+                RequireRow(input, data.AsSpan(0, length), p);
+            }
+
             bool strict = options.Recovery == RecoveryMode.Strict;
             if (strict && damage is not null)
             {
@@ -209,6 +214,24 @@ internal sealed class CcittReader : IFormatReader, IRowSourceReader, IMetadataRe
 
         damage = decoder.Damage;
         return decoder.RowsDone;
+    }
+
+    /// <summary>Refuses data without a single row that decodes, as Load does, whatever height Rows gives.</summary>
+    private static void RequireRow(EgamiInput input, ReadOnlySpan<byte> data, CcittFaxParameters p)
+    {
+        CcittDecoder decoder = new(p.K, p.EndOfLine, p.EncodedByteAlign, p.Columns, p.Rows, p.DamagedRowsBeforeError);
+        byte[] row = ArrayPool<byte>.Shared.Rent((p.Columns + 7) / 8);
+        try
+        {
+            if (!decoder.NextRow(data, row))
+            {
+                throw input.Corrupt(0, decoder.Damage ?? "The CCITT data holds no row.");
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(row);
+        }
     }
 
     /// <summary>With <see cref="RecoveryMode.Strict"/>, damaged or short data throws instead of warning.</summary>
@@ -359,7 +382,9 @@ internal sealed class CcittReader : IFormatReader, IRowSourceReader, IMetadataRe
 
             if ((_decoder.Damage ?? _damage) is { } damage)
             {
-                Warn("Ccitt.Damaged", $"{damage} Decoding stopped after {_decoder.RowsDone} rows; the rest are white.");
+                // Damage found while the rows were counted lies past _height, however few rows have been read.
+                int stopped = _decoder.Damage is not null ? _decoder.RowsDone : _height;
+                Warn("Ccitt.Damaged", $"{damage} Decoding stopped after {stopped} rows; the rest are white.");
             }
             else if (_decoder.Ended && _decoder.RowsDone < _height)
             {

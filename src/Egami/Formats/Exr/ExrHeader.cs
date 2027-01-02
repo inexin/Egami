@@ -499,7 +499,8 @@ internal static class ExrHeaderReader
                 throw input.Corrupt(at, $"The channel list holds more than {MaxChannels} channels.");
             }
 
-            string name = ReadString(value, ref pos, input);
+            // The attribute is all here, so a name that does not end in it is damage, not a file cut short.
+            string name = ReadString(value, ref pos, input, whole: true);
             if (pos > value.Length - 16)
             {
                 throw input.Corrupt(at, "The channel list is cut short.");
@@ -531,10 +532,10 @@ internal static class ExrHeaderReader
         return channels;
     }
 
-    private static string ReadString(ReadOnlySpan<byte> data, ref int pos, EgamiInput input)
+    private static string ReadString(ReadOnlySpan<byte> data, ref int pos, EgamiInput input, bool whole = false)
     {
         int end = data[pos..].IndexOf((byte)0);
-        if (end < 0 && data.Length - pos <= 255)
+        if (end < 0 && !whole && data.Length - pos <= 255)
         {
             throw Truncated(pos, "The file ends inside a header name.");
         }

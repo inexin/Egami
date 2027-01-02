@@ -62,6 +62,7 @@ public enum PngCompressionStrategy
 public sealed class PngWriterOptions : WriterOptions
 {
     private readonly int? _bitDepth;
+    private readonly PngFilterMode _filter;
     private readonly int? _frameCount;
 
     private readonly int _compressionLevel = DeflateCompressor.DefaultLevel;
@@ -122,7 +123,12 @@ public sealed class PngWriterOptions : WriterOptions
     public bool Reduce { get; init; }
 
     /// <summary>Gets how rows are filtered. Defaults to <see cref="PngFilterMode.Adaptive"/>.</summary>
-    public PngFilterMode Filter { get; init; }
+    /// <exception cref="ArgumentOutOfRangeException">The value is not one of <see cref="PngFilterMode"/>'s.</exception>
+    public PngFilterMode Filter
+    {
+        get => _filter;
+        init => _filter = Enum.IsDefined(value) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown PNG filter mode.");
+    }
 
     /// <summary>
     /// Gets the Deflate compression level, 0 (stored, fastest) to 12 (smallest, slowest), written by Egami's own encoder, a port

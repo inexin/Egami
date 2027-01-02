@@ -211,21 +211,7 @@ internal static class InkTiff
         int alphaIndex = extra.Length > 0 && extra[0] is 1 or 2 && inkCount < samples ? inkCount : -1;
         bool premultiplied = alphaIndex >= 0 && extra[0] == 1;
 
-        // The inks: InkSet 1 is CMYK; 2 names them. A file without names for every ink gets Ink 1, Ink 2 and so on.
-        string[] names;
-        if (file.Integer(ifd, TiffTags.InkSet, 1) == 1 && inkCount == 4)
-        {
-            names = ["Cyan", "Magenta", "Yellow", "Black"];
-        }
-        else
-        {
-            string[] given = ifd.TryGet(TiffTags.InkNames, out TiffEntry namesEntry) && namesEntry.ValueAt >= 0 && namesEntry.Count <= 64 * 1024
-                ? DecodeNames(file.Bytes(namesEntry))
-                : [];
-            names = given.Length >= inkCount && given.Take(inkCount).Distinct(StringComparer.Ordinal).Count() == inkCount
-                ? given[..inkCount]
-                : [.. Enumerable.Range(1, inkCount).Select(i => $"Ink {i}")];
-        }
+        bool ownProfile = false;
 
         // The profile: the file's own when it has inks, else the one given, else FOGRA39. Inks it lacks become spots.
         if (ifd.TryGet(TiffTags.IccProfile, out TiffEntry iccEntry) && iccEntry.ValueAt >= 0)
@@ -236,6 +222,7 @@ internal static class InkTiff
                 if (embedded.Model is ColorModel.Cmyk or ColorModel.NColor)
                 {
                     profile = embedded;
+                    ownProfile = true;
                 }
             }
             catch (EgamiException)
@@ -245,6 +232,26 @@ internal static class InkTiff
         }
 
         InkSet inks = InkSet.FromProfile(profile ?? ColorProfile.Fogra39);
+
+        // The inks: InkSet 1 is CMYK; 2 names them. A file without names for every ink takes those of its own profile when that
+        // has as many inks, else Ink 1, Ink 2 and so on.
+        string[] names;
+        if (file.Integer(ifd, TiffTags.InkSet, 1) == 1 && inkCount == 4 && (ifd.Has(TiffTags.InkSet) || !(ownProfile && profile!.Model == ColorModel.NColor && inks.ProcessCount == inkCount)))
+        {
+            names = ["Cyan", "Magenta", "Yellow", "Black"];
+        }
+        else
+        {
+            string[] given = ifd.TryGet(TiffTags.InkNames, out TiffEntry namesEntry) && namesEntry.ValueAt >= 0 && namesEntry.Count <= 64 * 1024
+                ? DecodeNames(file.Bytes(namesEntry))
+                : [];
+            names = given.Length >= inkCount && given.Take(inkCount).Distinct(StringComparer.Ordinal).Count() == inkCount
+                ? given[..inkCount]
+                : ownProfile && inks.ProcessCount == inkCount
+                ? [.. Enumerable.Range(0, inkCount).Select(i => inks[i].Name)]
+                : [.. Enumerable.Range(1, inkCount).Select(i => $"Ink {i}")];
+        }
+
         foreach (string name in names)
         {
             if (!inks.Contains(name))

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Text;
 
 using Egami.Formats;
 using Egami.Formats.Jbig2;
@@ -214,13 +215,128 @@ public class Jbig2DamageTests
         }
     }
 
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(100, true)]
+    [InlineData(70_000, false)]
+    public void ASymbolDictionaryMayHaveEmptyHeightClassesUpToALimit(int emptyClasses, bool decodes)
+    {
+        byte[] data = EmptyClassDictionary(emptyClasses);
+        byte[] file = Build(Page(8, 8), Segment(1, SymbolDictionary, data));
+
+        if (decodes)
+        {
+            Decoded(file, strict: true);
+        }
+        else
+        {
+            Exception e = Assert.ThrowsAny<Exception>(() => Decoded(file, strict: true));
+            Assert.Contains("empty height classes", e.Message);
+        }
+    }
+
     [Fact]
-    public void ASymbolDictionaryHasNoMoreEmptyHeightClassesThanSymbols()
+    public void SymbolIdContextsAreCountedAgainstTheLimitBeforeTheyAreMade()
+    {
+        Jbig2Budget small = new(SafetyLimits.Default with { MaxTotalBytes = 1000 });
+        Jbig2Budget unlimited = new(SafetyLimits.Default with { MaxTotalBytes = long.MaxValue });
+
+        Assert.Throws<LimitExceededException>(() => new Jbig2SymbolIdDecoder(20, small));
+        Assert.Throws<InvalidDataException>(() => new Jbig2SymbolIdDecoder(30, unlimited));
+    }
+
+    [Fact]
+    public void CommentsOfTheWholeStreamBelongToThePage()
+    {
+        byte[] before = [.. BigEndian(0x20000000), .. "Title\0Before\0\0"u8];
+        byte[] after = [.. BigEndian(0x20000000), .. "Author\0After\0\0"u8];
+        byte[] file = Build(Segment(1, Extension, before, page: 0), Page(8, 8), Segment(2, Extension, after, page: 0));
+
+        using Raster raster = Raster.Load(file);
+
+        Jbig2Details details = Assert.IsType<Jbig2Details>(raster.Metadata.FormatDetails);
+        Assert.Equal([new("Title", "Before"), new("Author", "After")], details.Comments);
+    }
+
+    [Fact]
+    public void GlobalsThatNeedAnUnknownExtensionAreAnUnsupportedFormat()
+    {
+        byte[] globals = Segment(1, Extension, BigEndian(0x80000001), page: 0);
+
+        Assert.Throws<UnsupportedFormatException>(() => Jbig2Globals.Parse(globals));
+    }
+
+    [Fact]
+    public void CommentsOfTheGlobalsAreReadFromTheGlobals()
+    {
+        string value = new('v', 200);
+        byte[] comment = [.. BigEndian(0x20000000), .. Encoding.Latin1.GetBytes($"Title\0{value}\0\0")];
+        Jbig2Globals globals = Jbig2Globals.Parse(Segment(1, Extension, comment, page: 0));
+        byte[] file = Build(Page(8, 8));
+
+        using Raster raster = Raster.Load(file, Jbig2Format.Info, options: new Jbig2ReaderOptions { Globals = globals });
+
+        Jbig2Details details = Assert.IsType<Jbig2Details>(raster.Metadata.FormatDetails);
+        Assert.Equal([new("Title", value)], details.Comments);
+    }
+
+    [Fact]
+    public void ARowSourceGivesTheCommentsOfTheStreamAndOfThePage()
+    {
+        byte[] stream = [.. BigEndian(0x20000000), .. "Title\0Stream\0\0"u8];
+        byte[] page = [.. BigEndian(0x20000000), .. "Author\0Page\0\0"u8];
+        byte[] file = Build(Segment(1, Extension, stream, page: 0), Page(8, 8), Segment(2, Extension, page));
+
+        using RasterDecoder decoder = RasterDecoder.Open(file);
+        using Raster raster = decoder.ReadAll();
+
+        Jbig2Details details = Assert.IsType<Jbig2Details>(raster.Metadata.FormatDetails);
+        Assert.Equal([new("Title", "Stream"), new("Author", "Page")], details.Comments);
+    }
+
+    [Fact]
+    public void PagesLoadedTogetherShareTheCommentsOfTheStream()
+    {
+        byte[] comment = [.. BigEndian(0x20000000), .. Encoding.Latin1.GetBytes($"Title\0{new string('v', 200)}\0\0")];
+        byte[] second = Segment(2, 48, [.. BigEndian(8), .. BigEndian(8), .. new byte[11]], page: 2);
+        byte[] file = Build(Segment(1, Extension, comment, page: 0), Page(8, 8), second);
+
+        using RasterList pages = Raster.LoadAll(file);
+
+        Assert.Equal(2, pages.Count);
+        Assert.Same(Comment(pages[0]).Value, Comment(pages[1]).Value);
+        EgamiContext context = new() { Limits = new SafetyLimits { MaxMetadataBytes = 3 * IntPtr.Size } };
+        using Raster one = Raster.Load(file, context: context);
+        Assert.Throws<LimitExceededException>(() => Raster.LoadAll(file, context: context));
+
+        static KeyValuePair<string, string> Comment(Raster page) => Assert.Single(((Jbig2Details)page.Metadata.FormatDetails!).Comments);
+    }
+
+    [Fact]
+    public void EmptyHeightClassesCountTogetherOverAllDictionaries()
+    {
+        byte[] data = EmptyClassDictionary(100);
+        byte[] one = Build(Page(8, 8), Segment(1, SymbolDictionary, data));
+        byte[] many = Build(Page(8, 8), [.. Enumerable.Range(1, 5).SelectMany(i => Segment(i, SymbolDictionary, data))]);
+        SafetyLimits limits = SafetyLimits.Default with { MaxPixels = 20_000 };
+
+        Dictionaries(one, limits);
+        Assert.Throws<LimitExceededException>(() => Dictionaries(many, limits));
+
+        static void Dictionaries(byte[] file, SafetyLimits limits)
+        {
+            Jbig2Stream stream = Jbig2Stream.Parse(file, file.Length, embedded: false, 100);
+            new Jbig2Decoder(stream, null, new Jbig2Budget(limits), strict: true).DecodeDictionaries();
+        }
+    }
+
+    /// <summary>A dictionary of one 1 by 1 symbol after height classes that hold none.</summary>
+    private static byte[] EmptyClassDictionary(int emptyClasses)
     {
         using MemoryStream output = new();
         MqEncoder mq = new(output);
         Jbig2IntegerEncoder height = new(), width = new(), export = new();
-        for (int i = 0; i < 100; i++)
+        for (int i = 0; i < emptyClasses; i++)
         {
             height.Encode(mq, 0);
             width.EncodeOob(mq);
@@ -234,12 +350,7 @@ public class Jbig2DamageTests
         export.Encode(mq, 1);
         mq.Flush();
         byte[] at = [.. Jbig2GenericEncoder.NominalAt.ToArray().Select(a => (byte)a)];
-        byte[] data = [0, 0, .. at, .. BigEndian(1), .. BigEndian(1), .. output.ToArray()];
-        byte[] file = Build(Page(8, 8), Segment(1, SymbolDictionary, data));
-
-        Exception e = Assert.ThrowsAny<Exception>(() => Decoded(file, strict: true));
-
-        Assert.Contains("empty height classes", e.Message);
+        return [0, 0, .. at, .. BigEndian(1), .. BigEndian(1), .. output.ToArray()];
     }
 
     private static ReaderOptions Strict => new() { Recovery = RecoveryMode.Strict };

@@ -25,6 +25,8 @@ internal sealed partial class WebpReader : IYuvFormatReader
                 : "This WebP is lossless, which has no YUV planes; load it with Raster.Load.");
         }
 
+        input.CheckFrameSize(parser.Width, parser.Height);
+
         (YuvRaster<byte> planes, EgamiDiagnostic? warning) = DecodePlanes(input, options, parser);
         try
         {

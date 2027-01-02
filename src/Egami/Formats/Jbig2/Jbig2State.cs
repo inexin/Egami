@@ -16,6 +16,9 @@ internal sealed class Jbig2Budget(SafetyLimits limits, CancellationToken cancell
     /// <summary>How many times <see cref="SafetyLimits.MaxPixels"/> one decode may draw in all.</summary>
     internal const int ComposeFactor = 64;
 
+    /// <summary>The pixels of drawing an empty height class counts as, so that <see cref="ComposeFactor"/> limits their number.</summary>
+    private const int EmptyHeightClassPixels = 4096;
+
     /// <summary>The bytes a bitmap holds besides its words.</summary>
     private const int BitmapOverhead = 64;
 
@@ -90,6 +93,9 @@ internal sealed class Jbig2Budget(SafetyLimits limits, CancellationToken cancell
             throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), limits.MaxPixels * ComposeFactor, _composed);
         }
     }
+
+    /// <summary>Counts a height class without symbols, which costs decoding work and nothing else.</summary>
+    internal void EmptyHeightClass() => Compose(EmptyHeightClassPixels);
 
     internal void ThrowIfCancellationRequested() => cancellationToken.ThrowIfCancellationRequested();
 

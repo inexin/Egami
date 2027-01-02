@@ -76,7 +76,8 @@ internal sealed partial class Jbig2Reader : IFormatReader, IMultiImageReader, IM
             Region = options.Region,
             Format = options.Format,
         };
-        return [.. Enumerable.Range(0, count).Select(i => jbig2 with { Page = i })];
+        Jbig2CommentShare share = new();
+        return [.. Enumerable.Range(0, count).Select(i => jbig2 with { Page = i, Share = share })];
     }
 
     private static Raster<TPixel> ReadPage<TPixel>(EgamiInput input, Jbig2Decoder decoder, int page, ReaderOptions options)
@@ -255,7 +256,7 @@ internal sealed partial class Jbig2Reader : IFormatReader, IMultiImageReader, IM
         bool named = options.Format?.Reader is Jbig2Reader;
         Jbig2Stream stream = Jbig2Stream.Parse(data, length, embedded: named, MaxSegments);
         Jbig2ReaderOptions? jbig2 = options as Jbig2ReaderOptions;
-        Jbig2Decoder decoder = new(stream, jbig2?.Globals, new Jbig2Budget(input.Limits, input.CancellationToken), options.Recovery == RecoveryMode.Strict);
+        Jbig2Decoder decoder = new(stream, jbig2?.Globals, new Jbig2Budget(input.Limits, input.CancellationToken), options.Recovery == RecoveryMode.Strict, jbig2?.Share);
         if (anyPage)
         {
             return (decoder, -1);

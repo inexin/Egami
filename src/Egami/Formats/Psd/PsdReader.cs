@@ -109,7 +109,7 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
             EstimatedBytes = (long)file.Width * file.Height * layout.BytesPerPixel,
             Orientation = orientation,
             Access = flattens ? RasterAccess.Buffered : RasterAccess.Streamed,
-            WorkingBytes = flattens ? PsdFlattener.WorkingBytes(file) + LargestLayer(file) : PsdPlanes.PlannedBytes(file, channels) + RowsWorkingBytes(file, layout),
+            WorkingBytes = flattens ? Saturated(PsdFlattener.WorkingBytes(file), LargestLayer(file)) : PsdPlanes.PlannedBytes(file, channels) + RowsWorkingBytes(file, layout),
         };
     }
 
@@ -130,8 +130,10 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
     internal static bool OpaqueByRecords(PsdFile file)
     {
         int level = 0;
-        foreach (PsdLayerRecord record in file.Records)
+        int lastKnockout = file.Records.FindLastIndex(r => r.Knockout is 1 or 2 && r.Info.IsVisible);
+        for (int i = 0; i < file.Records.Count; i++)
         {
+            PsdLayerRecord record = file.Records[i];
             PsdLayer info = record.Info;
             if (info.Kind == PsdLayerKind.GroupEnd)
             {
@@ -148,7 +150,8 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
             if (level == 0 && info.IsVisible && !info.IsClipped && info.LayerType == PsdLayerType.Pixel && info.BlendModeKey == "norm"
                 && info.Opacity >= 1 && info.FillOpacity >= 1 && record.Mask is null && !record.Has("vmsk") && !record.Has("vsms")
                 && !Array.Exists(record.Channels, c => c.Id == -1) && Array.TrueForAll(record.BlendRanges, r => r == 0x0000FFFFu)
-                && record.Left <= 0 && record.Top <= 0 && record.Right >= file.Width && record.Bottom >= file.Height)
+                && record.Left <= 0 && record.Top <= 0 && record.Right >= file.Width && record.Bottom >= file.Height
+                && (i == 0 || i >= lastKnockout)) // A knockout above cuts through every layer but the Background.
             {
                 return true;
             }
@@ -157,6 +160,8 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
         return false;
     }
 
+    private static long Saturated(long a, long b) => a > long.MaxValue - b ? long.MaxValue : a + b;
+
     /// <summary>Returns the bytes of the largest layer as ReadLayers holds it, which flattening holds one at a time.</summary>
     private static long LargestLayer(PsdFile file)
     {
@@ -164,7 +169,8 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
         foreach (PsdLayerRecord record in file.Records)
         {
             (int w, int h) = record.Size;
-            largest = Math.Max(largest, (long)w * h * (file.Depth == 32 ? 16 : file.Depth == 16 ? 8 : 4) * 2);
+            Int128 bytes = (Int128)w * h * (file.Depth == 32 ? 16 : file.Depth == 16 ? 8 : 4) * 2;
+            largest = Math.Max(largest, (long)Int128.Min(bytes, long.MaxValue));
         }
 
         return largest;
@@ -214,34 +220,44 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
     private static RowSource OpenRows(EgamiInput input, ReaderOptions options, bool ownsInput)
     {
         PsdFlattener? flattener = null;
-        PsdFile file = PsdFile.Read(input, options, channels: (f, i, end) =>
+        PsdFile file;
+        try
         {
-            if (f.Records.Count == 0)
+            file = PsdFile.Read(input, options, channels: (f, i, end) =>
             {
-                return;
-            }
+                if (f.Records.Count == 0)
+                {
+                    return;
+                }
 
-            // Each layer is decoded, flattened in and let go before the next.
-            flattener = new PsdFlattener(f, PsdFlattenOptions.Default, i.Context, f.Warnings, index => f.Records[index].Info)
-            {
-                CancellationToken = i.CancellationToken,
-            };
-            Colors.InkSet? inks = f.Mode == PsdColorMode.Cmyk ? PsdLayerReader.InksOf(f) : null;
-            PsdChannels.Read(i, f, end, options, (index, planes) =>
-            {
-                (Raster? pixels, InkRaster? ink, PsdMask? mask) = PsdLayerReader.Build(planes, f, i, inks, null, encodedLab: true);
-                try
+                // Each layer is decoded, flattened in and let go before the next.
+                flattener = new PsdFlattener(f, PsdFlattenOptions.Default, i.Context, f.Warnings, index => f.Records[index].Info)
                 {
-                    flattener.Add(index, pixels, mask, ink);
-                }
-                finally
+                    CancellationToken = i.CancellationToken,
+                };
+                Colors.InkSet? inks = f.Mode == PsdColorMode.Cmyk ? PsdLayerReader.InksOf(f) : null;
+                PsdChannels.Read(i, f, end, options, (index, planes) =>
                 {
-                    pixels?.Dispose();
-                    ink?.Dispose();
-                    mask?.Release();
-                }
-            });
-        }, wantsLayers: f => Flattens(f, options));
+                    (Raster? pixels, InkRaster? ink, PsdMask? mask) = PsdLayerReader.Build(planes, f, i, inks, null, encodedLab: true);
+                    try
+                    {
+                        flattener.Add(index, pixels, mask, ink);
+                    }
+                    finally
+                    {
+                        pixels?.Dispose();
+                        ink?.Dispose();
+                        mask?.Release();
+                    }
+                });
+            }, wantsLayers: f => Flattens(f, options));
+        }
+        catch
+        {
+            flattener?.ReleaseAll(); // The canvases go back to the pool when a layer cannot be read.
+            throw;
+        }
+
         if (flattener is null)
         {
             RasterMetadata stored = Metadata(input, file, options);

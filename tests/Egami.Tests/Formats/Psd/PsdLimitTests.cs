@@ -319,7 +319,7 @@ public class PsdLimitTests
     internal sealed record Rec(
         int Width = 0, int Height = 0, (short Id, byte[] Data)[]? Channels = null, int Section = 0, bool Clipped = false, bool Hidden = false,
         (string Key, byte[] Data)[]? Blocks = null, (int Width, int Height, byte Color)? Mask = null, long? Length = null, long? Extra = null,
-        long? Ranges = null, byte[]? Tail = null, string Blend = "norm", byte Opacity = 255, uint[]? BlendIf = null, (int Width, int Height)? Real = null);
+        long? Ranges = null, byte[]? Tail = null, string Blend = "norm", byte Opacity = 255, uint[]? BlendIf = null, (int Width, int Height)? Real = null, byte MaskFlags = 0);
 
     internal static byte[] File(Rec[] layers, int width = 4, int height = 4, int depth = 8, int mode = 3, bool big = false, long? sections = null, byte[]? resources = null, byte[]? global = null)
     {
@@ -378,7 +378,7 @@ public class PsdLimitTests
                 }
                 else
                 {
-                    extra.Write([color, 0, 0, 0]);
+                    extra.Write([color, layer.MaskFlags, 0, 0]);
                 }
             }
             else

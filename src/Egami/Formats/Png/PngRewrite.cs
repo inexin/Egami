@@ -224,6 +224,23 @@ internal sealed class PngRewrite : RangeRewrite
     {
         List<TextEntry?> wanted = [.. text.Where(t => !(newXmp && (t.Key == "XML:com.adobe.xmp" || IsProfile(t, MetadataBlocks.Xmp)))
             && !(newExif && IsProfile(t, MetadataBlocks.Exif)) && !(newIptc && IsProfile(t, MetadataBlocks.Iptc)))];
+        // The wanted entries by entry and by key, each in their order, and the place of each key's first chunk among the text
+        // chunks: a file may hold very many, so none of these is found by looking through them all.
+        Dictionary<TextEntry, Queue<int>> byEntry = [];
+        for (int j = 0; j < wanted.Count; j++)
+        {
+            Queue(byEntry, wanted[j]!, j);
+        }
+
+        Dictionary<string, int> firstByKey = new(StringComparer.Ordinal);
+        for (int i = 0, n = 0; i < _chunks.Count; i++)
+        {
+            if (_chunks[i].Role.Text is TextEntry old)
+            {
+                firstByKey.TryAdd(old.Key, n++);
+            }
+        }
+
         List<int> unmatched = [];
         for (int i = 0; i < _chunks.Count; i++)
         {
@@ -233,8 +250,7 @@ internal sealed class PngRewrite : RangeRewrite
                 continue;
             }
 
-            int same = wanted.IndexOf(old);
-            if (same >= 0)
+            if (byEntry.TryGetValue(old, out Queue<int>? places) && places.TryDequeue(out int same))
             {
                 wanted[same] = null;
             }
@@ -247,15 +263,7 @@ internal sealed class PngRewrite : RangeRewrite
         PngDetails? details = Metadata.FormatDetails as PngDetails;
         List<Part> Encode(TextEntry entry)
         {
-            int at = -1;
-            for (int i = 0, n = 0; i < _chunks.Count && at < 0; i++)
-            {
-                if (_chunks[i].Role.Text is TextEntry old)
-                {
-                    at = old.Key == entry.Key ? n : -1;
-                    n++;
-                }
-            }
+            int at = firstByKey.GetValueOrDefault(entry.Key, -1);
 
             TextEntry? writable = PngWriter.Repaired(entry, details, out string? problem);
             if (problem is not null)
@@ -273,9 +281,18 @@ internal sealed class PngRewrite : RangeRewrite
             return [Part.New(chunk.ToArray())];
         }
 
+        Dictionary<string, Queue<int>> byKey = new(StringComparer.Ordinal);
+        for (int j = 0; j < wanted.Count; j++)
+        {
+            if (wanted[j] is TextEntry entry)
+            {
+                Queue(byKey, entry.Key, j);
+            }
+        }
+
         foreach (int i in unmatched)
         {
-            int same = wanted.FindIndex(t => t is not null && t.Key == _chunks[i].Role.Text!.Key);
+            int same = byKey.TryGetValue(_chunks[i].Role.Text!.Key, out Queue<int>? places) && places.TryDequeue(out int place) ? place : -1;
             replaced[i] = same >= 0 ? Encode(wanted[same]!) : [];
             if (same >= 0)
             {
@@ -290,6 +307,17 @@ internal sealed class PngRewrite : RangeRewrite
                 beforeData.AddRange(Encode(entry));
             }
         }
+    }
+
+    private static void Queue<TKey>(Dictionary<TKey, Queue<int>> queues, TKey key, int place)
+        where TKey : notnull
+    {
+        if (!queues.TryGetValue(key, out Queue<int>? places))
+        {
+            queues.Add(key, places = new Queue<int>());
+        }
+
+        places.Enqueue(place);
     }
 
     // Whether a text entry is a legacy "Raw profile type" copy of a metadata block.

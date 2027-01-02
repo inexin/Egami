@@ -319,9 +319,9 @@ internal static class PsdLayerReader
         if (planes.Mask is null)
         {
             // A mask over an empty rectangle is its default color everywhere: one pixel holds that when it hides anything.
-            bool empty = record.Size is not { Width: > 0, Height: > 0 } && record.DefaultColor != 255;
+            bool empty = record.Size is not { Width: > 0, Height: > 0 } && record.Outside != 255;
             return empty && Array.Exists(layer.Channels, c => c.Id == -2)
-                ? new PsdMask(OnePixel((byte)record.DefaultColor, file, input), new Rect(record.Left, record.Top, 1, 1), record.DefaultColor, record.Disabled, layer.UserMaskDensity / 255f, layer.UserMaskFeather)
+                ? new PsdMask(OnePixel((byte)record.Outside, file, input), new Rect(record.Left, record.Top, 1, 1), record.Outside, record.Disabled, layer.UserMaskDensity / 255f, layer.UserMaskFeather)
                 : null;
         }
 
@@ -333,10 +333,10 @@ internal static class PsdLayerReader
             if (layer.RealMask is PsdMaskRecord r && planes.RealMask is not null && r.Size.Width > 0 && r.Size.Height > 0)
             {
                 real = MaskPixels(planes.RealMask, r, file, input);
-                combined = new PsdMask(real, new Rect(r.Left, r.Top, r.Size.Width, r.Size.Height), r.DefaultColor, r.Disabled, 1, 0);
+                combined = new PsdMask(real, new Rect(r.Left, r.Top, r.Size.Width, r.Size.Height), r.Outside, r.Disabled, 1, 0);
             }
 
-            return new PsdMask(pixels, new Rect(record.Left, record.Top, record.Size.Width, record.Size.Height), record.DefaultColor, record.Disabled, layer.UserMaskDensity / 255f, layer.UserMaskFeather)
+            return new PsdMask(pixels, new Rect(record.Left, record.Top, record.Size.Width, record.Size.Height), record.Outside, record.Disabled, layer.UserMaskDensity / 255f, layer.UserMaskFeather)
             {
                 Real = combined,
             };
@@ -377,6 +377,14 @@ internal static class PsdLayerReader
         (int width, int height) = record.Size;
         Raster raster;
         int rowBytes = PsdChannels.RowBytes(width, file.Depth);
+        if (record.Inverted && file.Depth != 32)
+        {
+            for (int i = 0; i < plane.Length; i++)
+            {
+                plane[i] = (byte)~plane[i];
+            }
+        }
+
         switch (file.Depth)
         {
             case 16:
@@ -405,7 +413,8 @@ internal static class PsdLayerReader
                         ReadOnlySpan<byte> source = plane.AsSpan(y * rowBytes, rowBytes);
                         for (int x = 0; x < width; x++)
                         {
-                            row[x] = BinaryPrimitives.ReadSingleBigEndian(source[(4 * x)..]);
+                            float value = BinaryPrimitives.ReadSingleBigEndian(source[(4 * x)..]);
+                            row[x] = record.Inverted ? 1 - value : value;
                         }
                     }
 
