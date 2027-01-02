@@ -98,23 +98,13 @@ internal static class SvgResources
 
         if (header.EndsWith(";base64", StringComparison.OrdinalIgnoreCase))
         {
-            // Percent-escaped base64 (%2B for +) shows up in some files, line breaks (%0A) among the escapes too.
-            string raw = body.ToString();
-            if (raw.Contains('%', StringComparison.Ordinal))
+            // Percent-escaped base64 (%2B for +) shows up in some files. White space may fold a line anywhere, inside an
+            // escape too, and may itself be escaped (%0A).
+            string text = WithoutSpaces(body);
+            if (text.Contains('%', StringComparison.Ordinal))
             {
-                raw = Uri.UnescapeDataString(raw);
+                text = WithoutSpaces(Uri.UnescapeDataString(text));
             }
-
-            StringBuilder clean = new(raw.Length);
-            foreach (char c in raw)
-            {
-                if (!char.IsWhiteSpace(c))
-                {
-                    clean.Append(c);
-                }
-            }
-
-            string text = clean.ToString();
 
             int padding = text.Length % 4;
             if (padding != 0)
@@ -127,6 +117,20 @@ internal static class SvgResources
         }
 
         return PercentDecode(body);
+    }
+
+    private static string WithoutSpaces(ReadOnlySpan<char> text)
+    {
+        StringBuilder clean = new(text.Length);
+        foreach (char c in text)
+        {
+            if (!char.IsWhiteSpace(c))
+            {
+                clean.Append(c);
+            }
+        }
+
+        return clean.ToString();
     }
 
     /// <summary>

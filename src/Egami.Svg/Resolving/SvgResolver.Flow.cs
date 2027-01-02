@@ -71,7 +71,8 @@ internal sealed partial class SvgResolver
         Paragraph paragraph = Paragraph.Create(new RichText(text.ToString(), styleSpans), new ParagraphStyle
         {
             Align = textAlign,
-            DefaultStyle = styleSpans[0].Style,
+            // Each span carries its own features; the default's would be added to every span's.
+            DefaultStyle = styleSpans[0].Style with { Features = null },
             Fallback = Fonts.Fallback,
             Direction = rtl ? Egami.Fonts.Unicode.TextDirection.RightToLeft : Egami.Fonts.Unicode.TextDirection.LeftToRight,
         });
@@ -216,6 +217,13 @@ internal sealed partial class SvgResolver
         if (!span.Kerning)
         {
             features.Add(new FontFeature(new FontTag("kern"), 0));
+        }
+
+        // Letter spacing turns them off in the layout itself.
+        if (!span.Ligatures)
+        {
+            features.Add(new FontFeature(new FontTag("liga"), 0));
+            features.Add(new FontFeature(new FontTag("clig"), 0));
         }
 
         TextDecorationLines lines = (span.Underline is null ? 0 : TextDecorationLines.Underline) |

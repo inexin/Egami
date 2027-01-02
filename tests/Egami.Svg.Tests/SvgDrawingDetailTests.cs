@@ -198,6 +198,7 @@ public class SvgDrawingDetailTests
     [Theory]
     [InlineData("%0A")]
     [InlineData("%20")]
+    [InlineData("\n")]
     public void PercentEncodedBreaksInBase64DataAreWhiteSpace(string brk)
     {
         string data = PngBase64();
@@ -205,6 +206,63 @@ public class SvgDrawingDetailTests
         SvgDocument document = SvgDocument.Parse(Svg($"<image href='data:image/png;base64,{wrapped}' width='9' height='9'/>"));
         Assert.Empty(document.Warnings);
         Assert.Single(Nodes<SvgImage>(document));
+    }
+
+    [Fact]
+    public void AWhiteSpaceInsideAnEscapeInBase64DataIsPassedOver()
+    {
+        // The first character written as an escape, with a line fold between its two digits.
+        string data = PngBase64();
+        string hex = ((int)data[0]).ToString("X2", System.Globalization.CultureInfo.InvariantCulture);
+        string escaped = $"%{hex[0]}\n{hex[1]}{data[1..]}";
+        SvgDocument document = SvgDocument.Parse(Svg($"<image href='data:image/png;base64,{escaped}' width='9' height='9'/>"));
+        Assert.Empty(document.Warnings);
+        Assert.Single(Nodes<SvgImage>(document));
+    }
+
+    [Fact]
+    public void AnImageThatFailsInAMeasuringPassIsNotLoadedAgain()
+    {
+        int calls = 0;
+        SvgDocument document = LoadWith(
+            "<linearGradient id='g'><stop stop-color='red'/></linearGradient><defs><g id='a'><image href='x.png' width='4' height='4'/></g>"
+            + "<g id='b'><use href='#a'/><use href='#a'/><use href='#a'/></g></defs><use href='#b' fill='url(#g)'/>",
+            _ =>
+            {
+                calls++;
+                return null;
+            });
+        Assert.Equal(1, calls);
+        Assert.Contains(document.Warnings, w => w.Id == "Svg.ImageNotLoaded");
+    }
+
+    private static List<ushort> LastGlyphs(string body, int count) =>
+        [.. Nodes<SvgTextRun>(Load(body, 300)).SelectMany(r => Enumerable.Range(0, r.Run.Count).Select(i => r.Run.Glyphs[i])).TakeLast(count)];
+
+    [Theory]
+    [InlineData("font-variant:small-caps", "font-kerning:none")]
+    [InlineData("font-kerning:none", "font-variant:small-caps")]
+    public void EachSpanOfWrappedTextKeepsItsOwnFeatures(string first, string second)
+    {
+        string body = $"<text y='30' style='inline-size:280px'><tspan style='{first}'>ab </tspan><tspan style='{second}'>cd</tspan></text>";
+        Assert.Equal(LastGlyphs($"<text y='30' style='inline-size:280px'><tspan style='{second}'>cd</tspan></text>", 2), LastGlyphs(body, 2));
+    }
+
+    [Theory]
+    [InlineData("", 4)]
+    [InlineData("font-variant-ligatures: none;", 6)]
+    public void WrappedTextReadsFontVariantLigatures(string style, int glyphs) =>
+        Assert.Equal(glyphs, Nodes<SvgTextRun>(Load($"<text y='30' font-family='Noto Serif' style='{style}inline-size:90px'>office</text>")).Sum(r => r.Run.Count));
+
+    [Fact]
+    public void AnOuterUnderlineRunsOnAfterAnInnerFittedSpan()
+    {
+        SvgDocument document = Load(
+            "<text x='0' y='50' textLength='400' text-decoration='underline'><tspan textLength='50' lengthAdjust='spacingAndGlyphs'>ab</tspan>cd</text>",
+            500);
+        List<RectF> lines = [.. Nodes<SvgPath>(document).Select(p => p.Bounds).Where(b => b.Height < 2).OrderBy(b => b.X)];
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(lines[1].X, lines[0].Right, 1);
     }
 
     private static SvgDocument LoadWith(string body, Func<string, byte[]?> files, int width = 100, int height = 100) =>

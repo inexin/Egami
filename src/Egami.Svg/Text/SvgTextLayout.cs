@@ -41,6 +41,9 @@ internal static partial class SvgTextLayout
 
         /// <summary>The spacing after a textLength element's last character: part of the advance, not of its box or lines.</summary>
         public float Trailing;
+
+        /// <summary>Space an outer textLength added after what an inner one fitted, with the depth of its element.</summary>
+        public List<(int Depth, float Space)>? Gaps;
         public float Ascent;
         public float Descent;
         public bool HasRelativeShift;
@@ -130,26 +133,15 @@ internal static partial class SvgTextLayout
                     spanTransform = Matrix3x2.CreateTranslation(0, Baseline(span, vertical)) * spanTransform;
                 }
 
-                List<(float Width, Matrix3x2 Transform)> decorationSpans = DecorationSpans(members, s, clusters);
                 SvgTextFont font = span.Font;
-                Path? underline = null, overline = null, lineThrough = null;
-                if (decorationSpans.Count > 0)
-                {
-                    if (span.Underline is not null)
-                    {
-                        underline = Decoration(vertical ? font.Height / 2 : -font.UnderlinePosition, font, decorationSpans, spanTransform);
-                    }
 
-                    if (span.Overline is not null)
-                    {
-                        overline = Decoration(vertical ? -font.Height / 2 : -font.Ascent, font, decorationSpans, spanTransform);
-                    }
+                // A line's pieces depend on where it is declared: what space an outer textLength added belongs to it or not.
+                Path? Line(SvgTextDecoration? declared, float dy) =>
+                    declared is null ? null : Decoration(dy, font, DecorationSpans(members, s, clusters, declared.Depth), spanTransform);
 
-                    if (span.LineThrough is not null)
-                    {
-                        lineThrough = Decoration(vertical ? 0 : -font.LineThroughPosition, font, decorationSpans, spanTransform);
-                    }
-                }
+                Path? underline = Line(span.Underline, vertical ? font.Height / 2 : -font.UnderlinePosition);
+                Path? overline = Line(span.Overline, vertical ? -font.Height / 2 : -font.Ascent);
+                Path? lineThrough = Line(span.LineThrough, vertical ? 0 : -font.LineThroughPosition);
 
                 List<SvgPlacedGlyph> glyphs = [];
                 bool any = false;
@@ -681,8 +673,11 @@ internal static partial class SvgTextLayout
                         cluster.Advance += space;
                         cluster.TextLengthSpacing += space;
 
-                        // Space after what an inner element fitted is no part of that element's decoration line either.
-                        cluster.Trailing += space;
+                        // The element's last cluster has all its space in Trailing, below.
+                        if (space != 0 && i != own.Count - 1)
+                        {
+                            (cluster.Gaps ??= []).Add((length.Depth, space));
+                        }
                     }
                 }
             }
@@ -905,8 +900,12 @@ internal static partial class SvgTextLayout
     }
 
     /// <summary>The runs of a span's clusters one decoration line covers: a new one wherever dx, dy, rotate or a path breaks it.</summary>
-    private static List<(float Width, Matrix3x2 Transform)> DecorationSpans(SpanClusters members, int span, List<Cluster> clusters)
+    private static List<(float Width, Matrix3x2 Transform)> DecorationSpans(SpanClusters members, int span, List<Cluster> clusters, int declaredAt)
     {
+        // What a line leaves bare after its last cluster: the cluster's trailing space, and the space of outer textLength
+        // elements the line is declared inside of.
+        float Bare(Cluster c) => c.Trailing + (c.Gaps?.Where(g => g.Depth < declaredAt).Sum(g => g.Space) ?? 0);
+
         List<(float, Matrix3x2)> result = [];
         bool started = false;
         float width = 0;
@@ -921,7 +920,7 @@ internal static partial class SvgTextLayout
             if (started && (at != previous + 1 || cluster.HasRelativeShift))
             {
                 started = false;
-                result.Add((width - clusters[previous].Trailing, transform));
+                result.Add((width - Bare(clusters[previous]), transform));
             }
 
             if (!started)
@@ -940,7 +939,7 @@ internal static partial class SvgTextLayout
 
         if (started)
         {
-            result.Add((width - clusters[previous].Trailing, transform));
+            result.Add((width - Bare(clusters[previous]), transform));
         }
 
         return result;
