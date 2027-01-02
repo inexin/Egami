@@ -83,7 +83,7 @@ internal static class RunCommand
     /// <summary>Runs <c>run</c> from its raw arguments (everything after the word run).</summary>
     public static int Execute(CliSession session, string[] args)
     {
-        if (Array.IndexOf(args, "--list") is var list and >= 0 && args[..list].All(a => a.StartsWith('-')))
+        if (Array.IndexOf(args, "--list") is var list and >= 0 && OnlyOptions(args.AsSpan(0, list)))
         {
             ListSteps(session, args.Length > list + 1 ? args[list + 1] : null);
             return ExitCodes.Success;
@@ -200,6 +200,32 @@ internal static class RunCommand
         Batch.CheckOutputs(session, inputs, file => Runner.Outputs(session, file, plan, output));
         return Batch.Run(session, inputs, batch, InputSource.Each(input => Runner.Run(session, input, plan, output)));
     }
+
+    // Whether the words are run's own and the shared options, each with its value, and no input or step.
+    internal static bool OnlyOptions(ReadOnlySpan<string> args)
+    {
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (!args[i].StartsWith('-'))
+            {
+                return false;
+            }
+
+            (string name, string? inline) = SplitOption(args[i]);
+            if (inline is null && (name == "--slot" || TakesValue(name)
+                || (name == "--animate" && i + 1 < args.Length && double.TryParse(args[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out _))))
+            {
+                i++;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool TakesValue(string name) =>
+        (RunOptions.TryGetValue(name, out bool takes) || SaveOptions.TryGetValue(name, out takes) || RawOptions.Names.TryGetValue(name, out takes)
+            || SvgOptions.Names.TryGetValue(name, out takes) || VectorOptions.Names.TryGetValue(name, out takes) || LottieOptions.Names.TryGetValue(name, out takes))
+        && takes;
 
     /// <summary>Binds one parsed step.</summary>
     internal static PipelineItem Bind(ParsedStep step)
