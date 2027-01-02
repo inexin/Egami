@@ -707,10 +707,8 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             {
                 input = input with { HasBlack = true, Black = _black, BlackBitDepth = input.BitDepth };
             }
-            if (lossyDistance == 0)
-            {
-                input = input with { IntensityTarget = LosslessPeak(metadata, options) };
-            }
+            // The Modular frames keep the samples as they are, lossy or not, so both name the peak the same way.
+            input = input with { IntensityTarget = LosslessPeak(metadata, options) };
             byte[]? exif = strip || metadata.Exif is null ? null : metadata.Exif.ToBytes().ToArray();
             byte[]? xmp = strip || metadata.Xmp.IsEmpty ? null : metadata.Xmp.ToArray();
 
@@ -829,7 +827,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     }
 
     /// <summary>
-    /// Gets the cd/m² a lossless file's header names: for PQ and HLG what the HDR metadata says, else 10,000 and 1,000 as lossy
+    /// Gets the cd/m² a Modular file's header names: for PQ and HLG what the HDR metadata says, else 10,000 and 1,000 as lossy
     /// files name; 255 otherwise.
     /// </summary>
     private static float LosslessPeak(RasterMetadata metadata, WriterOptions options)
