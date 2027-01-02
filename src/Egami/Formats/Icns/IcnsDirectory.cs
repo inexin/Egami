@@ -162,19 +162,30 @@ internal sealed class IcnsDirectory
             {
                 ReadOnlySpan<byte> body = data.Slice(offset + HeaderLength, (int)length - HeaderLength);
                 Kind kind = Sniff(body, known.Kind);
+                // A PNG or JPEG 2000 entry's own size wins over its type's.
+                bool sized = false;
+                uint width = 0, height = 0;
                 if (kind == Kind.Png && body.Length >= 24)
                 {
-                    // A PNG entry's own size wins over its type's.
-                    uint width = BinaryPrimitives.ReadUInt32BigEndian(body[16..]);
-                    uint height = BinaryPrimitives.ReadUInt32BigEndian(body[20..]);
+                    sized = true;
+                    width = BinaryPrimitives.ReadUInt32BigEndian(body[16..]);
+                    height = BinaryPrimitives.ReadUInt32BigEndian(body[20..]);
+                }
+                else if (kind == Kind.Jpeg2000)
+                {
+                    sized = TryReadCodestreamSize(body, out width, out height);
+                }
+
+                if (sized)
+                {
                     if (width is 0 or > int.MaxValue || height is 0 or > int.MaxValue)
                     {
                         if (strict)
                         {
-                            throw new CorruptDataException(IcnsFormat.Info.Name, offset, $"The '{type}' element's PNG header gives the size {width}×{height}.");
+                            throw new CorruptDataException(IcnsFormat.Info.Name, offset, $"The '{type}' element's image header gives the size {width}×{height}.");
                         }
 
-                        directory.Warnings.Add("Icns.ElementCut", $"The '{type}' element's PNG header gives the size {width}×{height}; the element was skipped.", offset);
+                        directory.Warnings.Add("Icns.ElementCut", $"The '{type}' element's image header gives the size {width}×{height}; the element was skipped.", offset);
                         offset += (int)length;
                         continue;
                     }
@@ -267,6 +278,55 @@ internal sealed class IcnsDirectory
 
         // A type for PNG with other data is most likely ARGB without its tag; the decoder reports it if not.
         return usual == Kind.Png ? Kind.Argb : usual;
+    }
+
+    /// <summary>Reads the image's size from SIZ, which starts the codestream, raw or in a JP2 file's jp2c box (T.800 A.5.1, I.4).</summary>
+    private static bool TryReadCodestreamSize(ReadOnlySpan<byte> body, out uint width, out uint height)
+    {
+        width = height = 0;
+        ReadOnlySpan<byte> codestream = body;
+        while (!J2kCodestream.Matches(codestream))
+        {
+            if (codestream.Length < 8)
+            {
+                return false;
+            }
+
+            ulong length = BinaryPrimitives.ReadUInt32BigEndian(codestream);
+            int header = 8;
+            if (length == 1 && codestream.Length >= 16)
+            {
+                length = BinaryPrimitives.ReadUInt64BigEndian(codestream[8..]);
+                header = 16;
+            }
+
+            if (codestream[4..8].SequenceEqual("jp2c"u8))
+            {
+                codestream = codestream[header..];
+                if (!J2kCodestream.Matches(codestream))
+                {
+                    return false;
+                }
+            }
+            else if (length < (ulong)header || length > (ulong)codestream.Length)
+            {
+                return false;
+            }
+            else
+            {
+                codestream = codestream[(int)length..];
+            }
+        }
+
+        if (codestream.Length < 24)
+        {
+            return false;
+        }
+
+        // The image is the reference grid less the offset of its first pixel.
+        width = unchecked(BinaryPrimitives.ReadUInt32BigEndian(codestream[8..]) - BinaryPrimitives.ReadUInt32BigEndian(codestream[16..]));
+        height = unchecked(BinaryPrimitives.ReadUInt32BigEndian(codestream[12..]) - BinaryPrimitives.ReadUInt32BigEndian(codestream[20..]));
+        return true;
     }
 
     /// <summary>One image element and the masks that go with it.</summary>
