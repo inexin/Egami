@@ -535,7 +535,7 @@ public sealed partial class YuvRaster<TSample> : YuvRaster
     }
 
     internal static YuvRaster<TSample> WrapPlanes(
-        Memory<TSample> y, int yStride, Memory<TSample> u, int uStride, Memory<TSample> v, int vStride, Memory<TSample> a, int aStride, bool hasAlpha,
+        Memory<TSample> y, int yStride, Memory<TSample> u, int uStride, Memory<TSample> v, int vStride, Memory<TSample> alpha, int alphaStride, bool hasAlpha,
         int width, int height, ChromaFormat chromaFormat, int bitDepth, YuvColor color, IDisposable? owner, EgamiContext? context)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
@@ -555,7 +555,7 @@ public sealed partial class YuvRaster<TSample> : YuvRaster
             raster.V = WrapPlane(raster, v, vStride, cw, ch, nameof(v), nameof(vStride));
         }
 
-        raster.A = hasAlpha ? WrapPlane(raster, a, aStride, width, height, nameof(a), nameof(aStride)) : null;
+        raster.A = hasAlpha ? WrapPlane(raster, alpha, alphaStride, width, height, nameof(alpha), nameof(alphaStride)) : null;
         raster._owner = owner;
         return raster;
     }

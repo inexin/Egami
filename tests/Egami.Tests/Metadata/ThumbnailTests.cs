@@ -62,7 +62,7 @@ public class ThumbnailTests
         Assert.Throws<ArgumentOutOfRangeException>(() => other.SetThumbnail(raster, quality: 101));
     }
 
-    public static TheoryData<string> Steps() => ["flip", "flip-vertical", "rotate90", "rotate180", "rotate270", "rotate-any", "crop", "resize"];
+    public static TheoryData<string> Steps() => ["flip", "flip-vertical", "rotate90", "rotate180", "rotate270", "rotate-any", "crop", "resize", "pad"];
 
     [Theory]
     [MemberData(nameof(Steps))]
@@ -74,14 +74,12 @@ public class ThumbnailTests
         Assert.True(raster.Metadata.Exif.Thumbnail.IsEmpty);
     }
 
-    [Theory]
-    [InlineData("pad")]
-    [InlineData("brightness")]
-    public void OthersKeepIt(string step)
+    [Fact]
+    public void PixelOnlyStepsKeepIt()
     {
         using Raster raster = Raster.Load(MetadataCorpus.Bytes("synthetic/subject-point.jpg"));
         raster.Metadata.Exif!.SetThumbnail(raster);
-        raster.Apply(ops => _ = step == "pad" ? ops.Pad(700, 500, new Rgba8(0, 0, 0, 255)) : ops.Brightness(1.1f), TestContext.Current.CancellationToken);
+        raster.Apply(ops => ops.Brightness(1.1f), TestContext.Current.CancellationToken);
         Assert.False(raster.Metadata.Exif.Thumbnail.IsEmpty);
     }
 
@@ -94,6 +92,7 @@ public class ThumbnailTests
         "rotate270" => ops.Rotate(270),
         "rotate-any" => ops.Rotate(17),
         "crop" => ops.Crop(new Rect(10, 10, 100, 100)),
+        "pad" => ops.Pad(700, 500, new Rgba8(0, 0, 0, 255)),
         _ => ops.Resize(320, 240),
     };
 }

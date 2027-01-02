@@ -361,7 +361,8 @@ internal sealed class ResizeWeights : IDisposable
         {
             for (int i = 0; i < size; i++)
             {
-                first[i] = Math.Clamp((int)Math.Floor(offset + ((i + 0.5) / scale)), low, high);
+                // Multiplied first: exact for a whole-pixel span, so a sample on a pixel edge is not put just short of it.
+                first[i] = Math.Clamp((int)Math.Floor(offset + ((i + 0.5) * extent / size)), low, high);
                 count[i] = 1;
             }
 

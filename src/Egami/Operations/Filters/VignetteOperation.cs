@@ -183,6 +183,9 @@ internal sealed class VignetteOperation : IRasterOperation, Scopes.IAreaStep
         (float a, float b, float sigma) = Shape(width, height);
         float invA2 = 1 / (a * a), invB2 = 1 / (b * b);
         Vector2 center = _center ?? new Vector2(width * 0.5f, height * 0.5f);
+
+        // Past this every pixel is far outside the ellipse, and squared distances still fit in a float.
+        center = Vector2.Clamp(center, new Vector2(-1e9f), new Vector2(1e9f));
         float ca = _color.A / 255f;
         Vector4 color = new Vector4(_color.R / 255f, _color.G / 255f, _color.B / 255f, 1) * ca;
         RowConverter<TPixel> converter = new(null, inksAsRgb: true);

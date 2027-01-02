@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.CompilerServices;
 
 using Egami.Operations.Geometry;
 using Egami.Pixels;
@@ -103,13 +104,13 @@ internal sealed class PosterizeOperation(int levels, DitherMode dither) : IRaste
 
         float Round(float v, float offset)
         {
-            return MathF.Floor((Math.Clamp(v, 0f, 1f) * n) + 0.5f + offset) is float q ? Math.Clamp(q, 0, n) / n : 0;
+            return MathF.Floor((Unit(v) * n) + 0.5f + offset) is float q ? Math.Clamp(q, 0, n) / n : 0;
         }
 
         float Diffuse(float v, int x, int c, Span<float> current, Span<float> next)
         {
             int at = ((x + 1) * 3) + c;
-            float wanted = Math.Clamp(v + current[at], 0f, 1f);
+            float wanted = Unit(v + current[at]);
             float chosen = MathF.Floor((wanted * n) + 0.5f) / n;
             float error = wanted - chosen;
             current[at + 3] += error * (7f / 16);
@@ -129,7 +130,7 @@ internal sealed class PosterizeOperation(int levels, DitherMode dither) : IRaste
     {
         int width = input.Source.Width, height = input.Source.Height;
         float n = levels - 1;
-        float Level(float v) => Math.Clamp(MathF.Floor((Math.Clamp(v, 0f, 1f) * n) + 0.5f), 0, n) / n;
+        float Level(float v) => Math.Clamp(MathF.Floor((Unit(v) * n) + 0.5f), 0, n) / n;
         if (DitherKernels.Ordered(dither) is (byte[] map, int size))
         {
             int cells = size * size;
@@ -238,7 +239,7 @@ internal sealed class PosterizeOperation(int levels, DitherMode dither) : IRaste
                         }
 
                         ref float v = ref c == 0 ? ref p.R : ref c == 1 ? ref p.G : ref p.B;
-                        float wanted = Math.Clamp(v + correction, 0f, 1f);
+                        float wanted = Unit(v + correction);
                         v = Math.Clamp(MathF.Floor((wanted * n) + 0.5f), 0, n) / n;
                         errors[(head * 3) + c] = wanted - v;
                     }
@@ -282,7 +283,7 @@ internal sealed class PosterizeOperation(int levels, DitherMode dither) : IRaste
                     for (int c = 0; c < 3; c++)
                     {
                         ref float v = ref c == 0 ? ref p.R : ref c == 1 ? ref p.G : ref p.B;
-                        float wanted = Math.Clamp(v + pending[row + (x * 3) + c], 0f, 1f);
+                        float wanted = Unit(v + pending[row + (x * 3) + c]);
                         v = Math.Clamp(MathF.Floor((wanted * n) + 0.5f), 0, n) / n;
                         float error = wanted - v;
                         foreach ((int dx, int dy, double weight) in taps)
@@ -306,4 +307,8 @@ internal sealed class PosterizeOperation(int levels, DitherMode dither) : IRaste
             ArrayPool<float>.Shared.Return(pending);
         }
     }
+
+    /// <summary>Returns <paramref name="v"/> held to 0..1, with NaN read as 0, so that it cannot spread with the error.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float Unit(float v) => v > 0 ? (v < 1 ? v : 1) : 0;
 }

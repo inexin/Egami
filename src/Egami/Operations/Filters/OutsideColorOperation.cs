@@ -29,9 +29,10 @@ internal sealed class OutsideColorOperation(IRasterOperation blur, (int X, int Y
         int wide = left + ((width + block - 1) / block * block) + Border(dx, reachX);
         int tall = top + ((height + block - 1) / block * block) + Border(dy, reachY);
         PixelPlane<TPixel> padded = ScopeRunner.Scratch(input, wide, tall);
-        PixelPlane<TPixel> blurred = ScopeRunner.Scratch(input, wide, tall);
+        PixelPlane<TPixel>? scratch = null;
         try
         {
+            PixelPlane<TPixel> blurred = scratch = ScopeRunner.Scratch(input, wide, tall);
             TPixel fill = TPixel.FromRgba8(color);
             for (int y = 0; y < tall; y++)
             {
@@ -50,7 +51,7 @@ internal sealed class OutsideColorOperation(IRasterOperation blur, (int X, int Y
         finally
         {
             padded.Dispose();
-            blurred.Dispose();
+            scratch?.Dispose();
         }
     }
 

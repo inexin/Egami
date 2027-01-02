@@ -139,7 +139,7 @@ internal sealed class MaskCoverage
                     MaskChannel.Blue => p.B,
                     _ => (0.2126f * p.R) + (0.7152f * p.G) + (0.0722f * p.B),
                 };
-                v = Math.Clamp(v, 0f, 1f);
+                v = Scale.Clamp(v);
                 part[i] = _inverted ? 1f - v : v;
             }
         }

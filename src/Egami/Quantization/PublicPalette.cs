@@ -211,9 +211,13 @@ public static class Palettes
         ArgumentOutOfRangeException.ThrowIfLessThan(red, 2);
         ArgumentOutOfRangeException.ThrowIfLessThan(green, 2);
         ArgumentOutOfRangeException.ThrowIfLessThan(blue, 2);
-        if ((long)red * green * blue > 256)
+        // No level count above 64 fits in 256 colors beside two others; checked first, so that the product cannot overflow.
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(red, 64);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(green, 64);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(blue, 64);
+        if (red * green * blue > 256)
         {
-            throw new ArgumentOutOfRangeException(nameof(red), $"The cube has {(long)red * green * blue} colors; a palette holds at most 256.");
+            throw new ArgumentOutOfRangeException(nameof(red), $"The cube has {red * green * blue} colors; a palette holds at most 256.");
         }
 
         List<Rgba8> colors = [];

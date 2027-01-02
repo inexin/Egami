@@ -128,7 +128,7 @@ public class AutoOrientTests(ITestOutputHelper output)
 
         using Raster<Rgb8> padded = raster.Derive(ops => ops.Pad(50, 50), TestContext.Current.CancellationToken);
         Assert.Equal((50L, 50L), Dimensions(padded));
-        Assert.False(padded.Metadata.Exif!.Thumbnail.IsEmpty);
+        Assert.True(padded.Metadata.Exif!.Thumbnail.IsEmpty);
 
         using Raster<Rgb8> resized = raster.Derive(ops => ops.Resize(80, 60), TestContext.Current.CancellationToken);
         Assert.Equal((80L, 60L), Dimensions(resized));

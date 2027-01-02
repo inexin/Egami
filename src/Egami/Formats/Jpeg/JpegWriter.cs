@@ -87,12 +87,19 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
 
         EncodeStart<Rgb8> start = new(planes.Width, planes.Height, planes.Metadata, options, planes.Context, whole: null, seekable: false);
         using Encoder<Rgb8> encoder = new(start, options, planes);
-        using JpegBitWriter writer = new(output);
+        byte[]? map = GainMapImage(planes.Metadata, options, planes.Width, planes.Height, planes.Context, out ReadOnlyMemory<byte>? xmp);
+        using MemoryStream? image = map is null ? null : new MemoryStream();
+        using JpegBitWriter writer = new(image ?? output);
         writer.Marker(JpegMarker.Soi);
         encoder.WriteIdentification(writer, options.StripMetadata ? null : planes.Metadata.Resolution);
         if (!options.StripMetadata)
         {
-            WriteMetadata(writer, planes.Metadata, options.ProfileToWrite(planes.Metadata, !encoder.IsColor));
+            WriteMetadata(writer, planes.Metadata, options.ProfileToWrite(planes.Metadata, !encoder.IsColor), planes.Context, xmp);
+        }
+
+        if (map is not null)
+        {
+            WriteGainMapIndex(writer);
         }
 
         encoder.WriteHeaders(writer);
@@ -103,6 +110,57 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
         encoder.EndScan(writer);
         writer.Marker(JpegMarker.Eoi);
         writer.Flush();
+        if (image is not null && map is not null)
+        {
+            AppendGainMap(output, image, map);
+        }
+    }
+
+    /// <summary>
+    /// Returns the gain map image to append after the base image, with the XMP the base image then takes, or null when the
+    /// save carries none: no map, one the options leave out, or one that no longer fits the picture.
+    /// </summary>
+    private static byte[]? GainMapImage(RasterMetadata metadata, JpegWriterOptions jpeg, int width, int height, EgamiContext context, out ReadOnlyMemory<byte>? xmp)
+    {
+        xmp = null;
+        if (jpeg.StripMetadata || !jpeg.KeepGainMap || metadata.GainMap is not Colors.GainMap gainMap)
+        {
+            return null;
+        }
+
+        if (jpeg.Arithmetic)
+        {
+            SaveLosses.Report(context, "Save.GainMapDropped", "An arithmetic-coded JPEG carries no gain map, since no HDR viewer decodes its base image; the image was written as its SDR base.");
+            return null;
+        }
+
+        if (!JpegGainMapWriter.Fits(gainMap, width, height))
+        {
+            SaveLosses.Report(context, "Save.GainMapDropped", $"The gain map is {gainMap.Width} × {gainMap.Height}, which no longer fits the {width} × {height} image; the image was written as its SDR base.");
+            return null;
+        }
+
+        byte[] map = JpegGainMapWriter.MapImage(gainMap, context);
+        xmp = JpegGainMapWriter.BaseXmp(metadata.XmpData, map.Length);
+        return map;
+    }
+
+    /// <summary>Writes the base image's gain map markers, the MPF index with zero sizes until the base image's length is known.</summary>
+    private static void WriteGainMapIndex(JpegBitWriter writer)
+    {
+        Segment(writer, JpegMarker.App2, [.. JpegGainMap.IsoId, .. JpegGainMapWriter.IsoVersion]);
+        writer.Raw(JpegGainMapWriter.Mpf(0, 0, 0));
+    }
+
+    /// <summary>Fills in the base image's MPF index and writes it, then the gain map image.</summary>
+    private static void AppendGainMap(Stream output, MemoryStream image, byte[] map)
+    {
+        byte[] bytes = image.GetBuffer();
+        int length = (int)image.Length;
+        int at = bytes.AsSpan(0, length).IndexOf(JpegGainMapWriter.Mpf(0, 0, 0));
+        JpegGainMapWriter.Mpf(length, at + 8, map.Length).CopyTo(bytes, at);
+        output.Write(bytes, 0, length);
+        output.Write(map);
     }
 
     /// <summary>
@@ -127,24 +185,8 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
             SaveKeeps alpha = jpeg.Background is null ? SaveKeeps.None : SaveKeeps.Alpha;
             SaveKeeps wide = jpeg.Precision == 12 ? SaveKeeps.Wide : SaveKeeps.None;
             SaveLosses.Report(start, "JPEG", alpha | wide | SaveKeeps.Cmyk | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Iptc | SaveKeeps.Icc | SaveKeeps.Comment | SaveKeeps.Resolution | SaveKeeps.GainMap);
-            ReadOnlyMemory<byte>? xmp = null;
-            if (!jpeg.StripMetadata && jpeg.KeepGainMap && start.Metadata.GainMap is Colors.GainMap gainMap)
-            {
-                if (jpeg.Arithmetic)
-                {
-                    SaveLosses.Report(start.Context, "Save.GainMapDropped", "An arithmetic-coded JPEG carries no gain map, since no HDR viewer decodes its base image; the image was written as its SDR base.");
-                }
-                else if (JpegGainMapWriter.Fits(gainMap, start.Width, start.Height))
-                {
-                    _map = JpegGainMapWriter.MapImage(gainMap, start.Context);
-                    _base = new MemoryStream();
-                    xmp = JpegGainMapWriter.BaseXmp(start.Metadata.XmpData, _map.Length);
-                }
-                else
-                {
-                    SaveLosses.Report(start.Context, "Save.GainMapDropped", $"The gain map is {gainMap.Width} × {gainMap.Height}, which no longer fits the {start.Width} × {start.Height} image; the image was written as its SDR base.");
-                }
-            }
+            _map = GainMapImage(start.Metadata, jpeg, start.Width, start.Height, start.Context, out ReadOnlyMemory<byte>? xmp);
+            _base = _map is null ? null : new MemoryStream();
 
             if (jpeg.ColorType == JpegColorType.Auto)
             {
@@ -162,9 +204,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
 
             if (_map is not null)
             {
-                // The MPF index is written with zero sizes and filled in once the base image's length is known.
-                Segment(_writer, JpegMarker.App2, [.. JpegGainMap.IsoId, .. JpegGainMapWriter.IsoVersion]);
-                _writer.Raw(JpegGainMapWriter.Mpf(0, 0, 0));
+                WriteGainMapIndex(_writer);
             }
 
             _encoder.WriteHeaders(_writer);
@@ -191,12 +231,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
             _writer.Flush();
             if (_base is not null && _map is not null)
             {
-                byte[] image = _base.GetBuffer();
-                int length = (int)_base.Length;
-                int at = image.AsSpan(0, length).IndexOf(JpegGainMapWriter.Mpf(0, 0, 0));
-                JpegGainMapWriter.Mpf(length, at + 8, _map.Length).CopyTo(image, at);
-                _output.Write(image, 0, length);
-                _output.Write(_map);
+                AppendGainMap(_output, _base, _map);
             }
         }
 

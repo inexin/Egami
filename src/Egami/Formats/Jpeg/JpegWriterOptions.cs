@@ -53,6 +53,8 @@ public enum JpegColorType
 /// </example>
 public sealed class JpegWriterOptions : WriterOptions
 {
+    private ChromaSubsampling _subsampling;
+
     private readonly int _quality = 75;
     private readonly int _restartInterval;
     private readonly int _precision = 8;
@@ -77,7 +79,7 @@ public sealed class JpegWriterOptions : WriterOptions
     }
 
     /// <summary>Gets the chroma subsampling. Defaults to <see cref="ChromaSubsampling.Subsample420"/> (4:2:0). Ignored for gray output.</summary>
-    public ChromaSubsampling Subsampling { get; init; }
+    public ChromaSubsampling Subsampling { get => _subsampling; init => _subsampling = value; }
 
     /// <summary>
     /// Gets a value indicating whether to build Huffman tables for this image in a second pass instead of using the standard ones:
@@ -193,4 +195,12 @@ public sealed class JpegWriterOptions : WriterOptions
     /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Hdr.cs" region="gain-map-write"/>
     /// </example>
     public Colors.GainMapOptions? GainMap { get; init; }
+
+    /// <summary>Returns these options with another chroma subsampling.</summary>
+    internal JpegWriterOptions With(ChromaSubsampling subsampling)
+    {
+        JpegWriterOptions copy = (JpegWriterOptions)MemberwiseClone();
+        copy._subsampling = subsampling;
+        return copy;
+    }
 }

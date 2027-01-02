@@ -410,20 +410,22 @@ internal sealed class CannyOperation : IRasterOperation, INeedsNewPlane, Scopes.
     }
 
     /// <summary><see cref="Trace"/> on marks in one block of memory, row after row: neighbours are found by index.</summary>
-    private static void TraceFlat(Span<byte> marks, int width, int height, ref int[] stack, CancellationToken ct)
+    internal static void TraceFlat(Span<byte> marks, int width, int height, ref int[] stack, CancellationToken ct)
     {
+        int traced = 0;
         for (int i = Next(marks, -1); i >= 0; i = Next(marks, i))
         {
-            if (i % (width * 64) == 0)
-            {
-                ct.ThrowIfCancellationRequested();
-            }
-
             marks[i] = Edge;
             int count = 0;
             stack[count++] = i;
             while (count > 0)
             {
+                // Counted in pixels traced, the first one included, so neither the image's width nor an edge's place matters.
+                if ((traced++ & 4095) == 0)
+                {
+                    ct.ThrowIfCancellationRequested();
+                }
+
                 int at = stack[--count];
                 int py = at / width, px = at - (py * width);
                 int u0 = px > 0 ? -1 : 0, u1 = px < width - 1 ? 1 : 0;

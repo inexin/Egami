@@ -399,7 +399,10 @@ public static class Warps
                 outer = top;
             }
 
-            // The bounding box of the arc: its four corners and the points of its outer edge that point straight along an axis.
+            // A ring with no width (a one-row picture, or equal radii) would show nothing; it is a pixel wide.
+            thickness = thickness == 0 ? 1 : thickness;
+
+            // The bounding box of the arc: its four corners and the points of its farther edge that point straight along an axis.
             double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
             void Add(double x, double y)
             {
@@ -418,9 +421,11 @@ public static class Warps
             // Past a few turns every axis point lies on the arc, and stepping through each turn would take for ever.
             double from = span > 8 * Math.PI ? 0 : center - (span / 2);
             double to = span > 8 * Math.PI ? 2 * Math.PI : center + (span / 2);
+            // A bottom radius above the top one turns the ring inside out, and the far edge is the bottom's.
+            double far = Math.Max(outer, outer - thickness);
             for (double a = Math.Ceiling(from / (Math.PI / 2)) * (Math.PI / 2); a < to; a += Math.PI / 2)
             {
-                Add(outer * Math.Cos(a), outer * Math.Sin(a));
+                Add(far * Math.Cos(a), far * Math.Sin(a));
             }
 
             double left = Math.Floor(minX - 0.5), top0 = Math.Floor(minY - 0.5);

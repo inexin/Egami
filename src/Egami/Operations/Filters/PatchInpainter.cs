@@ -29,7 +29,7 @@ internal sealed class PatchInpainter : IDisposable
 
     // A pixel's state: known from the start (a source pixel), in the hole and not yet filled, or filled.
     private const byte Known = 0;
-    private const byte Unfilled = 1;
+    internal const byte Unfilled = 1;
     private const byte Filled = 2;
 
     /// <summary>The window, in pixels each way, a guided search covers on a finer level before it widens.</summary>
@@ -254,7 +254,7 @@ internal sealed class PatchInpainter : IDisposable
                 target.AsSpan(end, priors).CopyTo(target.AsSpan(count));
                 Costs costs = new(count, coarser is null ? (count + priors) * DistanceWeight : 0);
                 int source = Search(level, coarser, px, py, depth, relative.AsSpan(0, count + priors), target.AsSpan(0, count + priors), costs);
-                Copy(level, p, source);
+                Copy(level, p, source, _patch);
                 _lastTarget = p;
                 _lastSource = source;
 
@@ -348,9 +348,26 @@ internal sealed class PatchInpainter : IDisposable
 
         float length = MathF.Sqrt((nx * nx) + (ny * ny));
         float data = length > 0 ? Math.Abs((ix * nx) + (iy * ny)) / length : 0;
+
+        // Infinite samples give no usable gradient; the priority must stay a number, or the pixel is never filled.
+        data = float.IsFinite(data) ? data : 0;
         float priority = sum / (_patch * _patch) * (data + 1e-3f);
         level.Confidence[(py * width) + px] = priority;
         return priority;
+    }
+
+    /// <summary>The least mean confidence taken as it is; far from the smallest float, so products with it stay normal.</summary>
+    private const float LeastConfidence = 1e-30f;
+
+    /// <summary>
+    /// The confidence a patch gives the pixels copied into it: the mean over the patch. Deep in a large hole the mean would
+    /// underflow to 0 and leave no order, so below <see cref="LeastConfidence"/> it falls by a thousandth a step from the highest
+    /// confidence in the patch instead.
+    /// </summary>
+    internal static float Confidence(float sum, float highest, int area)
+    {
+        float mean = sum / area;
+        return mean >= LeastConfidence ? mean : Math.Min(highest, LeastConfidence) * 0.999f;
     }
 
     private static float Luminance(ReadOnlySpan<float> values, int i)
@@ -359,13 +376,13 @@ internal sealed class PatchInpainter : IDisposable
     }
 
     /// <summary>Copies the source patch's pixels into the target patch's unfilled ones, which take the target's confidence.</summary>
-    private void Copy(Level level, int p, int q)
+    internal static void Copy(Level level, int p, int q, int patch)
     {
-        int width = level.Width, height = level.Height, half = _half, px = p % width, py = p / width;
+        int width = level.Width, height = level.Height, half = patch / 2, px = p % width, py = p / width;
         Span<byte> state = level.State.AsSpan(0, width * height);
         Span<Vector128<float>> pixels = MemoryMarshal.Cast<float, Vector128<float>>(level.Values.AsSpan(0, width * height * 4));
         Span<float> confidence = level.Confidence.AsSpan(0, width * height);
-        float c = 0;
+        float sum = 0, highest = 0;
         for (int y = Math.Max(py - half, 0); y <= Math.Min(py + half, height - 1); y++)
         {
             for (int x = Math.Max(px - half, 0); x <= Math.Min(px + half, width - 1); x++)
@@ -373,12 +390,13 @@ internal sealed class PatchInpainter : IDisposable
                 int i = (y * width) + x;
                 if (state[i] != Unfilled)
                 {
-                    c += confidence[i];
+                    sum += confidence[i];
+                    highest = Math.Max(highest, confidence[i]);
                 }
             }
         }
 
-        c /= _patch * _patch;
+        float c = Confidence(sum, highest, patch * patch);
         int shift = q - p, sx = (q % width) - px, sy = (q / width) - py;
         for (int y = Math.Max(py - half, 0); y <= Math.Min(py + half, height - 1); y++)
         {
@@ -392,8 +410,8 @@ internal sealed class PatchInpainter : IDisposable
                     state[i] = Filled;
                     if (level.Offsets)
                     {
-                        level.OffsetX[i] = (short)sx;
-                        level.OffsetY[i] = (short)sy;
+                        level.OffsetX[i] = sx;
+                        level.OffsetY[i] = sy;
                     }
                 }
             }
@@ -648,12 +666,12 @@ internal sealed class PatchInpainter : IDisposable
     }
 
     /// <summary>One level of the pyramid: premultiplied values, states, confidences, and the offsets its fill copied from.</summary>
-    private sealed class Level : IDisposable
+    internal sealed class Level : IDisposable
     {
         /// <summary>The longest array taken from the shared pool, a power of two so that no array rented is longer.</summary>
         private const int PooledLength = 1 << 24;
 
-        private Level(int width, int height)
+        internal Level(int width, int height)
         {
             Width = width;
             Height = height;
@@ -690,15 +708,15 @@ internal sealed class PatchInpainter : IDisposable
             {
                 if (value && OffsetX.Length == 0)
                 {
-                    OffsetX = Rent<short>(Width * Height);
-                    OffsetY = Rent<short>(Width * Height);
+                    OffsetX = Rent<int>(Width * Height);
+                    OffsetY = Rent<int>(Width * Height);
                 }
             }
         }
 
-        internal short[] OffsetX { get; private set; } = [];
+        internal int[] OffsetX { get; private set; } = [];
 
-        internal short[] OffsetY { get; private set; } = [];
+        internal int[] OffsetY { get; private set; } = [];
 
         /// <summary>Loads the picture as premultiplied values and marks the hole.</summary>
         internal static Level Load<TPixel>(OperationInput<TPixel> input, RowConverter<TPixel> converter, HoleMap holes)
@@ -706,24 +724,32 @@ internal sealed class PatchInpainter : IDisposable
         {
             int width = input.Source.Width, height = input.Source.Height;
             Level level = new(width, height);
-            float[] values = level.Values;
-            RowRunner.Run(height, (long)width * 16, input.Context.MaxParallelism, (start, end) =>
+            try
             {
-                for (int y = start; y < end; y++)
+                float[] values = level.Values;
+                RowRunner.Run(height, (long)width * 16, input.Context.MaxParallelism, (start, end) =>
                 {
-                    converter.Load(input.Source.Row(y), values.AsSpan(y * width * 4, width * 4));
+                    for (int y = start; y < end; y++)
+                    {
+                        converter.Load(input.Source.Row(y), values.AsSpan(y * width * 4, width * 4));
+                    }
+                }, input.CancellationToken);
+                Span<byte> state = level.State.AsSpan(0, width * height);
+                state.Clear();
+                Rect box = holes.Box;
+                for (int r = 0; r < holes.RunCount; r++)
+                {
+                    state.Slice(((box.Y + holes.RunY[r]) * width) + box.X + holes.RunX0[r], holes.RunX1[r] - holes.RunX0[r]).Fill(Unfilled);
                 }
-            }, input.CancellationToken);
-            Span<byte> state = level.State.AsSpan(0, width * height);
-            state.Clear();
-            Rect box = holes.Box;
-            for (int r = 0; r < holes.RunCount; r++)
-            {
-                state.Slice(((box.Y + holes.RunY[r]) * width) + box.X + holes.RunX0[r], holes.RunX1[r] - holes.RunX0[r]).Fill(Unfilled);
-            }
 
-            level.SetConfidence();
-            return level;
+                level.SetConfidence();
+                return level;
+            }
+            catch
+            {
+                level.Dispose();
+                throw;
+            }
         }
 
         /// <summary>The next level up: half the size, each pixel the mean of its known children, and in the hole if any child is.</summary>

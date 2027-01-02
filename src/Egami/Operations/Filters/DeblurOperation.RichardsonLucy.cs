@@ -259,7 +259,7 @@ internal sealed partial class DeblurOperation
             Span<float> row = _row.AsSpan(0, (hi - lo + 1) * 4);
             for (int ty = 0; ty < _height; ty++)
             {
-                opaque &= _converter.Load(source.Row(Reflect(y0 - m + ty, imageHeight))[lo..(hi + 1)], row);
+                opaque &= LoadFinite(_converter, source.Row(Reflect(y0 - m + ty, imageHeight))[lo..(hi + 1)], row);
                 Span<float> target = _picture.AsSpan((ty * _stride) + (p * 4), _width * 4);
                 for (int tx = 0; tx < _width; tx++)
                 {

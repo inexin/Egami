@@ -42,7 +42,7 @@ public sealed class PointSpread
     {
         get
         {
-            if (Math.Abs(x) > Radius || Math.Abs(y) > Radius)
+            if (x < -Radius || x > Radius || y < -Radius || y > Radius)
             {
                 return 0;
             }
@@ -227,7 +227,7 @@ public sealed class PointSpread
     /// <param name="kernel">The kernel, at most 81 on a side.</param>
     /// <returns>The spread.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="kernel"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">The kernel is wider or taller than 81, or a weight over the divisor is negative, or they add up to 0.</exception>
+    /// <exception cref="ArgumentException">The kernel is wider or taller than 81, or a weight over the divisor is negative or not finite, or they add up to 0.</exception>
     public static PointSpread FromKernel(ConvolutionKernel kernel)
     {
         ArgumentNullException.ThrowIfNull(kernel);
@@ -245,9 +245,9 @@ public sealed class PointSpread
             for (int x = 0; x < kernel.Width; x++)
             {
                 float w = kernel[x, y] / kernel.Divisor;
-                if (!(w >= 0))
+                if (!(w >= 0 && float.IsFinite(w)))
                 {
-                    throw new ArgumentException("A point spread's weights must not be negative.", nameof(kernel));
+                    throw new ArgumentException("A point spread's weights over the divisor must be finite and not negative.", nameof(kernel));
                 }
 
                 // The weight at offset d reads the pixel at +d, so a point's light lands at −d.

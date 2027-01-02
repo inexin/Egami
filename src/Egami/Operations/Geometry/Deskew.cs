@@ -18,6 +18,9 @@ internal static class SkewDetector
     /// <summary>The coarse search step and the fine one around the best coarse angle, in degrees.</summary>
     private const double Coarse = 0.5, Fine = 0.05;
 
+    /// <summary>The fewest coarse steps to each side that structure is judged over, whatever the widest tilt asked for is.</summary>
+    private const int JudgedSteps = 10;
+
     /// <summary>Returns the tilt in degrees clockwise, or 0 when no angle stands out from level.</summary>
     internal static double Detect<TPixel>(PixelPlane<TPixel> plane, double maxAngle, CancellationToken cancellationToken)
         where TPixel : unmanaged, IPixelType<TPixel>
@@ -33,10 +36,10 @@ internal static class SkewDetector
                 return 0;
             }
 
-            int steps = (int)Math.Round(maxAngle / Coarse);
+            int steps = (int)Math.Round(maxAngle / Coarse), judged = Math.Max(steps, JudgedSteps);
             double best = 0, bestScore = double.MinValue, level = 0;
-            List<double> scores = new(2 * steps + 1);
-            for (int i = -steps; i <= steps; i++)
+            List<double> scores = new((2 * judged) + 1);
+            for (int i = -judged; i <= judged; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 double angle = i * Coarse;
@@ -47,7 +50,7 @@ internal static class SkewDetector
                     level = score;
                 }
 
-                if (score > bestScore)
+                if (score > bestScore && Math.Abs(i) <= steps)
                 {
                     (best, bestScore) = (angle, score);
                 }
@@ -56,7 +59,9 @@ internal static class SkewDetector
             // Structure shows as one angle standing well above the rest; noise and pictures score about the same everywhere.
             scores.Sort();
             double median = scores[scores.Count / 2];
-            if (!(bestScore > median * 1.25))
+            // With a narrow range the tilt may lie between the coarse angles searched, so it is judged after the fine search.
+            bool narrow = steps < judged;
+            if (!narrow && !(bestScore > median * 1.25))
             {
                 return 0;
             }
@@ -69,6 +74,11 @@ internal static class SkewDetector
                 {
                     (best, bestScore) = (angle, score);
                 }
+            }
+
+            if (narrow && !(bestScore > median * 1.25))
+            {
+                return 0;
             }
 
             best = Math.Clamp(Math.Round(best / Fine) * Fine, -maxAngle, maxAngle);

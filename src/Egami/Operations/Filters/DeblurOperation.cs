@@ -129,6 +129,29 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
         }, input.CancellationToken);
     }
 
+    /// <summary>
+    /// Loads a row with NaN and infinite float samples read as 0, so one of them reaches only the tiles that read it and does not
+    /// enter the whole picture's statistics.
+    /// </summary>
+    private static bool LoadFinite<TPixel>(RowConverter<TPixel> converter, ReadOnlySpan<TPixel> source, Span<float> values)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        bool opaque = converter.Load(source, values);
+        if (RowConverter<TPixel>.Floating)
+        {
+            Span<float> row = values[..(source.Length * 4)];
+            for (int i = 0; i < row.Length; i++)
+            {
+                if (!float.IsFinite(row[i]))
+                {
+                    row[i] = 0;
+                }
+            }
+        }
+
+        return opaque;
+    }
+
     /// <summary>Whether the spread is its own mirror image left to right and top to bottom, so a mirrored picture is one it could have blurred.</summary>
     internal static bool IsMirrorSymmetric(PointSpread psf)
     {
@@ -359,7 +382,8 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
         {
             PixelPlane<TPixel> source = input.Source;
             int width = source.Width, height = source.Height, bands = (height + Band - 1) / Band;
-            bool slopes = !measureNoise && curve is not null;
+            // Inks are never made linear, so noise given for them holds as it is.
+            bool slopes = !measureNoise && curve is not null && !RowConverter<TPixel>.Ink;
             float[]? slopeTable = slopes ? SlopeTable(curve!) : null;
             double[] sums = ArrayPool<double>.Shared.Rent(bands * Sums);
             try
@@ -399,7 +423,8 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
                 double noise = measureNoise && width >= 3 && height >= 3
                     ? Math.Sqrt(Math.PI / 2) * total[first + 2] / (6.0 * lanes * (width - 2) * (height - 2))
                     : 0;
-                double scale = slopes ? Math.Sqrt(total[3] / (3.0 * width * height)) : 1;
+                // Alpha and black ink, the fourth value, are not converted by the curve.
+                double scale = slopes && !inFourth ? Math.Sqrt(total[3] / (3.0 * width * height)) : 1;
                 return new Statistics(gradient, noise, scale);
             }
             finally
@@ -451,14 +476,14 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
             int Slot(int y) => (y + 3) % 3 * stride;
             for (int y = Math.Max(first - 1, 0); y <= Math.Min(first + 1, height - 1); y++)
             {
-                converter.Load(source.Row(y), rows.AsSpan(Slot(y), stride));
+                LoadFinite(converter, source.Row(y), rows.AsSpan(Slot(y), stride));
             }
 
             for (int y = first; y < last; y++)
             {
                 if (y + 1 < height && y > first)
                 {
-                    converter.Load(source.Row(y + 1), rows.AsSpan(Slot(y + 1), stride));
+                    LoadFinite(converter, source.Row(y + 1), rows.AsSpan(Slot(y + 1), stride));
                 }
 
                 ReadOnlySpan<float> row = rows.AsSpan(Slot(y), stride);
@@ -752,7 +777,7 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
             int n = _layout.Size, at = ty * n;
             Span<float> row = _row.AsSpan(0, n * 4);
             ReadOnlySpan<int> columns = _columns.AsSpan(0, n);
-            bool opaque = _converter.Load(_input.Source.Row(y)[_lo..(_hi + 1)], row);
+            bool opaque = LoadFinite(_converter, _input.Source.Row(y)[_lo..(_hi + 1)], row);
             Span<float> pr = _planes[r].AsSpan(at, n), pg = _planes[g].AsSpan(at, n), pb = _planes[b].AsSpan(at, n);
             Span<float> pa = a >= 0 ? _planes[a].AsSpan(at, n) : default;
             if (!blend)

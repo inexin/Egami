@@ -59,7 +59,10 @@ internal sealed class ToneMapOperation(ColorTransformOptions options, HdrMetadat
                     Vector4 v = Finite(from[x].ToScaled());
                     float max = gray ? v.X : MathF.Max(v.X, MathF.Max(v.Y, v.Z));
                     float ratio = table.Ratio(max);
-                    to[x] = TPixel.FromScaled(new Vector4(v.X * ratio, v.Y * ratio, v.Z * ratio, v.W));
+
+                    // The result lies in 0..1: a channel below 0, as a color outside the gamut has, becomes 0.
+                    Vector4 mapped = new(v.X * ratio, v.Y * ratio, v.Z * ratio, v.W);
+                    to[x] = TPixel.FromScaled(Vector4.Max(mapped, new Vector4(0, 0, 0, float.NegativeInfinity)));
                 }
             }
         });

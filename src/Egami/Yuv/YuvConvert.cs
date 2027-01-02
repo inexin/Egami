@@ -97,7 +97,7 @@ internal static class YuvConvert
         if (RowRunner.IsSequential(source.Height, rowBytes, source.Context.MaxParallelism))
         {
             // One thread: reuse the raster's kept buffers and make no delegate, so a repeated conversion allocates nothing.
-            ToRgbRows<TSample> rows = source.TakeState() is ToRgbRows<TSample> kept && kept.Matches(options, order, outBits) ? kept : new(source, options, order, outBits);
+            ToRgbRows<TSample> rows = TakeToRgb(source, options, order, outBits);
             try
             {
                 int band = RowRunner.BandRows(rowBytes);
@@ -120,6 +120,23 @@ internal static class YuvConvert
         }
 
         ToRgbParallel(source, target, options, order, outBits, rowBytes, cancellationToken);
+    }
+
+    /// <summary>
+    /// Takes the raster's kept rows where they fit this conversion, or makes new ones, giving the arrays of kept rows that do
+    /// not fit back to the pool.
+    /// </summary>
+    private static ToRgbRows<TSample> TakeToRgb<TSample>(YuvRaster<TSample> source, YuvConvertOptions options, Order order, int outBits)
+        where TSample : unmanaged
+    {
+        IDisposable? state = source.TakeState();
+        if (state is ToRgbRows<TSample> kept && kept.Matches(options, order, outBits))
+        {
+            return kept;
+        }
+
+        state?.Dispose();
+        return new(source, options, order, outBits);
     }
 
     /// <summary>The parallel half of <see cref="ToRgbDirect"/>, apart so the sequential half creates no closure.</summary>
@@ -147,7 +164,7 @@ internal static class YuvConvert
         long rowBytes = (long)source.Width * Unsafe.SizeOf<TPixel>();
         if (RowRunner.IsSequential(source.Height, rowBytes, source.Context.MaxParallelism))
         {
-            ToRgbRows<TSample> rows = source.TakeState() is ToRgbRows<TSample> kept && kept.Matches(options, order, outBits) ? kept : new(source, options, order, outBits);
+            ToRgbRows<TSample> rows = TakeToRgb(source, options, order, outBits);
             try
             {
                 ViaRows<TSample, TPixel, TVia>(rows, source.Width, target, 0, source.Height, RowRunner.BandRows(rowBytes), cancellationToken);
@@ -211,7 +228,14 @@ internal static class YuvConvert
         long groupBytes = (long)groupRows * target.Width * Unsafe.SizeOf<TPixel>();
         if (RowRunner.IsSequential(groups, groupBytes, target.Context.MaxParallelism))
         {
-            FromRgbRows<TPixel, TVia, TSample> rows = target.TakeState() is FromRgbRows<TPixel, TVia, TSample> kept && kept.Matches(options) ? kept : new(target, options);
+            IDisposable? state = target.TakeState();
+            if (state is not FromRgbRows<TPixel, TVia, TSample> rows || !rows.Matches(options))
+            {
+                // Kept for another conversion: its arrays go back to the pool before these rent theirs.
+                state?.Dispose();
+                rows = new(target, options);
+            }
+
             try
             {
                 int band = RowRunner.BandRows(groupBytes);

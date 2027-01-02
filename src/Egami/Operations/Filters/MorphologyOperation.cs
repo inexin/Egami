@@ -102,8 +102,8 @@ internal sealed class MorphologyOperation : IRasterOperation, INeedsNewPlane, Sc
         where T : unmanaged, INumber<T>
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        Pass<T> dilate = new(_shape, max: true, length, height, lanes, input.Context.MaxParallelism, input.CancellationToken);
-        Pass<T> erode = new(_shape, max: false, length, height, lanes, input.Context.MaxParallelism, input.CancellationToken);
+        Pass<T> dilate = new(_shape, max: true, length, height, lanes, input.Context.MaxParallelism, input.Memory, input.Context.Limits.MaxTotalBytes, input.CancellationToken);
+        Pass<T> erode = new(_shape, max: false, length, height, lanes, input.Context.MaxParallelism, input.Memory, input.Context.Limits.MaxTotalBytes, input.CancellationToken);
         int n = _iterations;
         switch (_op)
         {
@@ -266,15 +266,19 @@ internal sealed class MorphologyOperation : IRasterOperation, INeedsNewPlane, Sc
         private readonly int _top;
         private readonly int _rows;
         private readonly int _threads;
+        private readonly BudgetedMemorySource? _budget;
+        private readonly long _limit;
         private readonly CancellationToken _ct;
 
-        internal Pass(StructuringElement shape, bool max, int length, int height, int lanes, int threads, CancellationToken ct)
+        internal Pass(StructuringElement shape, bool max, int length, int height, int lanes, int threads, BudgetedMemorySource? budget, long limit, CancellationToken ct)
         {
             _max = max;
             _length = length;
             _height = height;
             _lanes = lanes;
             _threads = threads;
+            _budget = budget;
+            _limit = limit;
             _ct = ct;
             _rectangle = shape.IsRectangle;
 
@@ -418,12 +422,25 @@ internal sealed class MorphologyOperation : IRasterOperation, INeedsNewPlane, Sc
             // Blocks of output rows, at least a window tall, so each source row is filtered across about twice.
             int block = Math.Max(window, 32);
             int blocks = (_height + block - 1) / block;
-            Chunks.Run(blocks, (long)length * _height * Unsafe.SizeOf<T>() * 3, _threads, (first, last) =>
+            int rows = checked(Math.Min(block, _height) + window - 1);
+            // A window of one row writes straight to the output and needs no rows of its own.
+            long elements = window == 1 ? 0 : (long)rows * length;
+
+            // Each thread's scratch is pooled rather than taken from the budget, so it is counted here: as many threads run as
+            // fit in what is left, and the step is refused when not even one does.
+            int threads = _threads;
+            if (_budget is not null)
             {
-                int rows = block + window - 1;
+                long each = ((2 * elements) + tableLength) * Unsafe.SizeOf<T>();
+                _budget.Check(each);
+                threads = (int)Math.Min((_limit - _budget.LiveBytes) / each, threads > 0 ? threads : Environment.ProcessorCount);
+            }
+
+            Chunks.Run(blocks, (long)length * _height * Unsafe.SizeOf<T>() * 3, threads, (first, last) =>
+            {
                 T[] tableBuffer = ArrayPool<T>.Shared.Rent(tableLength);
-                T[] across = ArrayPool<T>.Shared.Rent(rows * length);
-                T[] suffix = ArrayPool<T>.Shared.Rent(rows * length);
+                T[] across = ArrayPool<T>.Shared.Rent(checked((int)elements));
+                T[] suffix = ArrayPool<T>.Shared.Rent(checked((int)elements));
                 try
                 {
                     Span<T> table = tableBuffer.AsSpan(0, tableLength);
@@ -523,7 +540,7 @@ internal static class MorphologyKernels
         for (; i < n; i++)
         {
             T x = a[i], y = b[i];
-            output[i] = max ? (x > y ? x : y) : (x < y ? x : y);
+            output[i] = max ? T.Max(x, y) : T.Min(x, y);
         }
     }
 
@@ -553,8 +570,7 @@ internal static class MorphologyKernels
         for (; i < n; i++)
         {
             T x = a[i], y = b[i], p = previous[i];
-            T e = max ? (x > y ? x : y) : (x < y ? x : y);
-            output[i] = max ? (p > e ? p : e) : (p < e ? p : e);
+            output[i] = max ? T.Max(p, T.Max(x, y)) : T.Min(p, T.Min(x, y));
         }
     }
 

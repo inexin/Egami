@@ -213,7 +213,7 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
         // groups of rows, at least 16 groups each (RowRunner's minimum): groups of up to ry rows, small enough that there is a band
         // per thread.
         int threads = Math.Max(1, input.Context.MaxParallelism);
-        int group = Math.Clamp((height + (16 * threads) - 1) / (16 * threads), 1, Math.Max(1, _ry));
+        int group = (int)Math.Clamp((height + (16L * threads) - 1) / (16L * threads), 1, Math.Max(1, _ry));
         RowRunner.Run((height + group - 1) / group, rowBytes * group, input.Context.MaxParallelism, (start, end) =>
         {
             band.Run(start * group, Math.Min(end * group, height));

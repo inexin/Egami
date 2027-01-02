@@ -127,6 +127,8 @@ public sealed class ConvolutionKernel
     /// <exception cref="ArgumentException">A count is even or out of range, or a value is not finite.</exception>
     public static ConvolutionKernel Separable(ReadOnlySpan<float> row, ReadOnlySpan<float> column, float divisor = 1, float offset = 0)
     {
+        CheckSize(row.Length, nameof(row));
+        CheckSize(column.Length, nameof(column));
         float[] values = new float[row.Length * column.Length];
         for (int y = 0; y < column.Length; y++)
         {

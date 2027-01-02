@@ -99,8 +99,15 @@ internal abstract class FrameStep : IFrameStep
         }
     }
 
-    /// <summary>Returns a delay rounded to whole milliseconds.</summary>
-    protected static TimeSpan Milliseconds(double ms) => TimeSpan.FromMilliseconds(Math.Round(ms, MidpointRounding.AwayFromZero));
+    /// <summary>Returns a delay rounded to whole milliseconds, at most <see cref="TimeSpan.MaxValue"/>.</summary>
+    protected static TimeSpan Milliseconds(double ms)
+    {
+        double whole = Math.Round(ms, MidpointRounding.AwayFromZero);
+        return whole < TimeSpan.MaxValue.TotalMilliseconds ? TimeSpan.FromMilliseconds(whole) : TimeSpan.MaxValue;
+    }
+
+    /// <summary>Returns the sum of two tick counts, held to the range of a long.</summary>
+    protected static long Add(long a, long b) => (long)Int128.Clamp((Int128)a + b, long.MinValue, long.MaxValue);
 }
 
 /// <summary>
@@ -118,7 +125,7 @@ internal sealed class MergeDuplicatesStep(float tolerance) : FrameStep
             cancellationToken.ThrowIfCancellationRequested();
             if (i > 0 && Same(frames[i - 1].Plane, frames[i].Plane, tolerance))
             {
-                kept[^1].Metadata.Delay += frames[i].Metadata.Delay;
+                kept[^1].Metadata.Delay = TimeSpan.FromTicks(Add(kept[^1].Metadata.Delay.Ticks, frames[i].Metadata.Delay.Ticks));
                 dropped.Add(frames[i]);
                 continue;
             }
@@ -200,7 +207,8 @@ internal sealed class RetimeStep(double framesPerSecond) : FrameStep
 {
     public override List<FrameSlot<TPixel>> Apply<TPixel>(List<FrameSlot<TPixel>> frames, RasterMetadata metadata, EgamiContext context, BudgetedMemorySource memory, CancellationToken cancellationToken)
     {
-        double tick = 1000 / framesPerSecond;
+        // Held finite, so that the first tick stays at 0 for a rate too small to have a finite tick.
+        double tick = Math.Min(1000 / framesPerSecond, double.MaxValue);
         double[] start = new double[frames.Count + 1];
         for (int i = 0; i < frames.Count; i++)
         {
@@ -235,10 +243,12 @@ internal sealed class RetimeStep(double framesPerSecond) : FrameStep
                 k++;
             }
 
+            // A tick that would leave less than half a millisecond to the end is no frame of its own.
             double t = k * tick;
-            if (t < start[i + 1])
+            double rounded = Math.Round(t, MidpointRounding.AwayFromZero);
+            if (t < start[i + 1] && (shown.Count == 0 || total - rounded >= 0.5))
             {
-                shown.Add((i, Math.Round(t, MidpointRounding.AwayFromZero)));
+                shown.Add((i, rounded));
             }
         }
 
@@ -248,9 +258,7 @@ internal sealed class RetimeStep(double framesPerSecond) : FrameStep
         {
             FrameSlot<TPixel> slot = frames[shown[i].Frame];
             double end = i + 1 < shown.Count ? shown[i + 1].Start : total;
-            // A frame that lasted as long as a TimeSpan holds may round to a little more.
-            double length = end - shown[i].Start;
-            slot.Metadata.Delay = length < TimeSpan.MaxValue.TotalMilliseconds ? Milliseconds(length) : TimeSpan.MaxValue;
+            slot.Metadata.Delay = Milliseconds(end - shown[i].Start);
             result.Add(slot);
         }
 
@@ -306,6 +314,8 @@ internal sealed class DrawAnimationStep(Raster overlay, Point position, Animatio
         List<FrameSlot<TPixel>> result = [];
         try
         {
+            // By time, the pieces' ends are rounded to whole milliseconds, not their lengths, so that the total is kept.
+            long ticks = 0;
             foreach ((int b, int o, long length) in pieces)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -325,7 +335,9 @@ internal sealed class DrawAnimationStep(Raster overlay, Point position, Animatio
 
                 if (options.Timing == AnimationTiming.ByTime)
                 {
-                    result[^1].Metadata.Delay = Milliseconds(length / (double)TimeSpan.TicksPerMillisecond);
+                    long next = Add(ticks, length);
+                    result[^1].Metadata.Delay = Milliseconds(WholeMilliseconds(next) - WholeMilliseconds(ticks));
+                    ticks = next;
                 }
             }
         }
@@ -346,6 +358,9 @@ internal sealed class DrawAnimationStep(Raster overlay, Point position, Animatio
 
         return result;
     }
+
+    private static double WholeMilliseconds(long ticks)
+        => Math.Round(ticks / (double)TimeSpan.TicksPerMillisecond, MidpointRounding.AwayFromZero);
 
     /// <summary>Base frame i with overlay frame i, repeating the overlay as Repeat allows; the base's delays stay.</summary>
     private List<(int, int, long)> ByIndex<TPixel>(List<FrameSlot<TPixel>> frames, int overlayCount)
@@ -459,6 +474,9 @@ internal sealed class DrawAnimationStep(Raster overlay, Point position, Animatio
                 if (begin >= t && begin < overlayEnd && at >= overlayEnd)
                 {
                     at = begin;
+
+                    // The piece ends with the overlay, or 10 ms on, so that what follows it is shown too.
+                    end = Math.Min(end, Math.Max(overlayEnd, earliest));
                 }
             }
 
@@ -525,8 +543,6 @@ internal sealed class DrawAnimationStep(Raster overlay, Point position, Animatio
             }
         }
     }
-
-    private static long Add(long a, long b) => (long)Int128.Clamp((Int128)a + b, long.MinValue, long.MaxValue);
 
     private static long Times(long a, int b) => (long)Int128.Clamp((Int128)a * b, long.MinValue, long.MaxValue);
 
