@@ -608,7 +608,7 @@ center both ways, as Skia's drawImageNine. <code>DrawImageLattice</code> general
 columns and rows that alternate fixed and stretchable, and each cell can draw its part of the image, nothing, or a fixed color
 (<code>LatticeCellKind</code>). Fixed parts shrink in proportion when the destination is too small for them. <code>NinePatch.FromAndroid</code> reads
 an Android .9.png: the one-pixel border's black markers become the lattice, and the right and bottom markers the content
-padding.</p>
+padding; red layout-bounds markers on those two edges are ignored.</p>
 <pre><code class="lang-csharp">using (RasterCanvas&lt;Rgba8&gt; canvas = raster.CreateCanvas())
 {
     // An Android .9.png: its one-pixel border marks what stretches. The corners stay sharp at any size.

@@ -396,7 +396,7 @@ file is not a COG; <code>convert --cog</code> writes one (<a href="../guides/map
 <p><code>ocr</code> reads the text of images through an OCR program you install, such as Tesseract, run once per image as
 <code>CommandOcrEngine</code> runs it (<a href="../guides/ocr.html">OCR</a>). It writes plain text to standard output by default, or text, hOCR or
 ALTO files by <code>-o</code>'s extension (<code>.txt</code>, <code>.hocr</code>, <code>.xml</code>) or <code>--as</code>. <code>egami mcp</code> does not offer it, since it runs the program
-the call names.</p>
+the call names. Several images read to standard output as hOCR or ALTO make one document, a page for each.</p>
 <pre><code class="lang-sh">egami ocr scan.png --engine-command &quot;tesseract {image} {output} -l {langs} --dpi {dpi} hocr&quot; --lang eng
 egami ocr &quot;scans/*.png&quot; --engine-command &quot;tesseract {image} {output} -l {langs} hocr&quot; --lang eng+nor -o &quot;text/{name}.hocr&quot;
 </code></pre>

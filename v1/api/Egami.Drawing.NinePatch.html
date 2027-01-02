@@ -341,12 +341,13 @@ Class NinePatch  <a class="header-action link-secondary" title="View source" hre
 
   <h3 id="Egami_Drawing_NinePatch_FromAndroid_Egami_Raster_" data-uid="Egami.Drawing.NinePatch.FromAndroid(Egami.Raster)">
   FromAndroid(Raster)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Lattice.cs/#L266"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Lattice.cs/#L267"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads an Android nine-patch: the image has a one-pixel border whose opaque black pixels mark, on the top edge, the
 stretchable columns, on the left edge the stretchable rows, and on the right and bottom edges the content area. Other border
-pixels must be fully transparent, as Android requires.</p>
+pixels must be fully transparent, but for opaque red ones on the right and bottom edges, which mark layout bounds and are
+ignored.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -397,7 +398,7 @@ pixels must be fully transparent, as Android requires.</p>
   <h4 class="section">Exceptions</h4>
   <dl class="parameters">
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
-    <dd><p>The image is smaller than 3×3, or a border pixel is neither opaque black nor transparent.</p>
+    <dd><p>The image is smaller than 3×3, or a border pixel is one the summary does not allow.</p>
 </dd>
   </dl>
 

@@ -323,11 +323,12 @@ open, for a stroke to draw.</p>
 
   <h3 id="Egami_Drawing_PathEffect_HatchPath_System_Numerics_Matrix3x2_Egami_Drawing_Path_" data-uid="Egami.Drawing.PathEffect.HatchPath(System.Numerics.Matrix3x2,Egami.Drawing.Path)">
   HatchPath(Matrix3x2, Path)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/PathEffect.cs/#L185"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/PathEffect.cs/#L186"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns an effect that stamps a shape at every point of a lattice inside the area a path covers, as Skia's 2D path effect
-does. The result is the shapes, filled by the shape's fill rule.</p>
+does. The result is the shapes, filled by the shape's fill rule. A path
+that would take more than a million cells, or ten million points in all, is left as it was.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -425,7 +426,7 @@ are a hash of the seed, the contour and the point, so the same path gives the sa
 
   <h3 id="Egami_Drawing_PathEffect_Plus_Egami_Drawing_PathEffect_" data-uid="Egami.Drawing.PathEffect.Plus(Egami.Drawing.PathEffect)">
   Plus(PathEffect)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/PathEffect.cs/#L208"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/PathEffect.cs/#L209"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns an effect that draws the results of this one and of <code class="paramref">other</code> together, as Skia's sum effect does.</p>
@@ -520,7 +521,7 @@ copy goes at the advance less the phase, modulo the advance.</p>
 
   <h3 id="Egami_Drawing_PathEffect_Then_Egami_Drawing_PathEffect_" data-uid="Egami.Drawing.PathEffect.Then(Egami.Drawing.PathEffect)">
   Then(PathEffect)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/PathEffect.cs/#L199"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/PathEffect.cs/#L200"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns an effect that applies this one and then <code class="paramref">next</code> to its result, as Skia's compose effect does.</p>
