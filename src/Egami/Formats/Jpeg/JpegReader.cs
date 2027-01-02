@@ -99,9 +99,15 @@ internal sealed partial class JpegReader : IFormatReader, Streaming.INativeScali
             return ReadHdr(gathered, options, hdr);
         }
 
-        Raster sdr = Read(input, options);
+        // Finding the gain map takes the metadata, whether the caller wants it or not.
+        Raster sdr = Read(input, options with { ReadMetadata = true });
         if (sdr.Metadata.GainMap is not Colors.GainMap map)
         {
+            if (!options.ReadMetadata)
+            {
+                LeaveOutMetadata(sdr.Metadata);
+            }
+
             return sdr;
         }
 
@@ -114,8 +120,37 @@ internal sealed partial class JpegReader : IFormatReader, Streaming.INativeScali
             metadata.Exif = sdr.Metadata.Exif;
             metadata.Xmp = sdr.Metadata.Xmp;
             metadata.Resolution = sdr.Metadata.Resolution;
+            metadata.ShareIptc(sdr.Metadata);
+            metadata.Text.Clear();
+            foreach (TextEntry entry in sdr.Metadata.Text)
+            {
+                metadata.Text.Add(entry);
+            }
+
             metadata.WarningList.Prepend(sdr.Metadata.WarningList);
+            metadata.MergeExtendedXmp();
+            if (!options.ReadMetadata)
+            {
+                LeaveOutMetadata(metadata);
+            }
+
             return result;
+        }
+    }
+
+    private static void LeaveOutMetadata(RasterMetadata metadata)
+    {
+        metadata.Exif = null;
+        metadata.Xmp = default;
+        metadata.Resolution = null;
+        metadata.SetIptcSource(default, long.MaxValue);
+        metadata.Text.Clear();
+        if (metadata.FormatDetails is JpegDetails details)
+        {
+            details.ExtendedXmp = default;
+            details.ExtendedXmpGuid = null;
+            details.PhotoshopResources = default;
+            details.MultiPicture = null;
         }
     }
 
@@ -156,7 +191,7 @@ internal sealed partial class JpegReader : IFormatReader, Streaming.INativeScali
     {
         if (options.Hdr is HdrDecode hdr && options is not JpegReaderOptions { MultiPictureIndex: > 0 })
         {
-            return ReadHdr(input, options with { Hdr = null, ReadMetadata = true }, hdr);
+            return ReadHdr(input, options with { Hdr = null }, hdr);
         }
 
         JpegHeader header = JpegSegmentReader.ReadHeader(input, options);

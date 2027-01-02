@@ -145,8 +145,10 @@ internal sealed class JpegHeader
     internal JpegColorSpace ColorSpace => Components.Length switch
     {
         1 => JpegColorSpace.Gray,
-        3 when Lossless => AdobeTransform == 0 || (AdobeTransform < 0 && !HasJfif) ? JpegColorSpace.Rgb : JpegColorSpace.YCbCr,
-        3 => AdobeTransform == 0 || (AdobeTransform < 0 && !HasJfif && IsRgbIds()) ? JpegColorSpace.Rgb : JpegColorSpace.YCbCr,
+        // A JFIF segment means YCbCr, whatever else the file says.
+        3 when HasJfif => JpegColorSpace.YCbCr,
+        3 when Lossless => AdobeTransform <= 0 ? JpegColorSpace.Rgb : JpegColorSpace.YCbCr,
+        3 => AdobeTransform == 0 || (AdobeTransform < 0 && IsRgbIds()) ? JpegColorSpace.Rgb : JpegColorSpace.YCbCr,
         _ => AdobeTransform == 2 ? JpegColorSpace.Ycck : JpegColorSpace.Cmyk,
     };
 

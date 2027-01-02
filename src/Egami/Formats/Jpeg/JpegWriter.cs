@@ -404,11 +404,24 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
 
             byte[] text = Encoding.UTF8.GetBytes(entry.Value);
             const int MaxComment = ushort.MaxValue - 2;
-            for (int at = 0; at < text.Length; at += MaxComment)
+            for (int at = 0, length; at < text.Length; at += length)
             {
-                Segment(writer, JpegMarker.Com, text.AsSpan(at, Math.Min(MaxComment, text.Length - at)));
+                length = CommentPart(text.AsSpan(at), MaxComment);
+                Segment(writer, JpegMarker.Com, text.AsSpan(at, length));
             }
         }
+    }
+
+    /// <summary>Returns how much of UTF-8 text goes in the next comment segment: up to <paramref name="max"/> bytes of whole characters.</summary>
+    internal static int CommentPart(ReadOnlySpan<byte> text, int max)
+    {
+        int length = Math.Min(max, text.Length);
+        while (length < text.Length && (text[length] & 0xC0) == 0x80)
+        {
+            length--;
+        }
+
+        return length;
     }
 
     /// <summary>

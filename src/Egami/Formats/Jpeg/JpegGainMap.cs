@@ -436,6 +436,13 @@ internal static class JpegGainMap
             return null;
         }
 
+        GainMapValues g = gamma!.Value, low = min!.Value, high = max!.Value;
+        if (!(g.Red > 0 && g.Green > 0 && g.Blue > 0) || high.Red < low.Red || high.Green < low.Green || high.Blue < low.Blue)
+        {
+            problem = "a gamma is not positive or a maximum is below its minimum";
+            return null;
+        }
+
         return new GainMapInfo
         {
             GainMapMin = min!.Value,

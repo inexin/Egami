@@ -382,6 +382,14 @@ internal static class JpegTransformer
                 (_h[i], _v[i]) = Gray ? (1, 1) : _transpose ? (v, h) : (h, v);
             }
 
+            // One scan holds every component, and T.81 B.2.3 allows it 10 blocks a unit: factors common to all are dropped.
+            if (!Gray && _h.Zip(_v, (h, v) => h * v).Sum() > 10)
+            {
+                int across = _h.Aggregate(CommonFactor), down = _v.Aggregate(CommonFactor);
+                _h = [.. _h.Select(h => h / across)];
+                _v = [.. _v.Select(v => v / down)];
+            }
+
             _maxH = _h.Max();
             _maxV = _v.Max();
             int unitWidth = 8 * _maxH;
@@ -415,6 +423,8 @@ internal static class JpegTransformer
             _limit = (1 << (header.Precision + 2)) - 1;
             _from = From(_transpose);
         }
+
+        private static int CommonFactor(int a, int b) => b == 0 ? a : CommonFactor(b, a % b);
 
         /// <summary>Gets the operation applied, with <see cref="JpegTransformOperation.AutoOrient"/> resolved.</summary>
         internal JpegTransformOperation Operation { get; }

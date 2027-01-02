@@ -30,6 +30,7 @@ internal static class JpegEmbedded
         out bool damaged, CancellationToken cancellationToken = default)
     {
         JpegHeader header = ReadHeader(tables, data, context, cancellationToken, out EgamiInput input);
+        using EgamiInput owned = input;
         if (!header.Lossless)
         {
             throw new UnsupportedFormatException("The JPEG stream is not lossless; its samples are not raw.");
@@ -59,6 +60,7 @@ internal static class JpegEmbedded
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         JpegHeader header = ReadHeader(tables, data, context, cancellationToken, out EgamiInput input);
+        using EgamiInput owned = input;
         return JpegReader.Decode<TPixel>(input, header, ReaderOptions.Default);
     }
 
@@ -67,11 +69,20 @@ internal static class JpegEmbedded
         JpegHeader header = new() { Raw = true };
         if (!tables.IsEmpty)
         {
-            JpegSegmentReader.ReadTables(new EgamiInput(Stream(tables), context, cancellationToken), header);
+            using EgamiInput shared = new(Stream(tables), context, cancellationToken);
+            JpegSegmentReader.ReadTables(shared, header);
         }
 
         input = new EgamiInput(Stream(data), context, cancellationToken);
-        return JpegSegmentReader.ReadHeader(input, ReaderOptions.Default, header);
+        try
+        {
+            return JpegSegmentReader.ReadHeader(input, ReaderOptions.Default, header);
+        }
+        catch
+        {
+            input.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Returns a read-only stream over the bytes, without a copy when they are an array's.</summary>

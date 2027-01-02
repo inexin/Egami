@@ -54,6 +54,7 @@ internal static class TiffJpeg
             {
                 // RGB kept as RGB (libtiff's JPEGCOLORMODE raw): no Adobe segment says so, so say it here.
                 header.AdobeTransform = 0;
+                header.HasJfif = false;
             }
 
             return page.Photometric == 2 && header.Components.Length == 4
