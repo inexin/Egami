@@ -183,6 +183,9 @@ internal sealed class J2kCodestream
     /// <summary>Gets the main header's COD.</summary>
     internal J2kCodingStyle MainCod { get; private set; } = new();
 
+    /// <summary>Gets whether any tile transforms its first three components together: the main COD's MCT, or a tile's own.</summary>
+    internal bool UsesComponentTransform => MainCod.Mct == 1 || Array.Exists(Tiles, t => t?.Cod?.Mct == 1);
+
     /// <summary>Gets the main header's COC for each component, or <see langword="null"/>.</summary>
     internal J2kCodingStyle?[] MainCoc { get; private set; } = [];
 
@@ -910,7 +913,11 @@ internal sealed class J2kCodestream
 
             tileData.Parts.Add(memory[p..(int)end]);
             PartTiles.Add(tile);
-            limits.CheckFrameCount(tileData.Parts.Count);
+            if (tileData.Parts.Count > 255)
+            {
+                throw new InvalidDataException($"Tile {tile} has more than the 255 tile-parts a codestream allows.");
+            }
+
             at = (int)end;
             if (psot == 0)
             {

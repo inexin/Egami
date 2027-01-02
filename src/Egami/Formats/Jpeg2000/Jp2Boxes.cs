@@ -284,7 +284,8 @@ internal sealed class Jp2File
     private void ReadColor(ReadOnlyMemory<byte> box)
     {
         ReadOnlySpan<byte> b = box.Span;
-        if (ColorMethod != 0 || b.Length < 3)
+        bool unsupported = ColorMethod == 1 && !Supports(EnumeratedColorSpace);
+        if ((ColorMethod != 0 && !unsupported) || b.Length < 3)
         {
             return;
         }
@@ -292,8 +293,15 @@ internal sealed class Jp2File
         int method = b[0];
         if (method == 1 && b.Length >= 7)
         {
+            // A space Egami has no conversion for stands only until a later box gives one it has.
+            int space = (int)BinaryPrimitives.ReadUInt32BigEndian(b[3..]);
+            if (unsupported && !Supports(space))
+            {
+                return;
+            }
+
             ColorMethod = 1;
-            EnumeratedColorSpace = (int)BinaryPrimitives.ReadUInt32BigEndian(b[3..]);
+            EnumeratedColorSpace = space;
             if (EnumeratedColorSpace == 14 && b.Length >= 7 + 28)
             {
                 uint[] ep = new uint[7];
@@ -311,6 +319,9 @@ internal sealed class Jp2File
             Icc = box[3..];
         }
     }
+
+    // The enumerated spaces J2kPixels has a model for: CMYK, CIELab, sRGB, gray, sYCC, e-sRGB and ROMM RGB.
+    private static bool Supports(int space) => space is 12 or 14 or 16 or 17 or 18 or 20 or 21;
 
     private static Jp2Palette? ReadPalette(ReadOnlySpan<byte> b)
     {

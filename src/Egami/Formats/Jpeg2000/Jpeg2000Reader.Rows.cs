@@ -171,7 +171,7 @@ internal sealed partial class Jpeg2000Reader : IRowSourceReader
             _reduce = Reduction(stream, options);
             NativeScale = 1 << _reduce;
             input.Limits.CheckFrameSize(Math.Max(1, StoredWidth), Math.Max(1, StoredHeight));
-            bool[] needed = _pixels.Needed(stream.Components.Length, stream.MainCod.Mct == 1);
+            bool[] needed = _pixels.Needed(stream.Components.Length, stream.UsesComponentTransform);
             _grid = J2kGrid.Create(stream, _reduce, needed);
             int layers = options is Jpeg2000ReaderOptions { MaxQualityLayers: int n } ? Math.Max(n, 1) : 0;
             _decoder = new J2kDecoder(stream, _reduce, layers, input.Context.MaxParallelism, input.CancellationToken) { Needed = needed };

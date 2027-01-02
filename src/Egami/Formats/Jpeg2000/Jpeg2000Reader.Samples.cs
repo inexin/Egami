@@ -74,7 +74,14 @@ internal sealed partial class Jpeg2000Reader : ISampleFormatReader
             Jpeg2000ColorSpace.Gray when count <= 2 => SampleColor.Gray,
             Jpeg2000ColorSpace.Srgb when count is 3 or 4 => SampleColor.Rgb,
             Jpeg2000ColorSpace.Sycc when count is 3 or 4 => SampleColor.YCbCr,
-            Jpeg2000ColorSpace.Unspecified or Jpeg2000ColorSpace.Icc => count switch
+            Jpeg2000ColorSpace.Icc => metadata.IccProfile.Length < 20 ? SampleColor.Unknown
+                : System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(metadata.IccProfile.Span[16..]) switch
+                {
+                    0x47524159 when count <= 2 => SampleColor.Gray,
+                    0x52474220 when count is 3 or 4 => SampleColor.Rgb,
+                    _ => SampleColor.Unknown,
+                },
+            Jpeg2000ColorSpace.Unspecified => count switch
             {
                 1 or 2 => SampleColor.Gray,
                 3 or 4 => SampleColor.Rgb,
