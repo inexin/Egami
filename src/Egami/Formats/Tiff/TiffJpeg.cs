@@ -50,11 +50,11 @@ internal static class TiffJpeg
 
             input.SetFormat(JpegFormat.Info);
             JpegHeader header = JpegSegmentReader.ReadHeader(input, options);
-            if (page.Photometric == 2 && header.Components.Length == 3)
+            if (page.Photometric == 2 && page.Compression == TiffCodes.Jpeg && header.Components.Length is 3 or 4)
             {
-                // RGB kept as RGB (libtiff's JPEGCOLORMODE raw): no Adobe segment says so, so say it here.
-                header.AdobeTransform = 0;
-                header.HasJfif = false;
+                // The page says the samples are RGB (with one extra, of four), kept as they are (libtiff's JPEGCOLORMODE raw):
+                // no color transform, whatever the stream's own markers say. Old-style JPEG (6) follows its stream.
+                header.Details.ColorSpace = header.Components.Length == 3 ? JpegColorSpace.Rgb : JpegColorSpace.Cmyk;
             }
 
             return page.Photometric == 2 && header.Components.Length == 4
@@ -112,8 +112,6 @@ internal static class TiffJpeg
     private static Raster<TNatural> DecodeWithExtra<TNatural>(TiffPage page, EgamiInput input, JpegHeader header, ReaderOptions options)
         where TNatural : unmanaged, IPixelType<TNatural>
     {
-        // No color transform, whatever an Adobe segment says.
-        header.AdobeTransform = 0;
         bool wide = header.Precision > 8;
         using Raster inks = wide ? JpegReader.Decode<Cmyk16>(input, header, options) : JpegReader.Decode<Cmyk8>(input, header, options);
         Raster<TNatural> raster = input.CreateRaster<TNatural>(inks.Width, inks.Height);
