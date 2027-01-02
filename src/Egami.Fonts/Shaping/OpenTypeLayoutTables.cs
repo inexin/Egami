@@ -16,7 +16,7 @@ internal sealed class OpenTypeLayoutTables
 
     private OpenTypeLayoutTables(Typeface face)
     {
-        // As HarfBuzz, a table that fails its structure check is ignored whole.
+        // A table that fails its structure check is ignored whole (see LayoutSanitizer).
         Gdef = GdefBlocklist.Holds(face) ? GdefTable.Empty : Read(face, "GDEF", d => LayoutSanitizer.SanitizeGdef(d.Span), d => new GdefTable(d), GdefTable.Empty);
         Gsub = Read(face, "GSUB", d => LayoutSanitizer.SanitizeLayout(d.Span, false), d => new LayoutTable(d, false), LayoutTable.EmptyGsub);
         Gpos = Read(face, "GPOS", d => LayoutSanitizer.SanitizeLayout(d.Span, true), d => new LayoutTable(d, true), LayoutTable.EmptyGpos);
@@ -55,6 +55,8 @@ internal sealed class OpenTypeLayoutTables
     public LayoutTable Gpos { get; }
 
     public KernTable Kern { get; }
+
+    public int PlanCount => _plans.Count;
 
     public static OpenTypeLayoutTables For(Typeface face) => s_tables.GetValue(face, f => new OpenTypeLayoutTables(f));
 

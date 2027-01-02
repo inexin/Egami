@@ -13,7 +13,7 @@ internal sealed partial class SvgResolver
     /// <summary>How deep SVG images may hold SVG images; deeper ones are not drawn.</summary>
     private const int MaxImageDepth = 8;
 
-    private Dictionary<string, (EncodedImage? Raster, SvgDocument? Document)>? _images;
+    private Dictionary<string, (EncodedImage? Raster, SvgDocument? Document, string? Problem)>? _images;
     private long _imagesDrawn;
 
     /// <summary>
@@ -35,12 +35,14 @@ internal sealed partial class SvgResolver
         }
 
         // Each copy of an element asks for the same text: the file is opened and read once, and what failed stays failed.
-        if (!(_images ??= new(ReferenceEqualityComparer.Instance)).TryGetValue(href, out (EncodedImage? Raster, SvgDocument? Document) loaded))
+        if (!(_images ??= new(ReferenceEqualityComparer.Instance)).TryGetValue(href, out (EncodedImage? Raster, SvgDocument? Document, string? Problem) loaded))
         {
             _images[href] = loaded = LoadImage(element, href);
         }
 
-        (EncodedImage? raster, SvgDocument? document) = loaded;
+        // Reported at every use: a silent measuring pass, which drops what it reports, may have been the one to load it.
+        Report(element, loaded.Problem);
+        (EncodedImage? raster, SvgDocument? document, _) = loaded;
         RectF view;
         if (raster is not null)
         {
@@ -101,24 +103,30 @@ internal sealed partial class SvgResolver
     }
 
     /// <summary>The raster or SVG document an image's href holds, or neither (reported) when it cannot be drawn.</summary>
-    private (EncodedImage? Raster, SvgDocument? Document) LoadImage(SvgElement element, string href)
+    private (EncodedImage? Raster, SvgDocument? Document, string? Problem) LoadImage(SvgElement element, string href)
     {
         byte[]? data = SvgResources.Open(href, _options, out Uri? location, out string? problem);
         if (data is null)
         {
-            _report.Warn("Svg.ImageNotLoaded", $"The image \"{SvgGeometry.Clip(href)}\" was not loaded: {problem}", element);
-            return default;
+            return (null, null, $"The image \"{SvgGeometry.Clip(href)}\" was not loaded: {problem}");
         }
 
-        return SvgResources.LooksLikeSvg(data) ? (null, LoadDocument(element, href, data, location)) : (LoadRaster(element, href, data, location), null);
+        if (SvgResources.LooksLikeSvg(data))
+        {
+            (SvgDocument? document, string? unread) = LoadDocument(href, data, location);
+            return (null, document, unread);
+        }
+
+        (EncodedImage? raster, string? undecoded) = LoadRaster(href, data, location);
+        return (raster, null, undecoded);
     }
 
-    private SvgDocument? LoadDocument(SvgElement element, string href, byte[] data, Uri? location)
+    private (SvgDocument? Document, string? Problem) LoadDocument(string href, byte[] data, Uri? location)
     {
         if (_options.ImageDepth >= MaxImageDepth)
         {
-            _report.Warn("Svg.ImageNotLoaded", $"SVG images nest more than {MaxImageDepth} deep; the image \"{SvgGeometry.Clip(href)}\" is not drawn.", element);
-            return null;
+            Budget.Cuts++;
+            return (null, $"SVG images nest more than {MaxImageDepth} deep; the image \"{SvgGeometry.Clip(href)}\" is not drawn.");
         }
 
         List<Uri> chain = [.. _options.ImageChain];
@@ -129,38 +137,44 @@ internal sealed partial class SvgResolver
 
         if (location is not null && chain.Contains(location))
         {
-            _report.Warn("Svg.ImageNotLoaded", $"The SVG image \"{SvgGeometry.Clip(href)}\" is a document that holds it; it is not drawn again.", element);
-            return null;
+            Budget.Cuts++;
+            return (null, $"The SVG image \"{SvgGeometry.Clip(href)}\" is a document that holds it; it is not drawn again.");
         }
 
-        if (location is not null && Budget.Documents.TryGetValue(location, out SvgDocument? loaded))
+        if (location is not null && Budget.Documents.TryGetValue(location, out (SvgDocument? Document, string? Problem) known))
         {
-            return loaded;
+            return known;
         }
 
+        int cuts = Budget.Cuts;
         try
         {
             SvgDocument document = SvgDocument.Load(
                 new MemoryStream(data), _options with { BaseUri = location, ImageDepth = _options.ImageDepth + 1, ImageChain = chain, Strict = false, Budget = Budget });
-            if (location is not null)
+            if (location is not null && Budget.Keeps(cuts))
             {
-                Budget.Documents[location] = document;
+                Budget.Documents[location] = (document, null);
             }
 
-            return document;
+            return (document, null);
         }
         catch (EgamiException e)
         {
-            _report.Warn("Svg.ImageNotLoaded", $"The SVG image \"{SvgGeometry.Clip(href)}\" cannot be read: {e.Message}", element);
-            return null;
+            string problem = $"The SVG image \"{SvgGeometry.Clip(href)}\" cannot be read: {e.Message}";
+            if (location is not null)
+            {
+                Budget.Documents[location] = (null, problem);
+            }
+
+            return (null, problem);
         }
     }
 
-    private EncodedImage? LoadRaster(SvgElement element, string href, byte[] data, Uri? location)
+    private (EncodedImage? Raster, string? Problem) LoadRaster(string href, byte[] data, Uri? location)
     {
-        if (location is not null && Budget.Rasters.TryGetValue(location, out EncodedImage? loaded))
+        if (location is not null && Budget.Rasters.TryGetValue(location, out (EncodedImage? Raster, string? Problem) known))
         {
-            return loaded;
+            return known;
         }
 
         try
@@ -170,32 +184,48 @@ internal sealed partial class SvgResolver
             // Every decoded image stays in the tree, so together they stay within MaxTotalBytes.
             if (!Budget.CanAllocate((long)raster.Width * raster.Height * 4))
             {
-                TooManyPixels(element, href);
-                return null;
+                return Refused(location, TooManyPixels(href));
             }
 
             // Decoded now (and kept for drawing), so damaged data is reported here and drawing never meets it.
             Raster decoded = raster.Decode();
             if (!Budget.TryAllocate((long)decoded.Width * decoded.Height * decoded.Layout.BytesPerPixel * decoded.FrameCount))
             {
-                TooManyPixels(element, href);
-                return null;
+                return Refused(location, TooManyPixels(href));
             }
 
             if (location is not null)
             {
-                Budget.Rasters[location] = raster;
+                Budget.Rasters[location] = (raster, null);
             }
 
-            return raster;
+            return (raster, null);
         }
         catch (EgamiException e)
         {
-            _report.Warn("Svg.ImageNotLoaded", $"The image \"{SvgGeometry.Clip(href)}\" cannot be decoded: {e.Message}", element);
-            return null;
+            return Refused(location, $"The image \"{SvgGeometry.Clip(href)}\" cannot be decoded: {e.Message}");
         }
     }
 
-    private void TooManyPixels(SvgElement element, string href) =>
-        _report.Warn("Svg.ImageNotLoaded", $"The decoded images are larger together than the context's MaxTotalBytes; the image \"{SvgGeometry.Clip(href)}\" is not drawn.", element);
+    /// <summary>Remembers why a raster cannot be drawn, so its file is not decoded again.</summary>
+    private (EncodedImage? Raster, string? Problem) Refused(Uri? location, string problem)
+    {
+        if (location is not null)
+        {
+            Budget.Rasters[location] = (null, problem);
+        }
+
+        return (null, problem);
+    }
+
+    private void Report(SvgElement element, string? problem)
+    {
+        if (problem is not null)
+        {
+            _report.Warn("Svg.ImageNotLoaded", problem, element);
+        }
+    }
+
+    private static string TooManyPixels(string href) =>
+        $"The decoded images are larger together than the context's MaxTotalBytes; the image \"{SvgGeometry.Clip(href)}\" is not drawn.";
 }

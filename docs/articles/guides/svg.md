@@ -74,6 +74,8 @@ of glyphs becomes an `SvgTextRun` drawn with `DrawGlyphRun`, so a PDF page or an
 `SvgRenderOptions.TextAsPaths` draws the outlines instead, for a plotter or a cutter. `direction` rtl sets the line's base
 direction, and text-anchor's start is then its right end; an element's `textLength` covers its descendants, one inside
 keeping its own; and `white-space` pre, pre-wrap or break-spaces keeps spaces, as `xml:space="preserve"` does.
+Optional ligatures are left off text with letter-spacing or with `font-variant-ligatures` none or no-common-ligatures,
+and a character with its own `dx`, `dy` or `rotate` is not joined to the one before it.
 
 Wrapped text from SVG 2 is laid out by Egami.Fonts' paragraph layout: `inline-size` fills lines of that length from the
 text's x and y, aligned by text-anchor, and `shape-inside` flows the text into shapes (less `shape-subtract` and its

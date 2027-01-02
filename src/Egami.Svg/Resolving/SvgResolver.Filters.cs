@@ -39,6 +39,9 @@ internal sealed partial class SvgResolver
 
         // What the list draws from its first blur() or drop-shadow() on: they reach past the box by their own lengths.
         RectF? reach = null;
+
+        // Where the last url() filter drew: a blur() or drop-shadow() right after it starts from there, not from the element.
+        RectF? drawn = null;
         foreach (CssComponentValue item in value)
         {
             if (item is CssTokenValue { Token.Kind: CssTokenKind.Whitespace })
@@ -87,6 +90,7 @@ internal sealed partial class SvgResolver
                 {
                     graphs.Add(graph);
                     reach = reach is null ? null : graph.Region;
+                    drawn = graph.Region;
                 }
 
                 continue;
@@ -109,12 +113,12 @@ internal sealed partial class SvgResolver
                 : new RectF(b.X - (0.1f * b.Width), b.Y - (0.1f * b.Height), 1.2f * b.Width, 1.2f * b.Height);
             if (primitive is SvgBlur blur)
             {
-                RectF input = reach ?? SvgVisualBounds.Of(node) ?? b;
+                RectF input = reach ?? drawn ?? SvgVisualBounds.Of(node) ?? b;
                 reach = input.Inflate(3 * blur.SigmaX, 3 * blur.SigmaY);
             }
             else if (primitive is SvgDropShadow shadow)
             {
-                RectF input = reach ?? SvgVisualBounds.Of(node) ?? b;
+                RectF input = reach ?? drawn ?? SvgVisualBounds.Of(node) ?? b;
                 reach = input.Union(input.Offset(new Vector2(shadow.Dx, shadow.Dy)).Inflate(3 * shadow.SigmaX, 3 * shadow.SigmaY));
             }
 

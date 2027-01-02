@@ -74,6 +74,7 @@ internal sealed partial class SvgResolver
     /// <summary>Attr as a delegate, made once, for <see cref="ConditionsHold"/>.</summary>
     private Func<SvgElement, string, string?>? _attribute;
     private readonly Dictionary<SvgElement, (SvgStyle Style, CssComputedStyle Css)> _original = new(IdentityComparer.Instance);
+    private readonly Dictionary<SvgElement, (SvgStyle Style, CssComputedStyle Css)> _measured = new(IdentityComparer.Instance);
     private readonly HashSet<SvgElement> _active = new(IdentityComparer.Instance);
 
     /// <summary>The elements whose filters are being resolved, and whether an feImage named one of them.</summary>
@@ -181,7 +182,7 @@ internal sealed partial class SvgResolver
     {
         SvgElement? parent = element.Parent;
         (SvgStyle style, CssComputedStyle? css) = parent is null ? (SvgStyle.Initial, null) : OriginalStyle(parent);
-        SvgContext context = new(style, css, RootLengths(), 0, null, false);
+        SvgContext context = new(style, css, LengthsAt(element, style), 0, null, false);
         if (element.Name is "symbol" && element.IsSvgOrBare(_document))
         {
             // Drawn alone, a symbol's viewport is its viewBox at scale 1, so Draw can fit the viewBox into its box.
@@ -203,6 +204,46 @@ internal sealed partial class SvgResolver
     {
         Vector2 size = _document.ViewBox?.Size ?? _document.Size;
         return new SvgLengthContext(_options.Dpi, 16, RootFontSize, size.X, size.Y, size.X, size.Y);
+    }
+
+    /// <summary>
+    /// What an element's lengths measure against where it stands: its parent's font size and the viewport of the nearest
+    /// svg or symbol around it.
+    /// </summary>
+    private SvgLengthContext LengthsAt(SvgElement element, SvgStyle parentStyle)
+    {
+        List<SvgElement> viewports = [];
+        for (SvgElement? a = element.Parent; a is not null && !ReferenceEquals(a, _document.Root); a = a.Parent)
+        {
+            if (a.Name is "svg" or "symbol" && a.IsSvgOrBare(_document))
+            {
+                viewports.Add(a);
+            }
+        }
+
+        SvgLengthContext lengths = RootLengths();
+        for (int i = viewports.Count - 1; i >= 0; i--)
+        {
+            SvgElement viewport = viewports[i];
+            Vector2 size = new(lengths.ViewportWidth, lengths.ViewportHeight);
+            if (Attr(viewport, "viewBox") is string text && SvgViewBox.TryParse(text, out RectF box) && box.Width > 0 && box.Height > 0)
+            {
+                size = box.Size;
+            }
+            else if (viewport.Name == "svg")
+            {
+                (SvgStyle style, _) = OriginalStyle(viewport);
+                SvgLengthContext at = lengths with { FontSize = style.FontSize };
+                _geometryStyle = (viewport, style.Css);
+                size = new Vector2(
+                    _geometry.Read(viewport, "width", out SvgLength w) ? w.ToPixels(at, SvgAxis.X) : size.X,
+                    _geometry.Read(viewport, "height", out SvgLength h) ? h.ToPixels(at, SvgAxis.Y) : size.Y);
+            }
+
+            lengths = lengths with { ViewportWidth = SvgLimits.Clamp(size.X), ViewportHeight = SvgLimits.Clamp(size.Y) };
+        }
+
+        return element.Parent is null ? lengths : lengths with { FontSize = parentStyle.FontSize };
     }
 
     /// <summary>Resolves the rendered children of an element, in order.</summary>
@@ -361,8 +402,15 @@ internal sealed partial class SvgResolver
         SvgLength hl = useHeight ?? (_geometry.Read(content, "height", out SvgLength h) ? h : full);
         float width = wl.ToPixels(lengths, SvgAxis.X);
         float height = hl.ToPixels(lengths, SvgAxis.Y);
-        _geometry.Note(useWidth is null ? content : element, "width", wl, width);
-        _geometry.Note(useHeight is null ? content : element, "height", hl, height);
+        if (useWidth is null)
+        {
+            _geometry.Note(content, "width", wl, width);
+        }
+
+        if (useHeight is null)
+        {
+            _geometry.Note(content, "height", hl, height);
+        }
 
         // A viewport that is not finite, or too large to multiply, draws nothing.
         if (!(width > 0 && height > 0) || !SvgLimits.IsSane(new RectF(x, y, width, height)))
@@ -437,6 +485,17 @@ internal sealed partial class SvgResolver
             float y = _geometry.Length(element, "y", context.Lengths, SvgAxis.Y, 0);
             SvgLength? width = _geometry.Read(element, "width", out SvgLength w) ? w : null;
             SvgLength? height = _geometry.Read(element, "height", out SvgLength h) ? h : null;
+            // The use's size, for a frozen copy's attributes, which the viewport it makes reads under another element's name.
+            if (width is SvgLength wide)
+            {
+                _geometry.Note(element, "width", wide, wide.ToPixels(context.Lengths, SvgAxis.X));
+            }
+
+            if (height is SvgLength high)
+            {
+                _geometry.Note(element, "height", high, high.ToPixels(context.Lengths, SvgAxis.Y));
+            }
+
             SvgContext inner = context with { Depth = context.Depth + 1, ContextPaint = ContextPaints(style, context, null, Matrix3x2.Identity) };
             SvgNode? node;
             if (!_measuring && (style.Fill.Kind == SvgPaintKind.Server || style.Stroke.Kind == SvgPaintKind.Server))
@@ -466,6 +525,13 @@ internal sealed partial class SvgResolver
             }
 
             node = UseContent(target, style, inner, context, width, height);
+
+            // In a clip path the used shape's own clip-path applies too.
+            if (node is not null && context.InClip)
+            {
+                node = ClipChildClip(target, node, context) is { Opacity: > 0 } clipped ? clipped : null;
+            }
+
             if (node is null)
             {
                 return null;
@@ -616,14 +682,15 @@ internal sealed partial class SvgResolver
     /// <summary>An element's styles inheriting along its own ancestors, as paint servers, clip paths, masks and markers use them.</summary>
     private (SvgStyle Style, CssComputedStyle Css) OriginalStyle(SvgElement element)
     {
-        if (_original.TryGetValue(element, out (SvgStyle, CssComputedStyle) cached))
+        // Styles computed by a silent measuring pass are kept apart, so that the pass that draws computes and reports them.
+        if (_original.TryGetValue(element, out (SvgStyle, CssComputedStyle) cached) || (_measuring && _measured.TryGetValue(element, out cached)))
         {
             return cached;
         }
 
         (SvgStyle style, CssComputedStyle? css) parent = element.Parent is SvgElement p ? OriginalStyle(p) : (SvgStyle.Initial, null);
         (SvgStyle, CssComputedStyle) result = Style(element, parent.style, parent.css);
-        _original[element] = result;
+        (_measuring ? _measured : _original)[element] = result;
         return result;
     }
 

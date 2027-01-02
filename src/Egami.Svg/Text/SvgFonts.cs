@@ -66,7 +66,8 @@ internal sealed class SvgFonts
                 _fontFaces[names.Families[0].Name] = list = [];
             }
 
-            list.Add((face, new FontStyle(weight, 5, slant)));
+            int width = Stretch(d.TryGetValue("font-stretch", out IReadOnlyList<CssComponentValue>? sr) ? Styling.SvgStyleValues.Keyword(sr)?.ToLowerInvariant() : null);
+            list.Add((face, new FontStyle(weight, width, slant)));
             _faceCollection.Add(face);
         }
 
@@ -172,6 +173,20 @@ internal sealed class SvgFonts
         return null;
     }
 
+    /// <summary>A font-stretch keyword as a width from 1 to 9, 5 being normal.</summary>
+    public static int Stretch(string? keyword) => keyword switch
+    {
+        "ultra-condensed" => 1,
+        "extra-condensed" => 2,
+        "condensed" or "narrower" => 3,
+        "semi-condensed" => 4,
+        "semi-expanded" => 6,
+        "expanded" or "wider" => 7,
+        "extra-expanded" => 8,
+        "ultra-expanded" => 9,
+        _ => 5,
+    };
+
     /// <summary>A family by name: the caller's collection, then the @font-face fonts (closest style), then the installed fonts.</summary>
     private Typeface? Named(string name, FontStyle style)
     {
@@ -182,7 +197,14 @@ internal sealed class SvgFonts
 
         if (_fontFaces.TryGetValue(name, out List<(Typeface Face, FontStyle Style)>? faces))
         {
-            return faces.OrderBy(f => f.Style.Slant == style.Slant ? 0 : 1).ThenBy(f => Math.Abs(f.Style.Weight - style.Weight)).First().Face;
+            // Width first, then slant and weight. Of other widths, CSS Fonts takes narrower ones first for a normal or narrow
+            // request, wider ones first for a wide one.
+            return faces
+                .OrderBy(f => f.Style.Width == style.Width ? 0 : f.Style.Width < style.Width == style.Width <= 5 ? 1 : 2)
+                .ThenBy(f => Math.Abs(f.Style.Width - style.Width))
+                .ThenBy(f => f.Style.Slant == style.Slant ? 0 : 1)
+                .ThenBy(f => Math.Abs(f.Style.Weight - style.Weight))
+                .First().Face;
         }
 
         return _options.UseSystemFonts ? FontCollection.System.Match(name, style)?.Typeface : null;

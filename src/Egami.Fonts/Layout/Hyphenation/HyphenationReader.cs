@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace Egami.Fonts.Layout.Hyphenation;
@@ -449,11 +450,18 @@ internal static class HyphenationReader
 
         try
         {
+            // A DOS code page (CP437, CP866) is not a Windows one: it is asked for by its number.
+            if (upper.StartsWith("CP", StringComparison.Ordinal)
+                && int.TryParse(upper.AsSpan(2), NumberStyles.None, CultureInfo.InvariantCulture, out int page) && page is > 0 and < 1000)
+            {
+                return CodePagesEncodingProvider.Instance.GetEncoding(page) ?? Encoding.GetEncoding(page);
+            }
+
             return name == "ISO-8859-1" || name == "iso-8859-1"
                 ? Encoding.Latin1
                 : CodePagesEncodingProvider.Instance.GetEncoding(name) ?? Encoding.GetEncoding(name);
         }
-        catch (ArgumentException)
+        catch (Exception e) when (e is ArgumentException or NotSupportedException)
         {
             throw new NotSupportedException($"The character set '{charset}' is not supported.");
         }

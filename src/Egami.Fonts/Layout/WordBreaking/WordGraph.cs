@@ -250,12 +250,14 @@ internal sealed class WordGraph
         for (int i = 0; i < alphabetSize; i++)
         {
             int gap = ReadVarint(inflate);
-            unit = i == 0 ? gap : unit + gap;
-            if ((i > 0 && gap == 0) || unit > char.MaxValue)
+
+            // Checked before it is added, so a gap near int.MaxValue cannot wrap.
+            if ((i > 0 && gap == 0) || (uint)gap > (uint)(char.MaxValue - (i == 0 ? 0 : unit)))
             {
                 throw new InvalidDataException("The word dictionary's alphabet is not ascending UTF-16 code units.");
             }
 
+            unit = i == 0 ? gap : unit + gap;
             alphabet[i] = (char)unit;
         }
 

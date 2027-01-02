@@ -98,20 +98,12 @@ internal static class SvgResources
 
         if (header.EndsWith(";base64", StringComparison.OrdinalIgnoreCase))
         {
-            StringBuilder clean = new(body.Length);
-            foreach (char c in body)
-            {
-                if (!char.IsWhiteSpace(c))
-                {
-                    clean.Append(c);
-                }
-            }
-
-            // Percent-escaped base64 (%2B for +) shows up in some files.
-            string text = clean.ToString();
+            // Percent-escaped base64 (%2B for +) shows up in some files. White space may fold a line anywhere, inside an
+            // escape too, and may itself be escaped (%0A).
+            string text = WithoutSpaces(body);
             if (text.Contains('%', StringComparison.Ordinal))
             {
-                text = Uri.UnescapeDataString(text);
+                text = WithoutSpaces(Uri.UnescapeDataString(text));
             }
 
             int padding = text.Length % 4;
@@ -125,6 +117,20 @@ internal static class SvgResources
         }
 
         return PercentDecode(body);
+    }
+
+    private static string WithoutSpaces(ReadOnlySpan<char> text)
+    {
+        StringBuilder clean = new(text.Length);
+        foreach (char c in text)
+        {
+            if (!char.IsWhiteSpace(c))
+            {
+                clean.Append(c);
+            }
+        }
+
+        return clean.ToString();
     }
 
     /// <summary>
@@ -159,6 +165,22 @@ internal static class SvgResources
         if (data.Length >= 2 && data[0] == 0x1F && data[1] == 0x8B)
         {
             return true;
+        }
+
+        // UTF-16 with a byte order mark: the first unit that is not white space, in its byte order.
+        bool little = data.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE]);
+        if (little || data.StartsWith((ReadOnlySpan<byte>)[0xFE, 0xFF]))
+        {
+            for (int i = 2; i + 1 < data.Length; i += 2)
+            {
+                int unit = little ? data[i] | (data[i + 1] << 8) : (data[i] << 8) | data[i + 1];
+                if (unit is not (' ' or '\t' or '\r' or '\n'))
+                {
+                    return unit == '<';
+                }
+            }
+
+            return false;
         }
 
         if (data.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]))

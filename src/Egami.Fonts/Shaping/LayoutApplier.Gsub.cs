@@ -233,15 +233,16 @@ internal sealed partial class LayoutApplier
             return false;
         }
 
+        int endIndex = 0;
         if (MatchBacktrack(backtrackCount, backtrack, MatchKind.Coverage, t, out int startIndex) &&
-            MatchLookahead(lookaheadCount, lookahead, MatchKind.Coverage, t, Buffer.Idx + 1, out int endIndex))
+            MatchLookahead(lookaheadCount, lookahead, MatchKind.Coverage, t, Buffer.Idx + 1, out endIndex))
         {
             Buffer.UnsafeToBreakFromOutbuffer(startIndex, endIndex);
             ReplaceGlyphInplace(U16(d, substituteCountAt + 2 + (index * 2)));
             return true;
         }
 
-        Buffer.UnsafeToConcatFromOutbuffer(startIndex, 0);
+        Buffer.UnsafeToConcatFromOutbuffer(startIndex, endIndex);
         return false;
     }
 }

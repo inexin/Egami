@@ -46,7 +46,8 @@ internal static class FontFeatureSyntax
         }
 
         int tagLength = p - tagStart;
-        if (tagLength is < 1 or > 4)
+        // A tag is printable ASCII, as FontTag takes it: another character would turn into another tag.
+        if (tagLength is < 1 or > 4 || s.AsSpan(tagStart, tagLength).ContainsAnyExceptInRange(' ', '~'))
         {
             return false;
         }
@@ -87,13 +88,8 @@ internal static class FontFeatureSyntax
                     end = (int)Math.Min(endValue, int.MaxValue);
                 }
             }
-            else
+            else if (hasStart)
             {
-                if (!hasStart)
-                {
-                    return false;
-                }
-
                 end = start == int.MaxValue ? int.MaxValue : start + 1;
             }
 
@@ -107,26 +103,28 @@ internal static class FontFeatureSyntax
             SkipSpaces(s, ref p);
         }
 
-        // Postfix value: =N, =on, =off.
-        if (p < s.Length && s[p] == '=')
+        // Postfix value: N, on or off, after '=' or, as CSS font-feature-settings writes it, without one.
+        bool equals = p < s.Length && s[p] == '=';
+        if (equals)
         {
             p++;
             SkipSpaces(s, ref p);
-            if (TryParseUInt(s, ref p, out uint parsed))
-            {
-                value = parsed;
-            }
-            else if (TryParseBool(s, ref p, out bool on))
-            {
-                value = on ? 1u : 0u;
-            }
-            else
-            {
-                return false;
-            }
-
-            SkipSpaces(s, ref p);
         }
+
+        if (TryParseUInt(s, ref p, out uint parsed))
+        {
+            value = parsed;
+        }
+        else if (TryParseBool(s, ref p, out bool on))
+        {
+            value = on ? 1u : 0u;
+        }
+        else if (equals)
+        {
+            return false;
+        }
+
+        SkipSpaces(s, ref p);
 
         if (p != s.Length)
         {

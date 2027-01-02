@@ -222,7 +222,8 @@ internal sealed class KernTable
         int rightClass = ClassValue(d, subtable + U16(d, body + 4), right);
         int array = subtable + U16(d, body + 6);
         int at = subtable + leftClass + rightClass;
-        if (leftClass == 0 || rightClass == 0 || at < array)
+        // A right class value is a column's offset, and 0 is the first column.
+        if (leftClass == 0 || at < array)
         {
             return 0;
         }

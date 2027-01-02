@@ -79,7 +79,7 @@ internal static partial class SvgTextLayout
             int[] charIndex = CharIndexes(text);
             // direction turns horizontal text: its bidi base, and which end text-anchor's start is.
             bool rtl = !vertical && chunk.Path is null && chunk.Spans[0].RightToLeft;
-            List<Cluster> clusters = Shape(chunk, text, fallback, rtl ? TextDirection.RightToLeft : TextDirection.LeftToRight);
+            List<Cluster> clusters = Shape(chunk, text, fallback, rtl ? TextDirection.RightToLeft : TextDirection.LeftToRight, Breaks(chunk, charIndex, positions, rotate));
             if (clusters.Count == 0)
             {
                 continue;
@@ -211,20 +211,42 @@ internal static partial class SvgTextLayout
     }
 
     /// <summary>
+    /// The UTF-16 indexes of a chunk's characters that move or turn on their own, which no ligature may take into the
+    /// character before.
+    /// </summary>
+    private static List<int> Breaks(SvgTextChunk chunk, int[] charIndex, SvgCharPosition[] positions, float[] rotate)
+    {
+        List<int> breaks = [];
+        int length = chunk.Text.Length;
+        for (int i = 1; i < length; i++)
+        {
+            int cp = chunk.FirstChar + charIndex[i];
+            bool moved = cp < positions.Length && ((positions[cp].Dx ?? 0) != 0 || (positions[cp].Dy ?? 0) != 0);
+            bool turned = cp < rotate.Length && cp > 0 && (rotate[cp] != 0 || rotate[cp] != rotate[cp - 1]);
+            if ((moved || turned) && charIndex[i] != charIndex[i - 1])
+            {
+                breaks.Add(i);
+            }
+        }
+
+        return breaks;
+    }
+
+    /// <summary>
     /// Shapes a chunk: the whole chunk in each span's font, so kerning and ligatures carry across spans, each cluster then
     /// taking the glyphs its own span's font gave it (resvg's process_chunk); clusters are in visual order.
     /// </summary>
-    private static List<Cluster> Shape(SvgTextChunk chunk, string text, FontFallback fallback, TextDirection direction)
+    private static List<Cluster> Shape(SvgTextChunk chunk, string text, FontFallback fallback, TextDirection direction, List<int> breaks)
     {
         SvgTextSpan first = chunk.Spans[0];
         List<int> changes = FontChanges(chunk);
-        Shaping whole = new(Split(ShapeWith(text, first, fallback, direction), text, text.Length, changes, first, fallback, direction));
+        Shaping whole = new(Split(ShapeWith(text, first, fallback, direction, breaks, 0), text, text.Length, changes, first, fallback, direction, breaks));
         IEnumerable<Cluster> clusters = whole.Visual;
         if (chunk.Spans.Count > 1)
         {
-            HashSet<(Font, bool, bool)> fonts = [.. chunk.Spans.Select(Key)];
+            HashSet<(Font, bool, bool, bool)> fonts = [.. chunk.Spans.Select(Key)];
             bool around = (long)fonts.Count * text.Length > MaxShapedCharacters;
-            Dictionary<(Font, bool, bool), Shaping> shapings = new() { [Key(first)] = whole };
+            Dictionary<(Font, bool, bool, bool), Shaping> shapings = new() { [Key(first)] = whole };
             Merger? merger = null;
             int changed = 0;
             for (int s = 1; s < chunk.Spans.Count; s++)
@@ -241,11 +263,11 @@ internal static partial class SvgTextLayout
                 {
                     if (around)
                     {
-                        shaped = ShapeAround(text, span, changes, fallback, direction);
+                        shaped = ShapeAround(text, span, changes, fallback, direction, breaks);
                     }
                     else
                     {
-                        shapings[Key(span)] = shaped = new Shaping(Split(ShapeWith(text, span, fallback, direction), text, text.Length, changes, span, fallback, direction));
+                        shapings[Key(span)] = shaped = new Shaping(Split(ShapeWith(text, span, fallback, direction, breaks, 0), text, text.Length, changes, span, fallback, direction, breaks));
                     }
                 }
 
@@ -277,7 +299,10 @@ internal static partial class SvgTextLayout
         return result;
     }
 
-    private static (Font, bool, bool) Key(SvgTextSpan span) => (span.Font.Font, span.SmallCaps, span.Kerning);
+    private static (Font, bool, bool, bool) Key(SvgTextSpan span) => (span.Font.Font, span.SmallCaps, span.Kerning, Ligates(span));
+
+    // Letter spacing turns the optional ligatures off (CSS Text 3, section 7.2).
+    private static bool Ligates(SvgTextSpan span) => span.Ligatures && span.LetterSpacing == 0;
 
     /// <summary>Where the font changes, in order.</summary>
     private static List<int> FontChanges(SvgTextChunk chunk)
@@ -299,7 +324,7 @@ internal static partial class SvgTextLayout
     /// once, in its own font.
     /// </summary>
     private static List<Cluster> Split(
-        List<Cluster> clusters, string text, int end, List<int> changes, SvgTextSpan span, FontFallback fallback, TextDirection direction)
+        List<Cluster> clusters, string text, int end, List<int> changes, SvgTextSpan span, FontFallback fallback, TextDirection direction, List<int> breaks)
     {
         // Nearly always a cluster starts at every change, and there is nothing to split.
         if (clusters.Count == 0 || (changes.Count <= 8 && AllStartClusters(changes, clusters, end)))
@@ -347,7 +372,7 @@ internal static partial class SvgTextLayout
                     break;
                 }
 
-                List<Cluster> shaped = ShapeWith(text[from..to], span, fallback, direction);
+                List<Cluster> shaped = ShapeWith(text[from..to], span, fallback, direction, breaks, from);
                 foreach (Cluster piece in shaped)
                 {
                     piece.Index += from;
@@ -393,23 +418,60 @@ internal static partial class SvgTextLayout
     }
 
     /// <summary>A span's characters and those around them shaped in the span's font, the clusters' indexes in the chunk's text.</summary>
-    private static Shaping ShapeAround(string text, SvgTextSpan span, List<int> changes, FontFallback fallback, TextDirection direction)
+    private static Shaping ShapeAround(string text, SvgTextSpan span, List<int> changes, FontFallback fallback, TextDirection direction, List<int> breaks)
     {
         int from = Math.Max(0, span.Start - Context), to = Math.Min(text.Length, span.End + Context);
         from -= from > 0 && char.IsLowSurrogate(text[from]) ? 1 : 0;
         to += to < text.Length && char.IsLowSurrogate(text[to]) ? 1 : 0;
-        List<Cluster> clusters = ShapeWith(text[from..to], span, fallback, direction);
+        List<Cluster> clusters = ShapeWith(text[from..to], span, fallback, direction, breaks, from);
         foreach (Cluster c in clusters)
         {
             c.Index += from;
         }
 
-        return new Shaping(Split(clusters, text, to, changes, span, fallback, direction));
+        return new Shaping(Split(clusters, text, to, changes, span, fallback, direction, breaks));
     }
 
-    private static List<Cluster> ShapeWith(string text, SvgTextSpan span, FontFallback fallback, TextDirection direction)
+    // Past this many places, ligatures are left off the whole text: every range is a cost of its own to the shaper.
+    private const int MaxBreakRanges = 32;
+
+    /// <summary>Shapes text that stands at <paramref name="offset"/> in its chunk.</summary>
+    private static List<Cluster> ShapeWith(string text, SvgTextSpan span, FontFallback fallback, TextDirection direction, List<int> breaks, int offset)
     {
         List<FontFeature> features = [];
+        List<(int Start, int End)> ranges = [];
+        if (!Ligates(span))
+        {
+            ranges.Add((0, int.MaxValue));
+        }
+        else
+        {
+            int at = breaks.BinarySearch(offset);
+            for (int i = at < 0 ? ~at : at; i < breaks.Count && breaks[i] - offset < text.Length && ranges.Count <= MaxBreakRanges; i++)
+            {
+                int start = breaks[i] - offset;
+                if (ranges.Count > 0 && ranges[^1].End == start)
+                {
+                    ranges[^1] = (ranges[^1].Start, start + 1);
+                }
+                else
+                {
+                    ranges.Add((start, start + 1));
+                }
+            }
+
+            if (ranges.Count > MaxBreakRanges)
+            {
+                ranges = [(0, int.MaxValue)];
+            }
+        }
+
+        foreach ((int start, int end) in ranges)
+        {
+            features.Add(new FontFeature(new FontTag("liga"), 0, start, end));
+            features.Add(new FontFeature(new FontTag("clig"), 0, start, end));
+        }
+
         if (span.SmallCaps)
         {
             features.Add(new FontFeature(new FontTag("smcp")));
@@ -654,12 +716,14 @@ internal static partial class SvgTextLayout
         int[] logical = [.. Enumerable.Range(0, clusters.Count).OrderBy(i => clusters[i].Index)];
         Vector2[] shifts = new Vector2[clusters.Count];
         Vector2 shift = Vector2.Zero;
+        int next = chunk.FirstChar;
         foreach (int i in logical)
         {
+            // Every character up to this one counts, those inside the ligature or cluster before too.
             int cp = chunk.FirstChar + charIndex[clusters[i].Index];
-            if (cp < positions.Length)
+            for (; next <= cp && next < positions.Length; next++)
             {
-                shift += new Vector2(positions[cp].Dx ?? 0, positions[cp].Dy ?? 0);
+                shift += new Vector2(positions[next].Dx ?? 0, positions[next].Dy ?? 0);
             }
 
             shifts[i] = shift;
@@ -703,18 +767,25 @@ internal static partial class SvgTextLayout
         // Right to left, text-anchor's start is the right end.
         string anchor = rtl ? chunk.Anchor switch { "middle" => "middle", "end" => "start", _ => "end" } : chunk.Anchor;
         float x = shifts[first].X - left + Anchor(anchor, right - left);
-        float origin = x;
+        float origin = x, turned = 0;
         for (int i = 0; i < clusters.Count; i++)
         {
             Cluster cluster = clusters[i];
             cluster.Transform = Matrix3x2.CreateTranslation(x + shifts[i].X, shifts[i].Y) * cluster.Transform;
             int cp = chunk.FirstChar + charIndex[cluster.Index];
-            if (cp < rotate.Length && rotate[cp] != 0)
+            float turn = cp < rotate.Length ? rotate[cp] : 0;
+            if (turn != 0)
             {
-                cluster.Transform = Matrix3x2.CreateRotation(rotate[cp] * Degrees) * cluster.Transform;
+                cluster.Transform = Matrix3x2.CreateRotation(turn * Degrees) * cluster.Transform;
+            }
+
+            // A turned character has its own piece of a decoration line, and so has the first after it.
+            if (turn != 0 || (i > 0 && turn != turned))
+            {
                 cluster.HasRelativeShift = true;
             }
 
+            turned = turn;
             x += cluster.Advance;
         }
 

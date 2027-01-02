@@ -370,7 +370,7 @@ internal static class LineBreaker
             {
                 c = LineBreakClass.Nonstarter;
             }
-            else if (!listed && keeps)
+            else if (!listed && (keeps || c == LineBreakClass.PostfixNumeric || (c == LineBreakClass.BreakAfter && cp != 0x3000)))
             {
                 c = LineBreakClass.Ideographic;
             }

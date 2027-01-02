@@ -61,7 +61,6 @@ internal sealed class ShapePlan
     public bool ZeroMarks;
     public bool AdjustMarkPositioningWhenZeroing;
     public bool FallbackMarkPositioning;
-    public FeatureSetting[] UserFeatures = [];
 
     private static readonly (string Tag, FeatureFlags Flags)[] s_commonFeatures =
     [
@@ -99,7 +98,6 @@ internal sealed class ShapePlan
             Shaper = planner.Shaper,
             Script = script,
             Direction = direction,
-            UserFeatures = userFeatures,
         };
 
         plan.FracMask = map.Get1Mask(ShapeMapBuilder.Tag("frac"));

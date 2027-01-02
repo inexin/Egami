@@ -184,8 +184,11 @@ internal sealed class EmphasisTable
     };
 
     /// <summary>Whether a grapheme cluster starting with a code point takes a mark: not separators, controls, unassigned
-    /// characters or punctuation (CSS Text Decoration 3).</summary>
-    public static bool TakesMark(int cp) => UnicodeData.CategoryOf(cp) is not (UnicodeCategory.SpaceSeparator or UnicodeCategory.LineSeparator
+    /// characters or punctuation (CSS Text Decoration 3), except the symbols it names among the punctuation, and the characters
+    /// that are compatibility forms of them.</summary>
+    public static bool TakesMark(int cp) => cp is '#' or '%' or '&' or '@' or 0x00A7 or 0x00B6 or 0x0609 or 0x060A or 0x066A
+        or 0x2030 or 0x2031 or 0x204A or 0x204B or 0x2053 or 0x303D or 0xFE5F or 0xFE60 or 0xFE6A or 0xFE6B
+        or 0xFF03 or 0xFF05 or 0xFF06 or 0xFF20 || UnicodeData.CategoryOf(cp) is not (UnicodeCategory.SpaceSeparator or UnicodeCategory.LineSeparator
         or UnicodeCategory.ParagraphSeparator or UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.OtherNotAssigned
         or UnicodeCategory.ConnectorPunctuation or UnicodeCategory.DashPunctuation or UnicodeCategory.OpenPunctuation
         or UnicodeCategory.ClosePunctuation or UnicodeCategory.InitialQuotePunctuation or UnicodeCategory.FinalQuotePunctuation
