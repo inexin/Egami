@@ -113,6 +113,9 @@ internal sealed class TiffPage
     /// <summary>Gets whether the alpha sample is associated (premultiplied).</summary>
     public bool AssociatedAlpha { get; private set; }
 
+    /// <summary>The longest side of a tile read and written.</summary>
+    internal const int MaxTileSide = 1 << 16;
+
     /// <summary>Returns the colors of a ColorMap of up to 256 entries, each 16-bit value rounded to 8 bits as a load's conversion rounds it.</summary>
     internal static Rgb8[] PaletteOf(ushort[] map)
     {
@@ -462,6 +465,13 @@ internal sealed class TiffPage
 
                 ulong[] values = File.Integers(map with { Count = 3L * entries }, 3L * 65536);
                 ColorMap = Array.ConvertAll(values, v => (ushort)v);
+
+                // Some old writers stored 8-bit colors: no value reaches 256, which libtiff also takes to mean 8 bits.
+                if (ColorMap.All(v => v <= byte.MaxValue) && ColorMap.Any(v => v != 0))
+                {
+                    ColorMap = Array.ConvertAll(ColorMap, v => (ushort)(v * 257));
+                    Warnings.Add("Tiff.ColorMap8Bit", "The ColorMap holds 8-bit values, not the 16-bit values TIFF 6.0 asks for; they were read as 8-bit colors.");
+                }
                 break;
             case 4:
                 ColorSamples = 1;
@@ -648,7 +658,7 @@ internal sealed class TiffPage
             Tiled = true;
             ulong tw = Required(File, Ifd, TiffTags.TileWidth, "TileWidth");
             ulong th = Required(File, Ifd, TiffTags.TileLength, "TileLength");
-            if (tw is 0 or > 65536 || th is 0 or > 65536)
+            if (tw is 0 or > MaxTileSide || th is 0 or > MaxTileSide)
             {
                 throw input.Corrupt(Ifd.Offset, $"Tiles of {tw} × {th} pixels.");
             }
@@ -747,7 +757,7 @@ internal sealed class TiffPage
         }
         else if (Compression == TiffCodes.None)
         {
-            count = UnitRowBytes * UnitHeight;
+            count = UnitBytes;
         }
         else
         {

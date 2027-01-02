@@ -658,6 +658,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Tiff.RowsPerStripZero` | Warning | RowsPerStrip is 0; the page was read as one strip |
 | `Tiff.SignedSamples` | Warning | Signed samples were offset so 0 is the middle value |
 | `Tiff.SubIfdDamaged` | Warning | An EXIF, GPS or other sub-IFD is damaged; it was skipped |
+| `Tiff.ColorMap8Bit` | Warning | The ColorMap holds 8-bit values, not the 16-bit values TIFF 6.0 asks for; they were read as 8-bit colors |
 | `Tiff.TileSizeOdd` | Warning | Tiles are not multiples of 16, as TIFF 6.0 requires; they were read as they are |
 | `Tiff.UnitsShort` | Warning | Strips or tiles decode to fewer bytes than their rows; the rest is zero |
 | `Webp.AlphaDamaged` | Warning | The alpha data is short or damaged; the missing rows are opaque or transparent |

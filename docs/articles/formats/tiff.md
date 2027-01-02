@@ -94,7 +94,7 @@ unsigned. Setting `TiffDetails.SampleFormat` to `UnsignedInteger` writes the off
 | `Quality` | 75 | JPEG and lossy WebP quality; 100 writes lossless JPEG or lossless WebP |
 | `JxlDistance` | `null` (lossless) | JPEG XL distance of lossy units, 0.1 to 25, as cjxl's `-d` and GDAL's `JXL_DISTANCE`; 1.0 is visually lossless |
 | `JxlEffort` | 5 | JPEG XL effort, 1 (fastest) to 10 (smallest), as cjxl's `-e` and GDAL's `JXL_EFFORT` |
-| `TileSize` | the source's, else strips of about 64 KB (1 MB for JPEG XL) | A multiple of 16 writes square tiles; 0 forces strips. A tile row over about 2 GB throws `ArgumentException` |
+| `TileSize` | the source's, else strips of about 64 KB (1 MB for JPEG XL) | A multiple of 16, up to 65,536, writes square tiles; 0 forces strips. A tile row over about 2 GB throws `ArgumentException` |
 | `Layout` | `Classic` | `Big` writes BigTIFF; `Auto` switches when the pixels pass 4 GB; `Classic` throws before writing when they would |
 | `Reduce` | `false` | Writes the smallest exact form: 1 bit, gray, a palette of up to 256 colors, or 8 bits from 16 |
 | `AssociatedAlpha` | `false` | Writes straight alpha premultiplied (ExtraSamples 1) |
@@ -318,7 +318,9 @@ trip from latitude and longitude to UTM and back is within 5 nm.
 [!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-latlong)]
 
 `NoData` and the `GdalMetadataItem`s keep everything GDAL writes: dataset and per-band items (`Band`), their `Role` (GDAL's
-`offset`, `scale`, `unittype`, `description` and others) and `Domain`.
+`offset`, `scale`, `unittype`, `description` and others) and `Domain`. They are written as XML, which cannot hold control
+characters other than tabs and line breaks: saving an item with another one in its name, value, role or domain throws
+`ArgumentException`.
 
 ### World files
 

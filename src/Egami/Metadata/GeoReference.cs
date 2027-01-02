@@ -32,7 +32,10 @@ public sealed class GeoReference
     /// <summary>Gets or sets the value that marks pixels with no data (GDAL_NODATA), NaN and infinities included, or <see langword="null"/>.</summary>
     public double? NoData { get; set; }
 
-    /// <summary>Gets GDAL's metadata items (GDAL_METADATA), in file order.</summary>
+    /// <summary>
+    /// Gets GDAL's metadata items (GDAL_METADATA), in file order. Saving them as TIFF throws <see cref="ArgumentException"/> when a
+    /// name, value, role or domain holds a control character other than tab, line feed and carriage return, which XML cannot hold.
+    /// </summary>
     public IList<GdalMetadataItem> GdalMetadata { get; } = [];
 
     /// <summary>Gets or sets whether a pixel is an area or a point, from GTRasterTypeGeoKey; <see cref="GeoRasterSpace.PixelIsArea"/> when the key is missing.</summary>

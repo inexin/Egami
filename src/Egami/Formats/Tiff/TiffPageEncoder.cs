@@ -21,6 +21,7 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
     private readonly TiffOutput _file;
     private readonly TiffTileStore? _held;
     private readonly bool _ownsFile;
+    private bool _disposed;
     private readonly EncodeStart<TPixel> _start;
     private readonly TiffPlan _plan;
     private readonly TiffWriterOptions _options;
@@ -127,8 +128,8 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
         _unit = ArrayPool<byte>.Shared.Rent(unitBytes);
         _packed = ArrayPool<byte>.Shared.Rent(ScratchLength(unitBytes, _unitRows));
         _batch = _options.ParallelCompression && _start.Context.MaxParallelism > 1
-            && _plan.Compression is TiffCodes.Lzw or TiffCodes.Deflate or TiffCodes.Zstd or TiffCodes.Lzma or TiffCodes.PackBits or TiffCodes.CcittGroup3
-                or TiffCodes.CcittGroup4 or TiffCodes.JpegXl || (_plan.Compression == TiffCodes.Jpeg && _plan.Lossless)
+            && (_plan.Compression is TiffCodes.Lzw or TiffCodes.Deflate or TiffCodes.Zstd or TiffCodes.Lzma or TiffCodes.PackBits or TiffCodes.CcittGroup3
+                or TiffCodes.CcittGroup4 or TiffCodes.JpegXl || (_plan.Compression == TiffCodes.Jpeg && _plan.Lossless))
             ? _start.Context.MaxParallelism * 2
             : 1;
         if (_plan.Compression == TiffCodes.Deflate)
@@ -443,30 +444,42 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
         }
 
         byte[][] results = new byte[_pending.Count][];
-        Parallel.For(0, _pending.Count, new ParallelOptions { MaxDegreeOfParallelism = _start.Context.MaxParallelism }, i =>
+        try
         {
-            (byte[] data, int length, int rowLength, int rows, int unitWidth) = _pending[i];
-            byte[] scratch = ArrayPool<byte>.Shared.Rent(ScratchLength(length, rows));
-            using MemoryStream? deflate = _plan.Compression == TiffCodes.Deflate ? new MemoryStream((length / 2) + 64) : null;
-            try
+            Parallel.For(0, _pending.Count, new ParallelOptions { MaxDegreeOfParallelism = _start.Context.MaxParallelism }, i =>
             {
-                results[i] = Compress(data.AsSpan(0, length), rowLength, rows, unitWidth, scratch, deflate, sideBySide: true).ToArray();
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(scratch);
-            }
-        });
+                (byte[] data, int length, int rowLength, int rows, int unitWidth) = _pending[i];
+                byte[] scratch = ArrayPool<byte>.Shared.Rent(ScratchLength(length, rows));
+                using MemoryStream? deflate = _plan.Compression == TiffCodes.Deflate ? new MemoryStream((length / 2) + 64) : null;
+                try
+                {
+                    results[i] = Compress(data.AsSpan(0, length), rowLength, rows, unitWidth, scratch, deflate, sideBySide: true).ToArray();
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(scratch);
+                }
+            });
+        }
+        finally
+        {
+            ReturnPending();
+        }
+
+        foreach (byte[] result in results)
+        {
+            Write(result);
+        }
+    }
+
+    private void ReturnPending()
+    {
         foreach ((byte[] data, _, _, _, _) in _pending)
         {
             ArrayPool<byte>.Shared.Return(data);
         }
 
         _pending.Clear();
-        foreach (byte[] result in results)
-        {
-            Write(result);
-        }
     }
 
     private void Write(ReadOnlySpan<byte> packed)
@@ -815,6 +828,14 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
 
     protected override void Dispose(bool disposing)
     {
+        // Dispose may be called again: the pooled arrays go back only once.
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        ReturnPending();
         ArrayPool<byte>.Shared.Return(_band);
         ArrayPool<byte>.Shared.Return(_unit);
         ArrayPool<byte>.Shared.Return(_packed);
