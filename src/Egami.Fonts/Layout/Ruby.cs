@@ -663,13 +663,13 @@ internal sealed class RubyTable
                     before--;
                 }
 
-                hangStart = Math.Min(Math.Min(extra / 2, Entries[p].Size / 2), HangRoom(before, start, before - 1, lineStart, lineEnd));
+                hangStart = Math.Min(Math.Min(extra / 2, Entries[p].Size / 2), HangRoom(before, start, before - 1));
             }
 
             if (end < lineEnd && CanHangOver(end))
             {
                 int after = TextSegmenter.NextGraphemeBoundary(_text, end);
-                hangEnd = Math.Min(Math.Min(extra / 2, Entries[q].Size / 2), HangRoom(end, after, after, lineStart, lineEnd));
+                hangEnd = Math.Min(Math.Min(extra / 2, Entries[q].Size / 2), HangRoom(end, after, after));
             }
         }
 
@@ -677,11 +677,12 @@ internal sealed class RubyTable
     }
 
     /// <summary>How far ruby may hang over the neighbour <c>[start, end)</c>: its width, or half of it when another ruby base
-    /// is at <paramref name="beyond"/>, on its other side, so the two never overlap.</summary>
-    private float HangRoom(int start, int end, int beyond, int lineStart, int lineEnd)
+    /// is at <paramref name="beyond"/>, on its other side, so the two never overlap. A base the line breaks before counts too, so a
+    /// chain is as wide on its line as it was measured in the whole text.</summary>
+    private float HangRoom(int start, int end, int beyond)
     {
         float width = Math.Max(0, _m.Width(start, end));
-        return beyond >= lineStart && beyond < lineEnd && _annotationAt[beyond] >= 0 ? width / 2 : width;
+        return beyond >= 0 && beyond < _text.Length && _annotationAt[beyond] >= 0 ? width / 2 : width;
     }
 
     /// <summary>Whether ruby may hang over the character at a UTF-16 index: kana or punctuation outside any ruby base.</summary>

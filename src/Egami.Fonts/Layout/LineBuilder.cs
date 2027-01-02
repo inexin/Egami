@@ -1694,15 +1694,18 @@ internal sealed partial class LineBuilder
 
         if (tail != 0)
         {
-            TrimAfterCluster(pieces, last, contentEnd, tail);
+            // Right to left the line ends at the cluster's left. A mirrored closing mark's blank half is there, so its glyph moves
+            // left as it gets shorter; the ink of one that is not mirrored, a full stop say, is there itself and stays.
+            float shift = mark != 0 && UnicodeData.TryGetBidiMirroringGlyph(_text[last], out _) ? mark : 0;
+            TrimAfterCluster(pieces, last, contentEnd, tail, shift);
         }
 
         return head + tail;
     }
 
     /// <summary>Takes <paramref name="tail"/> off after the cluster that ends a line's content (gives it back when negative).
-    /// Right to left that side is the cluster's left: its visually first glyph moves left as it gets shorter.</summary>
-    private static void TrimAfterCluster(List<DraftRun> pieces, int start, int end, float tail)
+    /// Right to left its visually first glyph moves left by <paramref name="shift"/>.</summary>
+    private static void TrimAfterCluster(List<DraftRun> pieces, int start, int end, float tail, float shift)
     {
         foreach (DraftRun piece in pieces)
         {
@@ -1711,13 +1714,13 @@ internal sealed partial class LineBuilder
                 continue;
             }
 
-            int g = (piece.Level & 1) != 0 ? Array.FindIndex(piece.Clusters, c => c >= start && c < end) : -1;
+            int g = shift != 0 && (piece.Level & 1) != 0 ? Array.FindIndex(piece.Clusters, c => c >= start && c < end) : -1;
             if (g < 0)
             {
                 break;
             }
 
-            piece.Offsets[g] = piece.Upright ? piece.Offsets[g] with { Y = piece.Offsets[g].Y + tail } : piece.Offsets[g] with { X = piece.Offsets[g].X - tail };
+            piece.Offsets[g] = piece.Upright ? piece.Offsets[g] with { Y = piece.Offsets[g].Y + shift } : piece.Offsets[g] with { X = piece.Offsets[g].X - shift };
             piece.Advances[g] -= tail;
             piece.Advance -= tail;
             return;

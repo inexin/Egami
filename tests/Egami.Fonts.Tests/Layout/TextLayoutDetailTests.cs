@@ -123,6 +123,20 @@ public sealed class TextLayoutDetailTests
         Assert.Equal(Size, GlyphX(line, 1) - GlyphX(line, 2), 2);
     }
 
+    [Theory]
+    [InlineData("\u3002")]
+    [InlineData("\u3001")]
+    [InlineData("\uFF0C")]
+    public void AMarkNotMirroredEndingARightToLeftLineStaysInPlace(string mark)
+    {
+        ParagraphStyle style = Style with { SpacingTrim = TextSpacingTrim.TrimEnd, Direction = TextDirection.RightToLeft };
+
+        TextLine line = Layout("\u05D0\u05D1" + mark, style).Lines[0];
+
+        // Its ink is in its left half: the next letter takes the blank right half.
+        Assert.Equal(Size / 2, GlyphX(line, 1) - GlyphX(line, 2), 2);
+    }
+
     [Fact]
     public void ASoftHyphenEndingTheTextAddsNothingToTheNarrowestWidth()
     {
@@ -179,6 +193,19 @@ public sealed class TextLayoutDetailTests
         TextLayout layout = Paragraph.Create(new RichText(text, null, null, ruby), Style).Layout(float.PositiveInfinity);
 
         Assert.True(layout.GetRubyBounds(0).Right <= layout.GetRubyBounds(1).Left + 0.01f);
+    }
+
+    [Fact]
+    public void ALineWithRubyBesideANarrowMarkIsAsWideAsItsPieces()
+    {
+        // The line breaks between the mark and the second base.
+        RubyAnnotation[] ruby = [new(1, 1, "\u304B\u3093\u304B\u3093"), new(3, 1, "\u304B\u3093\u304B\u3093")];
+        Paragraph paragraph = Paragraph.Create(new RichText("\u5927\u6F22.\u5B57", null, null, ruby), Style);
+        float whole = paragraph.Layout(float.PositiveInfinity).Lines[0].Width;
+
+        TextLine first = paragraph.Layout(whole - 1).Lines[0];
+
+        Assert.Equal(first.Runs.Sum(run => run.Advance), first.Width, 2);
     }
 
     [Fact]
