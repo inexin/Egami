@@ -37,7 +37,7 @@ internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMult
             IcoDirectory.Entry entry = directory.Candidates(options)[0];
             RasterMetadata metadata = entry.Encoding == IcoEntryEncoding.Png
                 ? WithInput(input, data.Slice(entry.Offset, entry.Size), sub => PngReader.Instance.ReadMetadata(sub, Inner(options)))
-                : BmpMetadata(data.Span.Slice(entry.Offset, entry.Size));
+                : BmpMetadata(input, data.Span.Slice(entry.Offset, entry.Size), options);
             metadata.FormatDetails = new IcoDetails
             {
                 Index = entry.Index,
@@ -51,11 +51,20 @@ internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMult
         });
     }
 
-    /// <summary>The resolution in a BMP entry's header.</summary>
-    internal static RasterMetadata BmpMetadata(ReadOnlySpan<byte> entry)
+    /// <summary>What a BMP entry's header says: the resolution, and from version 4 on the color space.</summary>
+    internal static RasterMetadata BmpMetadata(EgamiInput input, ReadOnlySpan<byte> entry, ReaderOptions options)
     {
+        uint headerSize = entry.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(entry) : 0;
+        if (headerSize >= 108 && DibLayout.TryRead(entry, 0, out DibLayout? dib) is null)
+        {
+            RasterMetadata read = WithInput(input, BmpFile(entry, dib!), sub => BmpReader.Instance.ReadMetadata(sub, Inner(options)));
+            read.FormatDetails = null;
+            return read;
+        }
+
+        // The 12-byte core header has no resolution: those bytes are the color table or the pixels.
         RasterMetadata metadata = new();
-        if (entry.Length >= 32)
+        if (headerSize >= 40 && entry.Length >= 32)
         {
             int xppm = BinaryPrimitives.ReadInt32LittleEndian(entry[24..]);
             int yppm = BinaryPrimitives.ReadInt32LittleEndian(entry[28..]);
@@ -73,6 +82,7 @@ internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMult
         return Run(input, options, (directory, data) =>
         {
             IcoDirectory.Entry entry = directory.Candidates(options)[0];
+            input.Limits.CheckDimensions(entry.Width, entry.Height);
             return new RasterInfo
             {
                 Format = Format,
@@ -83,7 +93,7 @@ internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMult
                 FrameCount = 1,
                 ImageCount = directory.Entries.Count,
                 HasMetadata = false,
-                EstimatedBytes = entry.Area * 4,
+                EstimatedBytes = ByteEstimate.Of(entry.Width, entry.Height, 4),
             };
         });
     }
@@ -339,6 +349,7 @@ internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMult
         {
             for (int fileRow = 0; fileRow < height; fileRow++)
             {
+                input.CancellationToken.ThrowIfCancellationRequested();
                 ReadOnlySpan<byte> row = entry.Slice(dib.PixelOffset + (fileRow * stride), stride);
                 Span<Rgba8> target = raster.Row(height - 1 - fileRow);
                 if (dib.Bits == 32)

@@ -62,17 +62,17 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
                     CopyColor(
                         entry.Encoding == IcoEntryEncoding.Png
                             ? IcoReader.WithInput(input, body, sub => PngReader.Instance.ReadMetadata(sub, IcoReader.Inner(options)))
-                            : IcoReader.BmpMetadata(body.Span),
+                            : IcoReader.BmpMetadata(input, body.Span, options),
                         metadata);
                 }
-                else if (picture.Raw!.Kind == RawFrameKind.BmpFile)
+                else if (picture.Raw!.Kind is RawFrameKind.BmpFile or RawFrameKind.Dib)
                 {
-                    using Raster<Rgba8> raster = Bmp(input, bytes, options);
-                    CopyColor(raster.Metadata, metadata);
+                    ReadOnlyMemory<byte> bmp = picture.Raw.Kind == RawFrameKind.BmpFile ? bytes : WithFileHeader(bytes.Span, picture.Raw);
+                    CopyColor(IcoReader.WithInput(input, bmp, sub => BmpReader.Instance.ReadMetadata(sub, IcoReader.Inner(options))), metadata);
                 }
-                else if (picture.Raw.Kind != RawFrameKind.Rows)
+                else if (picture.Raw.Kind == RawFrameKind.IconDib)
                 {
-                    CopyColor(IcoReader.BmpMetadata(bytes.Span), metadata);
+                    CopyColor(IcoReader.BmpMetadata(input, bytes.Span, options), metadata);
                 }
 
                 return;
@@ -263,6 +263,7 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
             long held = 0;
             for (int step = offset; step < offset + length; step++)
             {
+                input.CancellationToken.ThrowIfCancellationRequested();
                 int index = file.Sequence[step];
                 if (!decoded.ContainsKey(index))
                 {
@@ -281,6 +282,7 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
             HashSet<int> reported = [];
             for (int step = offset; step < offset + length; step++)
             {
+                input.CancellationToken.ThrowIfCancellationRequested();
                 if (decoded[file.Sequence[step]] is not Decoded picture)
                 {
                     continue;
@@ -311,6 +313,8 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
             }
 
             Describe(raster.Metadata, file);
+            AniDetails details = (AniDetails)raster.Metadata.FormatDetails!;
+            details.Steps = [.. details.Steps.Where(i => !decoded.TryGetValue(i, out Decoded? d) || d is not null)];
             CopyColor(color!, raster.Metadata);
             if (mixed)
             {
@@ -369,7 +373,7 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
 
                 Point? hotspot = entry.Hotspot;
                 RasterMetadata source = pixels.Metadata;
-                pixels = Fit(pixels, target, picture.Index, warnings, ref hotspot);
+                pixels = Fit(input, pixels, target, picture.Index, warnings, ref hotspot);
                 IcoDetails details = new()
                 {
                     Index = entry.Index,
@@ -399,7 +403,7 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
 
         Point? none = null;
         RasterMetadata rawSource = rawPixels.Metadata;
-        rawPixels = Fit(rawPixels, target, picture.Index, warnings, ref none);
+        rawPixels = Fit(input, rawPixels, target, picture.Index, warnings, ref none);
         return new Decoded(rawPixels, new IcoDetails { Index = 0, Encoding = IcoEntryEncoding.Bmp, BitsPerPixel = raw.Bits, Hotspot = null, Entries = [] }, rawSource);
     }
 
@@ -416,7 +420,7 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
     }
 
     /// <summary>Resizes a decoded frame that is not at the animation's size, scaling its hotspot with it, and says so.</summary>
-    private static Raster<Rgba8> Fit(Raster<Rgba8> pixels, Size target, int index, WarningList warnings, ref Point? hotspot)
+    private static Raster<Rgba8> Fit(EgamiInput input, Raster<Rgba8> pixels, Size target, int index, WarningList warnings, ref Point? hotspot)
     {
         if (pixels.Width == target.Width && pixels.Height == target.Height)
         {
@@ -429,11 +433,11 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
             if (hotspot is Point h)
             {
                 hotspot = new Point(
-                    Math.Clamp((int)((long)h.X * target.Width / pixels.Width), 0, target.Width - 1),
-                    Math.Clamp((int)((long)h.Y * target.Height / pixels.Height), 0, target.Height - 1));
+                    (int)Math.Clamp((long)h.X * target.Width / pixels.Width, 0, target.Width - 1),
+                    (int)Math.Clamp((long)h.Y * target.Height / pixels.Height, 0, target.Height - 1));
             }
 
-            return pixels.Derive(ops => ops.Resize(target.Width, target.Height));
+            return pixels.Derive(ops => ops.Resize(target.Width, target.Height), input.CancellationToken);
         }
         finally
         {
@@ -452,16 +456,22 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
             case RawFrameKind.IconDib:
                 return IcoReader.DecodeBmp(input, bytes.Span, raw.Dib!, options);
             case RawFrameKind.Dib:
-                byte[] file = new byte[14 + bytes.Length];
-                file[0] = (byte)'B';
-                file[1] = (byte)'M';
-                BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(2), (uint)file.Length);
-                BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(10), (uint)(14 + raw.Dib!.PixelOffset));
-                bytes.Span.CopyTo(file.AsSpan(14));
-                return Bmp(input, file, options);
+                return Bmp(input, WithFileHeader(bytes.Span, raw), options);
             default:
                 return Rows(input, bytes.Span, raw);
         }
+    }
+
+    /// <summary>Returns a plain bitmap as a BMP file.</summary>
+    private static byte[] WithFileHeader(ReadOnlySpan<byte> dib, RawFrame raw)
+    {
+        byte[] file = new byte[14 + dib.Length];
+        file[0] = (byte)'B';
+        file[1] = (byte)'M';
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(2), (uint)file.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(10), (uint)(14 + raw.PixelOffset));
+        dib.CopyTo(file.AsSpan(14));
+        return file;
     }
 
     private static Raster<Rgba8> Bmp(EgamiInput input, ReadOnlyMemory<byte> bytes, ReaderOptions options)

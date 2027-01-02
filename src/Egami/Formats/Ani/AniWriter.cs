@@ -52,7 +52,7 @@ internal sealed class AniWriter : IFormatWriter
         }
 
         (IcoEntryEncoding? encoding, bool tooLarge) = EntryEncoding(ani);
-        SaveLosses.Report(new EncodeStart<TPixel>(raster.Width, raster.Height, raster.Metadata, ani, context, raster, seekable: false), "ANI", SaveKeeps.Alpha | SaveKeeps.Frames | SaveKeeps.Comment | (AnyPng(raster, ani, encoding) ? SaveKeeps.Icc | SaveKeeps.Resolution : SaveKeeps.None), s_textKeys);
+        SaveLosses.Report(new EncodeStart<TPixel>(raster.Width, raster.Height, raster.Metadata, ani, context, raster, seekable: false), "ANI", SaveKeeps.Alpha | SaveKeeps.Frames | SaveKeeps.Comment | (AnyPng(raster, ani, encoding, width, height) ? SaveKeeps.Icc | SaveKeeps.Resolution : SaveKeeps.None), s_textKeys);
         if (tooLarge)
         {
             SaveLosses.Report(context, "Save.AniTooLarge", $"ANI: BMP entries at sizes {string.Join(", ", ani.Sizes!)} do not all start within a frame's first 64 KiB, so Windows will not load the cursor; leave Encoding unset or use PNG.");
@@ -231,6 +231,22 @@ internal sealed class AniWriter : IFormatWriter
                 Encoding = own?.Encoding ?? (width == 256 && height == 256 ? IcoEntryEncoding.Png : IcoEntryEncoding.Bmp),
                 Hotspot = hotspot,
             };
+
+            // BMP entries hold neither; the ANI save has already said so once, if they are lost at all.
+            bool png = options.Encoding switch
+            {
+                IcoEntryEncoding.Png => true,
+                IcoEntryEncoding.Bmp => false,
+                _ when options.Sizes is IReadOnlyList<int> sizes => sizes.Contains(256)
+                    || (own is { Encoding: IcoEntryEncoding.Png } && width == height && sizes.Contains(width)),
+                _ => ((IcoDetails)metadata.FormatDetails).Encoding == IcoEntryEncoding.Png,
+            };
+            if (!png)
+            {
+                metadata.IccProfile = default;
+                metadata.Resolution = null;
+            }
+
             using MemoryStream file = new();
             IcoWriter.Cursor.Write(rgba, file, options);
             return file.ToArray();
@@ -275,14 +291,14 @@ internal sealed class AniWriter : IFormatWriter
     }
 
     /// <summary>Returns whether any entry may be written as PNG, which keeps the ICC profile and resolution.</summary>
-    private static bool AnyPng(Raster raster, AniWriterOptions options, IcoEntryEncoding? encoding)
+    private static bool AnyPng(Raster raster, AniWriterOptions options, IcoEntryEncoding? encoding, int width, int height)
     {
         return encoding switch
         {
             IcoEntryEncoding.Png => true,
             IcoEntryEncoding.Bmp => false,
             _ when options.Sizes is IReadOnlyList<int> sizes => sizes.Contains(256),
-            _ => (raster.Width == 256 && raster.Height == 256) || raster.Metadata.FormatDetails is IcoDetails { Encoding: IcoEntryEncoding.Png }
+            _ => (width == 256 && height == 256) || raster.Metadata.FormatDetails is IcoDetails { Encoding: IcoEntryEncoding.Png }
                 || Enumerable.Range(0, raster.FrameCount).Any(i => raster.FrameMetadataAt(i).FormatDetails is IcoDetails { Encoding: IcoEntryEncoding.Png }),
         };
     }
