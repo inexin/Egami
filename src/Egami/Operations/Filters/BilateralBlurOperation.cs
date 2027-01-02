@@ -35,7 +35,8 @@ internal sealed class BilateralBlurOperation : IRasterOperation, INeedsNewPlane,
     {
         _r = radius;
         _stride = stride ?? Math.Max(1, (radius + DirectRadius - 1) / DirectRadius);
-        _rangeScale = -1f / (3 * 2 * rangeSigma * rangeSigma);
+        // Held finite: a tiny sigma squared is 0, and -infinity times the center's difference of 0 is not a number.
+        _rangeScale = Math.Max(-1f / (3 * 2 * rangeSigma * rangeSigma), -float.MaxValue);
         List<(int, int, float)> taps = [];
         int reach = radius / _stride * _stride;
         for (int dy = -reach; dy <= reach; dy += _stride)

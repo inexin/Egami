@@ -46,7 +46,7 @@ internal static partial class ByteBlur
         // Each band reads a radius of rows above and below it, so bands are tall; but every thread needs one.
         int height = source.Height, radius = half.Length - 1;
         int threads = Math.Max(1, maxParallelism);
-        int group = Math.Clamp((height + (16 * threads) - 1) / (16 * threads), 1, Math.Max(1, radius));
+        int group = (int)Math.Clamp((height + (16L * threads) - 1) / (16L * threads), 1, Math.Max(1, radius));
         RowRunner.Run((height + group - 1) / group, (long)source.Width * channels * group, maxParallelism, (start, end) =>
         {
             FixedBand(source, destination, half, start * group, Math.Min(end * group, height), cancellationToken);

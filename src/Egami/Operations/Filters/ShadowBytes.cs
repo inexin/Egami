@@ -100,9 +100,17 @@ internal static class ShadowBytes
             lowerRow = y0;
         }
 
-        row[..ix].Clear();
-        row[(ix + width + 1)..].Clear();
-        Mix(hasLower ? lower : default, hasUpper ? upper : default, 1 - fy, fy, row.Slice(ix, width + 1));
+        // The moved row covers plane columns ix to ix + width, as far as they are on the plane.
+        int from = Math.Clamp(-ix, 0, width + 1), to = Math.Clamp(row.Length - ix, from, width + 1);
+        if (from == to)
+        {
+            row.Clear();
+            return;
+        }
+
+        row[..(ix + from)].Clear();
+        row[(ix + to)..].Clear();
+        Mix(hasLower ? lower[from..to] : default, hasUpper ? upper[from..to] : default, 1 - fy, fy, row[(ix + from)..(ix + to)]);
     }
 
     /// <summary>Writes <paramref name="a"/> × <paramref name="lower"/> + <paramref name="b"/> × <paramref name="upper"/>, either row empty for zeros.</summary>

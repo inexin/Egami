@@ -48,7 +48,7 @@ internal static partial class ByteBlur
     internal static BoxCascade ReducedCascade(double sigma, int factor) => BoxCascade.For(ReducedSigma(sigma, factor));
 
     /// <summary>Returns the σ to blur the small image with, along an axis scaled down by <paramref name="factor"/>.</summary>
-    private static double ReducedSigma(double sigma, int factor)
+    internal static double ReducedSigma(double sigma, int factor)
     {
         if (factor == 1)
         {
@@ -65,7 +65,7 @@ internal static partial class ByteBlur
             spread += taps[i] * d * d;
         }
 
-        double removed = (spread / total) + (((factor * factor) - 1) / 12.0);
+        double removed = (spread / total) + (((2 * factor * factor) + 1) / 12.0);
         return Math.Sqrt((sigma * sigma) - removed) / factor;
     }
 

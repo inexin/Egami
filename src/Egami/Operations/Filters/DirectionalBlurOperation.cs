@@ -459,7 +459,7 @@ internal sealed class DirectionalBlurOperation : IRasterOperation, INeedsNewPlan
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         double dx = x - center.X, dy = y - center.Y, distance = Math.Sqrt((dx * dx) + (dy * dy));
-        int count = Math.Clamp((int)Math.Ceiling(_amount * distance) + 1, 1, MaxTaps);
+        int count = (int)Math.Clamp(Math.Ceiling(_amount * distance) + 1, 1, MaxTaps);
         if (count == 1)
         {
             return sampler.Kernel(x, y);

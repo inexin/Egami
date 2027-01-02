@@ -49,15 +49,16 @@ internal sealed class DropShadowOperation : IRasterOperation, INeedsNewPlane, IU
     /// Gets how far the step reads past a pixel when the size stays, for <see cref="RasterOps.Reach"/>: the offset rounded up plus
     /// the blur's reach.
     /// </summary>
-    internal (int X, int Y) ReadReach => ((int)MathF.Ceiling(MathF.Abs(_dx)) + BlurReach(_sigmaX), (int)MathF.Ceiling(MathF.Abs(_dy)) + BlurReach(_sigmaY));
+    internal (int X, int Y) ReadReach => (ReadReachOf(_dx, _sigmaX), ReadReachOf(_dy, _sigmaY));
+
+    private int ReadReachOf(float offset, float sigma) => (int)Math.Min(MathF.Ceiling(MathF.Abs(offset)) + (double)BlurReach(sigma), int.MaxValue);
 
     /// <summary>Gets how far the alpha planes reach past the image on each side when the size stays, and how many there are.</summary>
     internal (int X, int Y, int Planes) AlphaPlanes
     {
         get
         {
-            (int x, int y) = ReadReach;
-            return (x + 1, y + 1, _fast ? 1 : 2);
+            return (BlurReach(_sigmaX) + 1, BlurReach(_sigmaY) + 1, _fast ? 1 : 2);
         }
     }
 
@@ -126,12 +127,13 @@ internal sealed class DropShadowOperation : IRasterOperation, INeedsNewPlane, IU
         (int left, int top, _, _) = Margins();
         int width = destination.Width, height = destination.Height;
 
-        // The alpha plane covers the canvas and the moved image, plus the blur's reach, so the blur never meets its edge.
+        // The alpha plane covers the canvas plus the blur's reach, so the blur never meets its edge where it shows; what the
+        // offset moves past that is cut off.
         BoxCascade? bx = _fast ? BoxCascade.For(_sigmaX) : null, by = _fast ? BoxCascade.For(_sigmaY) : null;
         float[]? wx = !_fast && _sigmaX > 0 ? ConvolutionOperation.GaussianWeights(_sigmaX) : null;
         float[]? wy = !_fast && _sigmaY > 0 ? ConvolutionOperation.GaussianWeights(_sigmaY) : null;
         int reachX = bx?.Reach ?? (wx is null ? 0 : wx.Length / 2), reachY = by?.Reach ?? (wy is null ? 0 : wy.Length / 2);
-        int extX = reachX + (int)MathF.Ceiling(MathF.Abs(_dx)) + 1, extY = reachY + (int)MathF.Ceiling(MathF.Abs(_dy)) + 1;
+        int extX = reachX + 1, extY = reachY + 1;
         int planeWidth = width + (2 * extX), planeHeight = height + (2 * extY);
         IPixelMemorySource memory = (IPixelMemorySource?)input.Memory ?? input.Context.Memory;
         PixelPlane<GrayF32> alpha = PixelPlane.Allocate<GrayF32>(planeWidth, planeHeight, memory);
@@ -207,11 +209,11 @@ internal sealed class DropShadowOperation : IRasterOperation, INeedsNewPlane, IU
                         continue;
                     }
 
-                    // The moved row covers plane columns ix to ix + width.
-                    Span<float> target = row.Slice(ix, width + 1);
-                    for (int i = 0; i <= width; i++)
+                    // The moved row covers plane columns ix to ix + width, as far as they are on the plane.
+                    int from = Math.Clamp(-ix, 0, width + 1), to = Math.Clamp(row.Length - ix, from, width + 1);
+                    for (int i = from; i < to; i++)
                     {
-                        target[i] = ((1 - fy) * (hasLower ? lower[i] : 0)) + (fy * (hasUpper ? upper[i] : 0));
+                        row[ix + i] = ((1 - fy) * (hasLower ? lower[i] : 0)) + (fy * (hasUpper ? upper[i] : 0));
                     }
                 }
             }
