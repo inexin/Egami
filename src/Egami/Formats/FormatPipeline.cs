@@ -310,7 +310,10 @@ internal static class FormatPipeline
         Streaming.ReadPlan plan = Streaming.ReadPlan.Create(width, height, options.Region, options.MinimumSize, maxScale, step);
         long stage = plan.Factor == 1 ? 0 : (plan.Output.Width * 4L * sizeof(double)) + (plan.Region.Width * 16L);
         long buffer = (long)plan.ScaledSize.Width * plan.ScaledSize.Height * info.Layout.BytesPerPixel * Math.Max(1, info.FrameCount ?? 1);
-        return info with { Access = RasterAccess.Buffered, WorkingBytes = buffer + stage };
+        // A flattened PSD holds its canvases beside the result.
+        long canvases = reader is Psd.PsdReader && info.Access == RasterAccess.Buffered ? info.WorkingBytes : 0;
+        long held = canvases > long.MaxValue - buffer - stage ? long.MaxValue : canvases + buffer + stage;
+        return info with { Access = RasterAccess.Buffered, WorkingBytes = held };
     }
 
     /// <summary>Gets whether a format is one of Egami's own, which all say how many images they hold.</summary>

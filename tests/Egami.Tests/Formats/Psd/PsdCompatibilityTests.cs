@@ -75,6 +75,16 @@ public class PsdCompatibilityTests
     }
 
     [Fact]
+    public void ProbingAFlattenedFileCountsItsCanvases()
+    {
+        byte[] file = File([new Rec(64, 64)]);
+
+        RasterInfo info = Raster.Probe(file, options: new PsdReaderOptions { Composite = PsdComposite.Flatten });
+
+        Assert.True(info.WorkingBytes > 3 * info.EstimatedBytes, $"{info.WorkingBytes} bytes held");
+    }
+
+    [Fact]
     public void AFlatteningThatFailsReturnsItsCanvases()
     {
         const int Size = 512;
