@@ -105,4 +105,29 @@ public class ExifStringTests
         Assert.True(exif.TryGet(ExifKey.UserComment, out ExifEntry? shortValue));
         Assert.Equal("abc", shortValue.AsString());
     }
+
+    // '_' stands for a zero byte.
+    [Theory]
+    [InlineData("Hello world", "Hello world")]
+    [InlineData("ASCII art, mostly", "ASCII art, mostly")]
+    [InlineData("Unicodes are fine", "Unicodes are fine")]
+    [InlineData("Unicode text on a sign", "Unicode text on a sign")]
+    [InlineData("Unicode text on a sign___", "Unicode text on a sign")]
+    [InlineData("Unicode text on a sign_more", "Unicode text on a sign")]
+    [InlineData("ASCII___Hello", "Hello")]
+    [InlineData("Ascii___Hello", "Hello")]
+    [InlineData("________Hello", "Hello")]
+    [InlineData("ASCII   Hello", "Hello")]
+    [InlineData("jis     Hello", "Hello")]
+    [InlineData("Unicode_Hello world", "Hello world")]
+    [InlineData("UNICODE A_", "A")]
+    [InlineData("unicode A_", "A")]
+    [InlineData("UNICODE ____", "")]
+    public void ACommentIsReadWithOrWithoutACharacterCode(string stored, string expected)
+    {
+        ExifData exif = new();
+        exif.Set(ExifKey.UserComment, ExifType.Undefined, Encoding.ASCII.GetBytes(stored.Replace('_', '\0')));
+        Assert.True(exif.TryGet(ExifKey.UserComment, out ExifEntry? entry));
+        Assert.Equal(expected, entry.AsString());
+    }
 }

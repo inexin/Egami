@@ -42,6 +42,13 @@ internal static class ExifStrings
         }
 
         ReadOnlySpan<byte> code = bytes[..8], text = bytes[8..];
+
+        // A character code is padded with zeros. Without one among the 8 bytes, the value is the text itself.
+        if (!code.Contains((byte)0) && !IsSpacePaddedCode(code, text))
+        {
+            return null;
+        }
+
         if (code.SequenceEqual(UnicodeCode))
         {
             text = text[..(text.Length & ~1)];
@@ -76,6 +83,12 @@ internal static class ExifStrings
     public static byte[] EncodeEncoded(string text, bool bigEndian) => Ascii.IsValid(text)
         ? [.. AsciiCode, .. Encoding.ASCII.GetBytes(text)]
         : [.. UnicodeCode, .. (bigEndian ? Encoding.BigEndianUnicode : Encoding.Unicode).GetBytes(text)];
+
+    // Some writers pad a code with spaces. "Unicode " also begins plain text, so it is a code only where a zero byte follows
+    // at once, as in UTF-16.
+    private static bool IsSpacePaddedCode(ReadOnlySpan<byte> code, ReadOnlySpan<byte> text) =>
+        Ascii.EqualsIgnoreCase(code, "ASCII   "u8) || Ascii.EqualsIgnoreCase(code, "JIS     "u8)
+        || (Ascii.EqualsIgnoreCase(code, "UNICODE "u8) && text[..Math.Min(2, text.Length)].Contains((byte)0));
 
     private static string TrimZeros(string text) => text.TrimEnd('\0');
 
