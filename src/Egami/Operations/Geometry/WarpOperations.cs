@@ -206,12 +206,13 @@ internal sealed class OffsetOperation(int dx, int dy, EdgeMode edges, Rgba8 back
         PixelPlane<TPixel> destination = input.Destination;
         int width = source.Width, height = source.Height;
         TPixel fill = TPixel.FromRgba8(background);
+        int across = Reduced(dx, width), down = Reduced(dy, height);
         input.ForEachBand((start, end) =>
         {
             for (int y = start; y < end; y++)
             {
                 Span<TPixel> target = destination.Row(y);
-                int sy = Fold(y - dy, height);
+                int sy = Fold(y - down, height);
                 if (sy < 0)
                 {
                     target.Fill(fill);
@@ -221,12 +222,23 @@ internal sealed class OffsetOperation(int dx, int dy, EdgeMode edges, Rgba8 back
                 ReadOnlySpan<TPixel> row = source.Row(sy);
                 for (int x = 0; x < width; x++)
                 {
-                    int sx = Fold(x - dx, width);
+                    int sx = Fold(x - across, width);
                     target[x] = sx < 0 ? fill : row[sx];
                 }
             }
         });
     }
+
+    /// <summary>
+    /// Returns a shift that gives the same pixels on an axis of <paramref name="size"/> and that an index can be moved by without
+    /// overflow: less whole periods where the edge repeats, and otherwise no further than the axis is long.
+    /// </summary>
+    private int Reduced(int shift, int size) => edges switch
+    {
+        EdgeMode.Wrap => shift % size,
+        EdgeMode.Mirror => (int)(shift % (2L * size)),
+        _ => Math.Clamp(shift, -size, size),
+    };
 
     /// <summary>Folds an index into 0..size − 1 by the edge mode; −1 for Transparent outside.</summary>
     private int Fold(int index, int size)
@@ -283,17 +295,20 @@ internal sealed class TileOperation(int width, int height, Point origin, Rect? a
         PixelPlane<TPixel> source = input.Source;
         PixelPlane<TPixel> destination = input.Destination;
         Rect r = area ?? new Rect(0, 0, source.Width, source.Height);
+
+        // The origin less whole tiles, which shows the same and can be subtracted without overflow.
+        int left = origin.X % r.Width, top = origin.Y % r.Height;
         input.ForEachBand((start, end) =>
         {
             for (int y = start; y < end; y++)
             {
-                int ty = Mod(y - origin.Y, r.Height);
+                int ty = Mod(y - top, r.Height);
                 ReadOnlySpan<TPixel> row = source.Row(r.Y + ty).Slice(r.X, r.Width);
                 Span<TPixel> target = destination.Row(y);
 
                 // The first, partial copy, then whole copies, then the last partial one.
                 int x = 0;
-                int offset = Mod(-origin.X, r.Width);
+                int offset = Mod(-left, r.Width);
                 while (x < target.Length)
                 {
                     int count = Math.Min(r.Width - offset, target.Length - x);

@@ -160,8 +160,12 @@ public sealed partial class RasterOps
             y += known.Y;
         }
 
-        return x <= int.MaxValue && y <= int.MaxValue ? new OperationReach((int)x, (int)y) : null;
+        return Fitted(x, y);
     }
+
+    /// <summary>A reach that fits in an int, or else none that is known.</summary>
+    private static OperationReach? Fitted(long x, long y)
+        => x <= int.MaxValue && y <= int.MaxValue ? new OperationReach((int)x, (int)y) : null;
 
     private static OperationReach? ReachOf(IRasterOperation step)
         => step switch
@@ -171,10 +175,10 @@ public sealed partial class RasterOps
             FastBlurOperation fast => new OperationReach(fast.ReadReach.X, fast.ReadReach.Y),
             ConvolutionOperation convolution => convolution.ReadReach is (int X, int Y) c ? new OperationReach(c.X, c.Y) : null,
             OffsetOperation { Edges: EdgeMode.Wrap } => null,
-            OffsetOperation offset => new OperationReach(Math.Abs(offset.Shift.X), Math.Abs(offset.Shift.Y)),
+            OffsetOperation offset => Fitted(Math.Abs((long)offset.Shift.X), Math.Abs((long)offset.Shift.Y)),
             PosterizeOperation posterize => posterize.IsPointwise ? new OperationReach(0, 0) : null,
-            OutsideColorOperation outside => new OperationReach(
-                outside.ReadReach.X + Math.Abs(outside.Shift.X), outside.ReadReach.Y + Math.Abs(outside.Shift.Y)),
+            OutsideColorOperation outside => Fitted(
+                outside.ReadReach.X + Math.Abs((long)outside.Shift.X), outside.ReadReach.Y + Math.Abs((long)outside.Shift.Y)),
             Scopes.INeighbourhoodStep neighbourhood => neighbourhood.Reach is (int X, int Y) r ? new OperationReach(r.X, r.Y) : null,
             ColorMatrixOperation or ArithmeticOperation or FilterOperation or BlendColorOperation or MakeTransparentOperation
                 or ChromaKeyOperation or DespillOperation

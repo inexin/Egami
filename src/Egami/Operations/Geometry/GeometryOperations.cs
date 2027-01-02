@@ -173,6 +173,10 @@ internal sealed class PadOperation(int width, int height, Rgba8 color, Anchor an
     {
         ExifUpkeep.Dimensions(metadata, output);
         ExifUpkeep.Subject(metadata, SubjectMap.Pad(anchor.Offset(new Size(width, height), input), output), input);
+        if (output != input)
+        {
+            ExifUpkeep.DropThumbnail(metadata);
+        }
     }
 
     public Size OutputSize(Size input)
@@ -489,4 +493,23 @@ internal sealed class FillColorOperation(Rgba8 color, Rect? rect) : IRasterOpera
             }
         });
     }
+}
+
+/// <summary>
+/// AutoOrient's turn after a Deskew in the same chain: measured, so that it is decided once the deskew is. It is dropped when
+/// a step before it left the image upright, as it would be in a chain of its own.
+/// </summary>
+internal sealed class OrientAfterDeskewStep(ImageOrientation orientation) : IMeasuredStep
+{
+    public Size OutputSize(Size input) => throw new InvalidOperationException("The turn is measured, so it is never sized up front.");
+
+    public void Run<TPixel>(OperationInput<TPixel> input)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        throw new InvalidOperationException("The turn is measured, so it never runs itself.");
+    }
+
+    public IRasterOperation Measure<TPixel>(IReadOnlyList<PixelPlane<TPixel>> frames, EgamiContext context, CancellationToken cancellationToken)
+        where TPixel : unmanaged, IPixelType<TPixel>
+        => AutoOrientOperation.Orient(orientation) ?? KeepOperation.Instance;
 }

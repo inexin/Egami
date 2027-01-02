@@ -381,7 +381,9 @@ internal static class OperationPipeline
             EgamiContext measuring = measured is Tone.MeasuredScopeOperation ? context with { Memory = memory } : context;
             ((List<IRasterOperation>)Steps)[index] = measured is Tone.MeasuredScopeOperation scoped
                 ? scoped.Measure(frames, ReadsChanging, measuring, cancellationToken)
-                : measured.Measure(frames, measuring, cancellationToken);
+                : measured is Geometry.OrientAfterDeskewStep && Steps.Take(index).Any(Planner.LeavesUpright)
+                    ? Geometry.KeepOperation.Instance
+                    : measured.Measure(frames, measuring, cancellationToken);
             if (TicksOf(this) is long[] ticks)
             {
                 ticks[index] += System.Diagnostics.Stopwatch.GetTimestamp() - started;
@@ -509,7 +511,13 @@ internal static class OperationPipeline
                 if (steps[i] is AutoOrientOperation)
                 {
                     IRasterOperation? turn = AutoOrientOperation.Orient(orientation);
-                    if (turn is not null && i + 1 < steps.Count && steps[i + 1] is ResizeOperation next && !next.HasCrop)
+
+                    // A deskew before this leaves the image upright if it turns it, which only measuring tells.
+                    if (turn is not null && planned.Any(step => step is DeskewOperation))
+                    {
+                        planned.Add(new OrientAfterDeskewStep(orientation));
+                    }
+                    else if (turn is not null && i + 1 < steps.Count && steps[i + 1] is ResizeOperation next && !next.HasCrop)
                     {
                         planned.Add(next.BeforeOrienting(orientation));
                         planned.Add(turn);
@@ -557,7 +565,7 @@ internal static class OperationPipeline
 
                 // These leave the image upright in its metadata, so an AutoOrient after one of them does nothing, as it would in
                 // a chain of its own.
-                if (steps[i] is FlipOperation or RotateQuarterOperation or RotateOperation or TransformOperation)
+                if (LeavesUpright(steps[i]))
                 {
                     orientation = ImageOrientation.Normal;
                 }
@@ -567,6 +575,10 @@ internal static class OperationPipeline
 
             return planned;
         }
+
+        /// <summary>Gets whether a step leaves the image upright in its metadata.</summary>
+        internal static bool LeavesUpright(IRasterOperation step)
+            => step is FlipOperation or RotateQuarterOperation or RotateOperation or TransformOperation;
 
         private static Tone.FilterOperation AsFilter(IRasterOperation step)
         {
