@@ -198,6 +198,11 @@ internal static class JxlLosslessEncoder
 
     internal static void WriteImageHeader(JxlBitWriter w, JxlEncodeInput input)
     {
+        if (Extras(input) > 256)
+        {
+            throw new ArgumentException($"A JPEG XL image holds at most 256 extra channels, alpha and black among them; this one would have {Extras(input)}. Give fewer in JxlWriterOptions.ExtraChannels.");
+        }
+
         w.Write(0x0AFF, 16);
         WriteSize(w, input.Width, input.Height);
 

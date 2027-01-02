@@ -221,7 +221,8 @@ animated when a layer has a duration.
 
 `ExtraChannels` writes more channels beside the pixels: a `JxlExtraChannelImage` each, a `JxlExtraChannel` description (kind,
 name, 1 to 24 integer bits or a 16 or 32-bit float, subsampling 0 to 3, and a spot color's color) with its samples as a
-`Raster<GrayF32>` at the subsampled size. They are coded lossless in lossless and lossy files alike, after the raster's own
+`Raster<GrayF32>` at the subsampled size. A file holds at most 256, alpha and black among them; more throws
+`ArgumentException`. They are coded lossless in lossless and lossy files alike, after the raster's own
 alpha, and `ReadExtraChannel` gives them back exactly. Still images only. A CMYK raster (`Cmyk8` or `Cmyk16` with a CMYK ICC
 profile) keeps its black channel in lossless files too.
 

@@ -1400,7 +1400,8 @@ public sealed class JxlWriterOptions : WriterOptions
     /// <summary>
     /// Gets extra channels to write after the raster's own alpha (and black, for CMYK), such as depth, a selection mask, thermal
     /// data or a spot color: each coded lossless, in lossless and lossy files alike. Still images only; an animation refuses
-    /// them. Defaults to <see langword="null"/>, none. Channels of a loaded file are not on its raster: read them with
+    /// them. A file holds at most 256 extra channels, the raster's alpha and black among them; past that the save throws
+    /// <see cref="ArgumentException"/>. Defaults to <see langword="null"/>, none. Channels of a loaded file are not on its raster: read them with
     /// <see cref="JxlImage.ReadExtraChannel(string, int, ReaderOptions?, EgamiContext?)"/> and pass them here to keep them.
     /// </summary>
     public IReadOnlyList<JxlExtraChannelImage>? ExtraChannels { get; init; }

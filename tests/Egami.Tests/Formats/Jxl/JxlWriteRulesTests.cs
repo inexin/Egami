@@ -104,6 +104,36 @@ public class JxlWriteRulesTests
         Assert.Equal(0, stream.Length);
     }
 
+    [Theory]
+    [InlineData(true, false, 256, true)]
+    [InlineData(true, false, 257, false)]
+    [InlineData(false, false, 257, false)]
+    [InlineData(true, true, 255, true)]
+    [InlineData(true, true, 256, false)]
+    [InlineData(false, true, 256, false)]
+    public void AFileHoldsAtMost256ExtraChannels(bool lossless, bool alpha, int count, bool saves)
+    {
+        using Raster<Rgba8> image = Raster.Create<Rgba8>(8, 8, new Rgba8(10, 20, 30, alpha ? (byte)128 : (byte)255));
+        using Raster<GrayF32> samples = Raster.Create<GrayF32>(8, 8, new GrayF32(0.5f));
+        JxlExtraChannel depth = new() { Kind = JxlExtraChannelKind.Depth, BitsPerSample = 8 };
+        JxlWriterOptions options = new()
+        {
+            Lossless = lossless,
+            Effort = 2,
+            ExtraChannels = [.. Enumerable.Range(0, count).Select(_ => new JxlExtraChannelImage(depth, samples))],
+        };
+
+        if (saves)
+        {
+            using Raster back = Raster.Load(new MemoryStream(Save(image, options)));
+            Assert.Equal((8, 8), (back.Width, back.Height));
+        }
+        else
+        {
+            Assert.Throws<ArgumentException>(() => Save(image, options));
+        }
+    }
+
     [Fact]
     public void ManyChannelPalettesStayWithinWhatAHeaderCounts()
     {
