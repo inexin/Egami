@@ -371,6 +371,10 @@ internal sealed partial class SvgResolver
         return list;
     }
 
+    /// <summary>Whether font-variant-ligatures, one keyword or several, leaves the common ligatures on.</summary>
+    private static bool CommonLigatures(CssComputedStyle css) =>
+        css.GetValueText("font-variant-ligatures")?.ToLowerInvariant().Split(' ').Any(k => k is "none" or "no-common-ligatures") != true;
+
     /// <summary>Each character's rotation: an element's rotate list, its last value repeated over the rest of its characters.</summary>
     private float[] Rotations(SvgTextTree tree, int count)
     {
@@ -590,7 +594,7 @@ internal sealed partial class SvgResolver
             Font = new SvgTextFont(new Font(face, style.FontSize) { Kerning = kerning }),
             SmallCaps = Keyword(css, "font-variant-caps") == "small-caps" || Keyword(css, "font-variant") == "small-caps",
             Kerning = kerning,
-            Ligatures = Keyword(css, "font-variant-ligatures") is var ligatures && ligatures != "none" && ligatures != "no-common-ligatures",
+            Ligatures = CommonLigatures(css),
             Visible = style.Visible,
             DominantBaseline = dominant,
             AlignmentBaseline = Keyword(css, "alignment-baseline") ?? "auto",

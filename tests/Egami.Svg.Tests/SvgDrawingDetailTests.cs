@@ -269,6 +269,7 @@ public class SvgDrawingDetailTests
     [InlineData("letter-spacing='2'", 6)]
     [InlineData("style='font-variant-ligatures: none'", 6)]
     [InlineData("style='font-variant-ligatures: no-common-ligatures'", 6)]
+    [InlineData("style='font-variant-ligatures: no-common-ligatures no-contextual'", 6)]
     [InlineData("", 4)]
     public void LigaturesGiveWayToLetterSpacing(string attributes, int glyphs) =>
         Assert.Equal(glyphs, Glyphs(Load($"<text x='0' y='20' font-family='Noto Serif' {attributes}>office</text>")).Count);
