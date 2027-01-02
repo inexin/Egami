@@ -1,3 +1,6 @@
+using System.Numerics;
+
+using Egami.Operations.Geometry;
 using Egami.Pixels;
 
 namespace Egami;
@@ -39,7 +42,11 @@ public sealed record class SpritePackOptions
         init => _extrude = value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "The extrusion must be 0 or more.");
     }
 
-    /// <summary>Gets a value indicating whether the sheet's width and height are rounded up to powers of two. Defaults to <see langword="false"/>.</summary>
+    /// <summary>
+    /// Gets a value indicating whether the sheet's width and height are rounded up to powers of two. The width still stays
+    /// within <see cref="MaxWidth"/>: the sprites are packed within the largest power of two that does. Defaults to
+    /// <see langword="false"/>.
+    /// </summary>
     public bool PowerOfTwo { get; init; }
 
     /// <summary>
@@ -83,7 +90,11 @@ public sealed class SpriteSheet : IDisposable
     /// <param name="options">The layout options, or <see langword="null"/> for the defaults.</param>
     /// <returns>The sheet and the rectangles. The caller must dispose it.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="images"/> or one of them is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="images"/> is empty, or an image (with its padding and extrusion) is wider than <see cref="SpritePackOptions.MaxWidth"/>, naming its index.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="images"/> is empty; an image (with its padding and extrusion) is wider than
+    /// <see cref="SpritePackOptions.MaxWidth"/>, or with <see cref="SpritePackOptions.PowerOfTwo"/> than the largest power of two
+    /// not above it, naming its index; or the images are together too tall for a sheet.
+    /// </exception>
     /// <exception cref="LimitExceededException">The sheet would break <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/Combining.cs" region="sprite-sheet"/>
@@ -106,7 +117,8 @@ public sealed class SpriteSheet : IDisposable
             Rect area = new(0, 0, image.Width, image.Height);
             if (options.Trim)
             {
-                Rect content = image.TrimBounds(0, default(Rgba8));
+                // The first frame is the one packed, so the one measured.
+                Rect content = image.Accept(new FirstFrameBounds());
                 area = content.IsEmpty ? new Rect(0, 0, 1, 1) : content;
             }
 
@@ -114,16 +126,27 @@ public sealed class SpriteSheet : IDisposable
             offsets[i] = area.Position;
         }
 
-        int margin = options.Padding + (2 * options.Extrude);
+        // A sheet rounded up to a power of two stays within MaxWidth when it is packed within the largest one that does.
+        int widest = options.PowerOfTwo ? 1 << BitOperations.Log2((uint)options.MaxWidth) : options.MaxWidth;
+        long margin = options.Padding + (2L * options.Extrude);
+        long tall = 0;
         for (int i = 0; i < n; i++)
         {
-            if (areas[i].Width + margin > options.MaxWidth)
+            if (areas[i].Width + margin > widest)
             {
-                throw new ArgumentException($"Image {i} is {areas[i].Width} pixels wide, which with padding and extrusion does not fit the sheet's {options.MaxWidth}.", nameof(images));
+                throw new ArgumentException($"Image {i} is {areas[i].Width} pixels wide, which with padding and extrusion does not fit the sheet's {widest}.", nameof(images));
             }
+
+            tall += areas[i].Height + margin;
         }
 
-        (Point[] places, Size size) = Packer.Pack([.. areas.Select(a => new Size(a.Width + margin, a.Height + margin))], options.MaxWidth);
+        // The packer counts rows in an int, and stacks every sprite at worst.
+        if (tall > int.MaxValue / 2)
+        {
+            throw new ArgumentException($"The sprites with their padding and extrusion are {tall} pixels tall in all, more than a sheet can be.", nameof(images));
+        }
+
+        (Point[] places, Size size) = Packer.Pack([.. areas.Select(a => new Size(a.Width + (int)margin, a.Height + (int)margin))], widest);
         if (options.PowerOfTwo)
         {
             size = new Size(NextPowerOfTwo(size.Width), NextPowerOfTwo(size.Height));
@@ -141,8 +164,7 @@ public sealed class SpriteSheet : IDisposable
                 Raster image = images[i];
                 if (areas[i] != new Rect(0, 0, image.Width, image.Height))
                 {
-                    Rect area = areas[i];
-                    image = image.Derive(ops => ops.Crop(area));
+                    image = image.Accept(new FirstFrameCrop(areas[i]));
                     crops.Add(image);
                 }
 
@@ -167,15 +189,39 @@ public sealed class SpriteSheet : IDisposable
         Image.Dispose();
     }
 
-    private static int NextPowerOfTwo(int value)
-    {
-        int p = 1;
-        while (p < value)
-        {
-            p <<= 1;
-        }
+    // The value is at most int.MaxValue / 2, so its power of two is at most 1 << 30.
+    private static int NextPowerOfTwo(int value) => (int)BitOperations.RoundUpToPowerOf2((uint)value);
 
-        return p;
+    private sealed class FirstFrameBounds : IRasterVisitor<Rect>
+    {
+        public Rect Visit<TPixel>(Raster<TPixel> raster)
+            where TPixel : unmanaged, IPixelType<TPixel> =>
+            Bounds.Trim(raster.Frames[0].Plane, 0, default(Rgba8), raster.Context.MaxParallelism, CancellationToken.None);
+    }
+
+    /// <summary>Copies an area of the first frame, with the raster's metadata.</summary>
+    private sealed class FirstFrameCrop(Rect area) : IRasterVisitor<Raster>
+    {
+        public Raster Visit<TPixel>(Raster<TPixel> raster)
+            where TPixel : unmanaged, IPixelType<TPixel>
+        {
+            Raster<TPixel> crop = Raster.Create<TPixel>(area.Width, area.Height, raster.Context);
+            try
+            {
+                for (int y = 0; y < area.Height; y++)
+                {
+                    raster.Frames[0].Plane.Row(area.Y + y).Slice(area.X, area.Width).CopyTo(crop.Row(y));
+                }
+
+                crop.Metadata.ReplaceWith(raster.Metadata.Copy());
+                return crop;
+            }
+            catch
+            {
+                crop.Dispose();
+                throw;
+            }
+        }
     }
 
     private static void Extrude(Raster canvas, Rect[] frames, int extrude)

@@ -622,6 +622,7 @@ internal static class FormatPipeline
 
     internal static FormatInfo FormatForPath(EgamiContext context, string path)
     {
+        ArgumentNullException.ThrowIfNull(path);
         string extension = Path.GetExtension(path);
         if (extension.Length < 2)
         {

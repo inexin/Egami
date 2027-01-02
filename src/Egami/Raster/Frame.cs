@@ -101,14 +101,22 @@ public sealed class FrameList<TPixel> : IReadOnlyList<Frame<TPixel>>
         }
 
         PixelPlane<TPixel> plane = PixelPlane.Allocate<TPixel>(_owner.Width, _owner.Height, _owner.Context.Memory);
-        for (int y = 0; y < _owner.Height; y++)
+        try
         {
-            frame.Plane.Row(y).CopyTo(plane.Row(y));
-        }
+            for (int y = 0; y < _owner.Height; y++)
+            {
+                frame.Plane.Row(y).CopyTo(plane.Row(y));
+            }
 
-        Frame<TPixel> copy = new(plane, frame.Metadata.Copy());
-        _frames.Insert(index, copy);
-        return copy;
+            Frame<TPixel> copy = new(plane, frame.Metadata.Copy());
+            _frames.Insert(index, copy);
+            return copy;
+        }
+        catch
+        {
+            plane.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Appends a frame the list's raster now owns, without copying (readers building an animation).</summary>

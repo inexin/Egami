@@ -326,7 +326,7 @@ public abstract partial class Raster
         CancellationToken cancellationToken)
     {
         string full = Path.GetFullPath(path);
-        string temporary = Path.Combine(Path.GetDirectoryName(full)!, Path.GetFileName(full) + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
+        string temporary = TemporaryBeside(full);
         C2paSigningResult result;
         try
         {

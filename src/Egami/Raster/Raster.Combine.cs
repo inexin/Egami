@@ -126,7 +126,7 @@ public abstract partial class Raster
 
         Size box = cell ?? new Size(images.Max(i => i.Width), images.Max(i => i.Height));
         int used = Math.Min(columns, images.Count);
-        int rows = (images.Count + columns - 1) / columns;
+        int rows = (images.Count + used - 1) / used;
         Size size = new(
             Length(((long)used * box.Width) + ((long)spacing * (used - 1))),
             Length(((long)rows * box.Height) + ((long)spacing * (rows - 1))));

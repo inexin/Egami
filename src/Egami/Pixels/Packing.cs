@@ -13,7 +13,8 @@ internal static class Packing
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static int Level(float value, int max)
     {
-        return (int)((Scale.Clamp(value) * max) + 0.5f);
+        // In double: in float, adding the half can round a value just under it up to the next level.
+        return (int)(((double)Scale.Clamp(value) * max) + 0.5);
     }
 
     /// <summary>Rounds an 8-bit value to the nearest of <paramref name="max"/> + 1 levels: round(v × max / 255).</summary>

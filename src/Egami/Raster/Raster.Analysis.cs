@@ -39,6 +39,10 @@ public abstract partial class Raster
     /// Returns a picture of where two images of the same size differ: <see cref="DifferenceStyle.Highlight"/> marks differing
     /// pixels in red over a faded copy of <paramref name="a"/>, as ImageMagick's compare does, and
     /// <see cref="DifferenceStyle.Absolute"/> shows |a − b| per channel. The result has <paramref name="a"/>'s pixel type and size.
+    /// Absolute compares the color channels and leaves the result opaque. A pixel type with alpha only, such as
+    /// <see cref="Alpha8"/>, has the difference in alpha instead: Absolute writes the difference of the two alphas, and Highlight
+    /// full alpha where they differ and <paramref name="a"/>'s alpha times <see cref="DifferenceOptions.LowlightOpacity"/> where
+    /// they do not.
     /// </summary>
     /// <param name="a">The first image.</param>
     /// <param name="b">The second image, the same size.</param>
@@ -233,7 +237,10 @@ public abstract partial class Raster
             return true;
         }
 
-        return !AnyFrame(frame, p => Math.Max(p.R, Math.Max(p.G, p.B)) - Math.Min(p.R, Math.Min(p.G, p.B)) > tolerance);
+        // The channels and the tolerance are rounded to float, so two channels exactly the tolerance apart can differ by a
+        // little more here. The slack is that rounding, far below one step of 16 bits.
+        double limit = tolerance > 0 ? tolerance + (1.0 / (1 << 23)) : 0;
+        return !AnyFrame(frame, p => (double)Math.Max(p.R, Math.Max(p.G, p.B)) - Math.Min(p.R, Math.Min(p.G, p.B)) > limit);
     }
 
     /// <summary>
@@ -292,6 +299,8 @@ public abstract partial class Raster
 
     private void CheckFrame(int frame)
     {
+        // Here, so that a disposed raster is found before its rows are read on other threads.
+        ThrowIfDisposed();
         if (frame < 0 || frame >= FrameCount)
         {
             throw new ArgumentOutOfRangeException(nameof(frame), frame, $"The image has {FrameCount} frames.");
@@ -300,6 +309,8 @@ public abstract partial class Raster
 
     private void CheckFrameOrAll(int frame)
     {
+        // Here, so that a disposed raster is found before its rows are read on other threads.
+        ThrowIfDisposed();
         if (frame < -1 || frame >= FrameCount)
         {
             throw new ArgumentOutOfRangeException(nameof(frame), frame, $"The frame must be -1 (every frame) or below {FrameCount}.");
@@ -417,6 +428,8 @@ public abstract partial class Raster
                 double keep = options.LowlightOpacity;
                 RgbaF32 high = RgbaF32.FromRgba8(options.HighlightColor);
                 RgbaF32 low = RgbaF32.FromRgba8(options.LowlightColor);
+                // A mask has no color to draw in: its difference goes into alpha.
+                bool mask = TPixel.Layout.ChannelOrder == PixelChannelOrder.Alpha;
                 RowRunner.Run(a.Height, (long)width * 48, a.Context.MaxParallelism, (start, end) =>
                 {
                     RgbaD[] pa = ArrayPool<RgbaD>.Shared.Rent(width);
@@ -440,11 +453,19 @@ public abstract partial class Raster
                                 if (style == DifferenceStyle.Absolute)
                                 {
                                     double k = options.Amplify;
-                                    output[x] = new RgbaF32((float)Math.Min(1, dr * k), (float)Math.Min(1, dg * k), (float)Math.Min(1, db * k), 1);
+                                    output[x] = mask
+                                        ? new RgbaF32(0, 0, 0, (float)Math.Min(1, Math.Abs(p.A - q.A) * k))
+                                        : new RgbaF32((float)Math.Min(1, dr * k), (float)Math.Min(1, dg * k), (float)Math.Min(1, db * k), 1);
                                     continue;
                                 }
 
                                 bool differs = dr > fuzz || dg > fuzz || db > fuzz || Math.Abs(p.A - q.A) > fuzz;
+                                if (mask)
+                                {
+                                    output[x] = new RgbaF32(0, 0, 0, differs ? 1 : (float)(p.A * keep));
+                                    continue;
+                                }
+
                                 RgbaF32 color = differs ? high : low;
                                 double mix = 1 - keep;
                                 // The faded copy is the first image flattened onto white, as ImageMagick shows it.

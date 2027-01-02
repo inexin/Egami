@@ -45,7 +45,7 @@ public sealed class PixelMemoryUsage
     public event EventHandler<PixelMemoryLeakEventArgs>? LeakDetected;
 
     /// <summary>Gets the number of blocks handed out and not yet disposed.</summary>
-    public long LiveBlocks => Interlocked.Read(ref _state) >> BlockShift;
+    public long LiveBlocks => Interlocked.Read(ref _state) >>> BlockShift;
 
     /// <summary>Gets the bytes in blocks handed out and not yet disposed.</summary>
     public long LiveBytes => Interlocked.Read(ref _state) & ByteMask;

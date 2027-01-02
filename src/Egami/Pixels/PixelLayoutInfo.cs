@@ -117,7 +117,7 @@ public readonly record struct PixelLayoutInfo(PixelChannelOrder ChannelOrder, Pi
         : this(channelOrder, channelType, alpha)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bitsPerPixel);
-        int total = 0;
+        long total = 0;
         foreach (int bits in channelBits)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(bits, nameof(channelBits));

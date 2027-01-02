@@ -85,6 +85,12 @@ public partial struct Rgba8
             hex = hex[1..];
         }
 
+        // The number parser would take trailing NUL characters.
+        if (hex.Contains('\0'))
+        {
+            return false;
+        }
+
         bool shortForm = hex.Length is 3 or 4;
         if (!shortForm && hex.Length is not (6 or 8))
         {
